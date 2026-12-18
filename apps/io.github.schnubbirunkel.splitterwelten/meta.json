@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "New inventory with item stats; upgrades (e.g. sharpening at a smith) affect checks and damage. Ctrl+Enter inserts a line break.",
+  "release_note": "Cleaner side tab bar in all themes (inside the D&D/DSA frame, no overlap with many tabs).",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.15.0",
+  "version": "1.15.1",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62647544,
-    "arm64": 62292792
+    "amd64": 62647765,
+    "arm64": 62293006
   }
 }
