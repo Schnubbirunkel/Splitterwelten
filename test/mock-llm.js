@@ -21,7 +21,7 @@ function reply(messages) {
   if (/Schmied/.test(last) && !/WORLD/.test(last)) return 'Der Schmied wiegt die Klinge in der Hand, nickt und setzt sie an den Schleifstein. Funken stieben. Als er sie dir zurückgibt, gleitet der Daumen über eine Schneide, scharf wie Glas.\n<engine>[{"cmd":"item_remove","item":"Goldstücke","qty":3},{"cmd":"item_update","item":"Langschwert","add_bonus":1,"add_damage":1,"note":"vom Schmied geschliffen"},{"cmd":"item_add","item":"Wetzstein","type":"gear"},{"cmd":"options","choices":[{"text":"Ich teste die Klinge an einem Strohballen.","skill":"Nahkampfangriff"},{"text":"Ich gehe zurück in die Taverne."}]}]</engine>';
   if (/OUT-OF-CHARACTER MESSAGE/.test(last)) return 'Gute Idee! Ich lasse den Drachen in den nächsten Szenen auftauchen, erst als Gerücht, dann als Schatten am Himmel.';
   if (/CLASS TASK/.test(last)) {
-    if (/Attribute ids: MU/.test(last)) return '{"name":"Sumpfhexe","description":"Eine Hexe aus den Sümpfen.","features":"Spricht mit Tieren.","attr":{"KL":1,"IN":2,"CH":1},"ap":"asp","bonus":{"spellcasting":8,"plants":7,"animals":6,"healing":5,"perception":4},"equipment":["Dolch","Kräuterbeutel"]}';
+    if (/Attribute ids: MU/.test(last)) return '{"name":"Sumpfhexe","description":"Eine Hexe aus den Sümpfen.","features":"Spricht mit Tieren.","attr":{"KL":1,"IN":2,"CH":1},"ap":"asp","bonus":{"spellcasting":8,"plants":7,"animals":6,"healing":5,"perception":4},"equipment":["Dolch","Kräuterbeutel"],"spells":[{"name":"Hexenblick","cost":4,"description":"Erkennt Gefühle."},{"name":"Balsam Salabunde","cost":4}]}';
     return 'Hier ist deine Klasse:\n```json\n{"name":"Runenschmied","description":"Brennt Runen in Waffen.","features":"Runen verstärken Schläge.","hd":10,"ac":16,"dexAc":false,"cast":"INT","prio":["STR","INT","CON","DEX","WIS","CHA"],"saves":["STR","INT"],"skills":["arcana","athletics","history"],"equipment":["Schmiedehammer","Runensteine"]}\n```';
   }
   if (/high-tech, low-life cyberpunk/.test(sys)) {
@@ -63,7 +63,7 @@ Regen trommelt auf das Schindeldach der Taverne „Zum Krummen Kessel“. Am Kam
     }
     if (/\[ENGINE\]/.test(last) && !/greift an|greift im Nahkampf an|attacks|attacks in melee|schießt|shoots|Nahkampf gegen|Close combat vs/.test(last)) {
       return `Der Wirt flüstert mit einem Fremden über „den Turm“. Plötzlich springt der Fremde auf und zieht ein Messer.
-<engine>[{"cmd":"clue","text":"Im Grauwald steht ein alter Wachturm."},{"cmd":"encounter","monsters":[{"name":"Bandit","count":2}]},{"cmd":"attack","npc":"Fremder","bonus":4,"damage":"1d4+2","reason":"Der Fremde sticht zu."}]</engine>`;
+<engine>[{"cmd":"clue","text":"Im Grauwald steht ein alter Wachturm."},{"cmd":"encounter","monsters":[{"name":"Bandit","count":2}]},{"cmd":"attack","npc":"Fremder",${dsa ? '"at":12,"damage":"1d6+1"' : '"bonus":4,"damage":"1d4+2"'},"reason":"Der Fremde sticht zu."},${dsa ? '{"cmd":"ap","amount":3,"source":"Hinterhalt erkannt"},' : ''}{"cmd":"note","text":"-"}]</engine>`;
     }
     return `Merle senkt die Stimme. „Man sagt, im Turm brennt nachts Licht.“
 <engine>[{"cmd":"options","choices":[{"text":"Ich breche sofort zum Turm auf."},{"text":"Ich bitte Merle, mich zu begleiten.","skill":"${dsa ? 'Überreden' : 'Überzeugen'}"},{"text":"Ich schlage nach dem zweiten Banditen.","skill":"${dsa ? 'Nahkampf' : 'Nahkampfangriff'}","target":"Bandit 2"}]}]</engine>`;

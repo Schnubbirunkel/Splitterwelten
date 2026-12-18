@@ -252,55 +252,117 @@
   // 'dsa' – im Stil von Das Schwarze Auge 5: Talentprobe mit 3W20 gegen drei Eigenschaften, Fertigkeitswert (FW) als Ausgleich, Qualitätsstufen (QS).
   // 'dnd' – im Stil von D&D 5e (SRD): W20 + Modifikator gegen Schwierigkeitsgrad (SG), Vorteil/Nachteil, Übungsbonus.
 
-  // [id, en, de, Grund-FW, [Eigenschaften] | null (= einfacher W20-Kampfwert)]
+  // [id, en, de, Grund-FW, [Eigenschaften] | null (= Kampfwert), Steigerungsfaktor, Gruppe]
   const DSA_SKILLS = [
-    ['climb', 'Climbing', 'Klettern', 0, ['MU', 'GE', 'KK']],
-    ['body', 'Body Control', 'Körperbeherrschung', 2, ['GE', 'GE', 'KO']],
-    ['strength', 'Feat of Strength', 'Kraftakt', 2, ['KO', 'KK', 'KK']],
-    ['swim', 'Swimming', 'Schwimmen', 0, ['GE', 'KO', 'KK']],
-    ['selfcontrol', 'Self-Control', 'Selbstbeherrschung', 2, ['MU', 'MU', 'KO']],
-    ['perception', 'Perception', 'Sinnesschärfe', 3, ['KL', 'IN', 'IN']],
-    ['stealth', 'Stealth', 'Verbergen', 2, ['MU', 'IN', 'GE']],
-    ['carousing', 'Carousing', 'Zechen', 0, ['KL', 'KO', 'KK']],
-    ['persuade', 'Persuasion', 'Überreden', 1, ['MU', 'IN', 'CH']],
-    ['seduce', 'Seduction', 'Betören', 0, ['MU', 'CH', 'CH']],
-    ['intimidate', 'Intimidation', 'Einschüchtern', 0, ['MU', 'IN', 'CH']],
-    ['etiquette', 'Etiquette', 'Etikette', 0, ['KL', 'IN', 'CH']],
-    ['empathy', 'Empathy', 'Menschenkenntnis', 2, ['KL', 'IN', 'CH']],
-    ['orientation', 'Orientation', 'Orientierung', 1, ['KL', 'IN', 'IN']],
-    ['survival', 'Survival', 'Wildnisleben', 1, ['MU', 'GE', 'KO']],
-    ['tracking', 'Tracking', 'Fährtensuchen', 0, ['MU', 'IN', 'GE']],
-    ['animals', 'Animal Lore', 'Tierkunde', 0, ['MU', 'MU', 'CH']],
-    ['plants', 'Plant Lore', 'Pflanzenkunde', 0, ['KL', 'FF', 'KO']],
-    ['healing', 'Treat Wounds', 'Heilkunde Wunden', 1, ['KL', 'FF', 'FF']],
-    ['history', 'History', 'Geschichtswissen', 0, ['KL', 'KL', 'IN']],
-    ['magiclore', 'Magical Lore', 'Magiekunde', 0, ['KL', 'KL', 'IN']],
-    ['religion', 'Religions', 'Götter & Kulte', 0, ['KL', 'KL', 'IN']],
-    ['locks', 'Pick Locks', 'Schlösserknacken', 0, ['IN', 'FF', 'FF']],
-    ['pickpocket', 'Pickpocket', 'Taschendiebstahl', 0, ['MU', 'FF', 'GE']],
-    ['commerce', 'Commerce', 'Handel', 0, ['KL', 'IN', 'CH']],
-    ['riding', 'Riding', 'Reiten', 0, ['CH', 'GE', 'KK']],
-    ['spellcasting', 'Spellcasting', 'Zaubern', 0, ['KL', 'IN', 'CH']],
-    ['liturgy', 'Liturgy', 'Liturgie', 0, ['MU', 'IN', 'CH']],
-    ['attack', 'Melee Attack', 'Nahkampf (Attacke)', 8, null],
-    ['parry', 'Parry', 'Parade', 4, null],
-    ['ranged', 'Ranged Attack', 'Fernkampf', 6, null],
-    ['dodge', 'Dodge', 'Ausweichen', 0, null],
+    ['fly', 'Flying', 'Fliegen', 0, ['MU', 'IN', 'GE'], 'B', 'body'],
+    ['juggle', 'Gaukery', 'Gaukeleien', 0, ['MU', 'CH', 'FF'], 'A', 'body'],
+    ['climb', 'Climbing', 'Klettern', 0, ['MU', 'GE', 'KK'], 'B', 'body'],
+    ['body', 'Body Control', 'Körperbeherrschung', 0, ['GE', 'GE', 'KO'], 'D', 'body'],
+    ['strength', 'Feat of Strength', 'Kraftakt', 0, ['KO', 'KK', 'KK'], 'B', 'body'],
+    ['riding', 'Riding', 'Reiten', 0, ['CH', 'GE', 'KK'], 'B', 'body'],
+    ['swim', 'Swimming', 'Schwimmen', 0, ['GE', 'KO', 'KK'], 'B', 'body'],
+    ['selfcontrol', 'Self-Control', 'Selbstbeherrschung', 0, ['MU', 'MU', 'KO'], 'D', 'body'],
+    ['sing', 'Singing', 'Singen', 0, ['KL', 'CH', 'KO'], 'A', 'body'],
+    ['perception', 'Perception', 'Sinnesschärfe', 0, ['KL', 'IN', 'IN'], 'D', 'body'],
+    ['dance', 'Dancing', 'Tanzen', 0, ['KL', 'CH', 'GE'], 'A', 'body'],
+    ['pickpocket', 'Pickpocket', 'Taschendiebstahl', 0, ['MU', 'FF', 'GE'], 'B', 'body'],
+    ['stealth', 'Stealth', 'Verbergen', 0, ['MU', 'IN', 'GE'], 'C', 'body'],
+    ['carousing', 'Carousing', 'Zechen', 0, ['KL', 'KO', 'KK'], 'A', 'body'],
+    ['convert', 'Persuasion (Conversion)', 'Bekehren & Überzeugen', 0, ['MU', 'KL', 'CH'], 'B', 'social'],
+    ['seduce', 'Seduction', 'Betören', 0, ['MU', 'CH', 'CH'], 'B', 'social'],
+    ['intimidate', 'Intimidation', 'Einschüchtern', 0, ['MU', 'IN', 'CH'], 'B', 'social'],
+    ['etiquette', 'Etiquette', 'Etikette', 0, ['KL', 'IN', 'CH'], 'B', 'social'],
+    ['streetwise', 'Streetwise', 'Gassenwissen', 0, ['KL', 'IN', 'CH'], 'C', 'social'],
+    ['empathy', 'Empathy', 'Menschenkenntnis', 0, ['KL', 'IN', 'CH'], 'C', 'social'],
+    ['persuade', 'Fast-Talk', 'Überreden', 0, ['MU', 'IN', 'CH'], 'C', 'social'],
+    ['disguise', 'Disguise', 'Verkleiden', 0, ['IN', 'CH', 'GE'], 'B', 'social'],
+    ['willpower', 'Willpower', 'Willenskraft', 0, ['MU', 'IN', 'CH'], 'D', 'social'],
+    ['tracking', 'Tracking', 'Fährtensuchen', 0, ['MU', 'IN', 'GE'], 'C', 'nature'],
+    ['ropes', 'Ropes', 'Fesseln', 0, ['KL', 'FF', 'KK'], 'A', 'nature'],
+    ['fishing', 'Fishing', 'Fischen & Angeln', 0, ['FF', 'GE', 'KO'], 'A', 'nature'],
+    ['orientation', 'Orienting', 'Orientierung', 0, ['KL', 'IN', 'IN'], 'B', 'nature'],
+    ['plants', 'Plant Lore', 'Pflanzenkunde', 0, ['KL', 'FF', 'KO'], 'C', 'nature'],
+    ['animals', 'Animal Lore', 'Tierkunde', 0, ['MU', 'MU', 'CH'], 'C', 'nature'],
+    ['survival', 'Survival', 'Wildnisleben', 0, ['MU', 'GE', 'KO'], 'C', 'nature'],
+    ['games', 'Gambling', 'Brett- & Glücksspiel', 0, ['KL', 'KL', 'IN'], 'A', 'knowledge'],
+    ['geography', 'Geography', 'Geographie', 0, ['KL', 'KL', 'IN'], 'B', 'knowledge'],
+    ['history', 'History', 'Geschichtswissen', 0, ['KL', 'KL', 'IN'], 'B', 'knowledge'],
+    ['religion', 'Religions', 'Götter & Kulte', 0, ['KL', 'KL', 'IN'], 'B', 'knowledge'],
+    ['warfare', 'Warfare', 'Kriegskunst', 0, ['MU', 'KL', 'IN'], 'B', 'knowledge'],
+    ['magiclore', 'Magical Lore', 'Magiekunde', 0, ['KL', 'KL', 'IN'], 'C', 'knowledge'],
+    ['mechanics', 'Mechanics', 'Mechanik', 0, ['KL', 'KL', 'FF'], 'B', 'knowledge'],
+    ['math', 'Math', 'Rechnen', 0, ['KL', 'KL', 'IN'], 'A', 'knowledge'],
+    ['law', 'Law', 'Rechtskunde', 0, ['KL', 'KL', 'IN'], 'A', 'knowledge'],
+    ['legends', 'Myths & Legends', 'Sagen & Legenden', 0, ['KL', 'KL', 'IN'], 'B', 'knowledge'],
+    ['spheres', 'Sphere Lore', 'Sphärenkunde', 0, ['KL', 'KL', 'IN'], 'B', 'knowledge'],
+    ['astronomy', 'Astronomy', 'Sternkunde', 0, ['KL', 'KL', 'IN'], 'A', 'knowledge'],
+    ['alchemy', 'Alchemy', 'Alchimie', 0, ['MU', 'KL', 'FF'], 'C', 'craft'],
+    ['boats', 'Sailing', 'Boote & Schiffe', 0, ['FF', 'GE', 'KK'], 'B', 'craft'],
+    ['vehicles', 'Driving', 'Fahrzeuge', 0, ['CH', 'FF', 'KO'], 'A', 'craft'],
+    ['commerce', 'Commerce', 'Handel', 0, ['KL', 'IN', 'CH'], 'B', 'craft'],
+    ['poison', 'Treat Poison', 'Heilkunde Gift', 0, ['MU', 'KL', 'IN'], 'B', 'craft'],
+    ['disease', 'Treat Disease', 'Heilkunde Krankheiten', 0, ['MU', 'IN', 'KO'], 'B', 'craft'],
+    ['soul', 'Treat Soul', 'Heilkunde Seele', 0, ['IN', 'CH', 'KO'], 'B', 'craft'],
+    ['healing', 'Treat Wounds', 'Heilkunde Wunden', 0, ['KL', 'FF', 'FF'], 'D', 'craft'],
+    ['wood', 'Woodworking', 'Holzbearbeitung', 0, ['FF', 'GE', 'KK'], 'B', 'craft'],
+    ['food', 'Prepare Food', 'Lebensmittelbearbeitung', 0, ['IN', 'FF', 'FF'], 'A', 'craft'],
+    ['leather', 'Leatherworking', 'Lederbearbeitung', 0, ['FF', 'GE', 'KO'], 'B', 'craft'],
+    ['painting', 'Artistic Ability', 'Malen & Zeichnen', 0, ['IN', 'FF', 'FF'], 'A', 'craft'],
+    ['metal', 'Metalworking', 'Metallbearbeitung', 0, ['FF', 'KO', 'KK'], 'C', 'craft'],
+    ['music', 'Music', 'Musizieren', 0, ['CH', 'FF', 'KO'], 'A', 'craft'],
+    ['locks', 'Pick Locks', 'Schlösserknacken', 0, ['IN', 'FF', 'FF'], 'C', 'craft'],
+    ['stone', 'Stoneworking', 'Steinbearbeitung', 0, ['FF', 'FF', 'KK'], 'A', 'craft'],
+    ['cloth', 'Clothworking', 'Stoffbearbeitung', 0, ['KL', 'FF', 'FF'], 'A', 'craft'],
+    ['attack', 'Melee Attack', 'Attacke (Nahkampf)', 0, null, null, 'combat'],
+    ['parry', 'Parry', 'Parade', 0, null, null, 'combat'],
+    ['ranged', 'Ranged Attack', 'Fernkampf', 0, null, null, 'combat'],
+    ['dodge', 'Dodge', 'Ausweichen', 0, null, null, 'combat'],
   ];
-
+  // Kampftechniken: [id, en, de, Leiteigenschaft(en), Steigerungsfaktor, Fernkampf]
+  const DSA_KT = [
+    ['daggers', 'Daggers', 'Dolche', ["GE"], 'B', 0],
+    ['fencing', 'Fencing Weapons', 'Fechtwaffen', ["GE"], 'C', 0],
+    ['impact', 'Impact Weapons', 'Hiebwaffen', ["KK"], 'C', 0],
+    ['chain', 'Chain Weapons', 'Kettenwaffen', ["KK"], 'C', 0],
+    ['lances', 'Lances', 'Lanzen', ["KK"], 'B', 0],
+    ['brawling', 'Brawling', 'Raufen', ["GE", "KK"], 'B', 0],
+    ['shields', 'Shields', 'Schilde', ["KK"], 'C', 0],
+    ['swords', 'Swords', 'Schwerter', ["GE", "KK"], 'C', 0],
+    ['polearms', 'Polearms', 'Stangenwaffen', ["GE", "KK"], 'C', 0],
+    ['twohandimpact', 'Two-Handed Impact Weapons', 'Zweihandhiebwaffen', ["KK"], 'C', 0],
+    ['twohandswords', 'Two-Handed Swords', 'Zweihandschwerter', ["KK"], 'C', 0],
+    ['crossbows', 'Crossbows', 'Armbrüste', ["FF"], 'B', 1],
+    ['bows', 'Bows', 'Bögen', ["FF"], 'C', 1],
+    ['thrown', 'Throwing Weapons', 'Wurfwaffen', ["FF"], 'B', 1],
+  ];
+  // Professionspakete (Werte aus dem Regelwerk; bei Wahlmöglichkeiten wird die erste Option genommen)
   const DSA_OCCUPATIONS = [
-    { id: 'warrior', en: 'Warrior', de: 'Krieger/in', attr: { MU: 1, KK: 2, KO: 1 }, ap: null,
-      bonus: { attack: 6, parry: 4, ranged: 2, body: 4, strength: 5, selfcontrol: 4, intimidate: 4, riding: 4, etiquette: 2, history: 2 } },
-    { id: 'rogue', en: 'Rogue', de: 'Streuner/in', attr: { GE: 1, FF: 2, IN: 1 }, ap: null,
-      bonus: { attack: 3, parry: 1, ranged: 3, stealth: 7, locks: 6, pickpocket: 6, persuade: 6, empathy: 4, climb: 4, carousing: 3, perception: 3 } },
-    { id: 'mage', en: 'Mage', de: 'Magier/in', attr: { KL: 2, IN: 1, CH: 1 }, ap: { kind: 'asp', max: 30 },
-      bonus: { spellcasting: 10, magiclore: 9, history: 6, etiquette: 4, religion: 3, plants: 3, attack: 1, empathy: 2 } },
-    { id: 'priest', en: 'Priest', de: 'Geweihte/r', attr: { MU: 1, CH: 2, IN: 1 }, ap: { kind: 'kap', max: 20 },
-      bonus: { liturgy: 9, religion: 9, healing: 5, empathy: 5, persuade: 4, etiquette: 3, selfcontrol: 3, attack: 2, parry: 2 } },
-    { id: 'hunter', en: 'Hunter', de: 'Jäger/in', attr: { IN: 1, GE: 1, KO: 1, FF: 1 }, ap: null,
-      bonus: { ranged: 7, attack: 2, parry: 1, survival: 8, tracking: 8, animals: 5, plants: 4, stealth: 5, perception: 5, orientation: 5, climb: 3 } },
-    { id: 'merchant', en: 'Merchant', de: 'Händler/in', attr: { KL: 1, CH: 2, IN: 1 }, ap: null,
-      bonus: { commerce: 10, persuade: 7, empathy: 6, etiquette: 5, orientation: 3, riding: 3, history: 3, carousing: 3, attack: 1 } },
+    {'id': 'warrior', 'en': 'Warrior', 'de': 'Krieger/in', 'prio': ['MU', 'KK', 'GE', 'KO', 'IN', 'FF', 'KL', 'CH'], 'req': {'GE': 13, 'KO': 13, 'KK': 13}, 'kt': {'brawling': 10}, 'tal': {'body': 4, 'strength': 4, 'riding': 4, 'selfcontrol': 4, 'perception': 2, 'etiquette': 5, 'empathy': 2, 'willpower': 4, 'history': 3, 'religion': 3, 'warfare': 7, 'legends': 2}, 'ktChoice': {'value': 12, 'options': ['impact', 'chain', 'swords', 'twohandimpact', 'twohandswords'], 'n': 1}, 'equipment': ['Langschwert', 'Holzschild', 'Kettenhemd (RS 4)', 'Kriegerbrief', 'Proviant', '20 Silbertaler']},
+    {'id': 'rogue', 'en': 'Rogue', 'de': 'Streuner/in', 'prio': ['GE', 'FF', 'IN', 'CH', 'MU', 'KL', 'KO', 'KK'], 'req': {}, 'kt': {'daggers': 10, 'brawling': 12}, 'tal': {'climb': 3, 'body': 2, 'selfcontrol': 2, 'perception': 4, 'pickpocket': 4, 'stealth': 5, 'carousing': 4, 'seduce': 3, 'streetwise': 7, 'empathy': 4, 'persuade': 4, 'disguise': 2, 'willpower': 4, 'orientation': 4, 'games': 2, 'religion': 2, 'math': 4, 'law': 3, 'legends': 3, 'locks': 4}, 'ktChoice': {'value': 10, 'options': ['crossbows', 'thrown'], 'n': 1}, 'equipment': ['Dolch', 'Wurfmesser', 'Dietriche', 'Dunkler Umhang', '15 Silbertaler']},
+    {'id': 'hunter', 'en': 'Hunter', 'de': 'Jäger/in', 'prio': ['FF', 'IN', 'GE', 'MU', 'KO', 'KK', 'KL', 'CH'], 'req': {}, 'kt': {'bows': 12, 'polearms': 8}, 'tal': {'climb': 4, 'body': 4, 'strength': 2, 'swim': 4, 'selfcontrol': 3, 'perception': 6, 'stealth': 5, 'tracking': 7, 'ropes': 4, 'orientation': 6, 'plants': 5, 'animals': 5, 'survival': 7, 'religion': 3, 'legends': 4, 'healing': 3, 'wood': 3, 'leather': 3}, 'equipment': ['Kurzbogen', '20 Pfeile', 'Jagdspieß', 'Jagdmesser', 'Lederrüstung (RS 3)', '10 Silbertaler']},
+    {'id': 'merchant', 'en': 'Merchant', 'de': 'Händler/in', 'prio': ['KL', 'CH', 'IN', 'MU', 'GE', 'FF', 'KO', 'KK'], 'req': {}, 'kt': {'polearms': 8}, 'tal': {'perception': 3, 'etiquette': 4, 'streetwise': 3, 'empathy': 5, 'persuade': 5, 'willpower': 4, 'geography': 2, 'religion': 3, 'math': 6, 'law': 4, 'legends': 3, 'vehicles': 3, 'commerce': 7}, 'equipment': ['Wanderstab', 'Waage', 'Geldkatze', 'Schreibzeug', '60 Silbertaler']},
+    {'id': 'bard', 'en': 'Bard', 'de': 'Barde/Bardin', 'prio': ['CH', 'KL', 'IN', 'FF', 'KO', 'MU', 'GE', 'KK'], 'req': {}, 'kt': {'daggers': 8, 'brawling': 8}, 'tal': {'sing': 7, 'dance': 2, 'convert': 2, 'seduce': 2, 'etiquette': 4, 'streetwise': 4, 'empathy': 5, 'persuade': 5, 'survival': 2, 'geography': 4, 'history': 4, 'religion': 4, 'math': 3, 'law': 2, 'legends': 5, 'wood': 3, 'music': 7}, 'equipment': ['Laute', 'Dolch', 'Reisekleidung', '15 Silbertaler']},
+    {'id': 'guard', 'en': 'Guardsman', 'de': 'Gardist/in', 'prio': ['KO', 'KK', 'MU', 'GE', 'IN', 'FF', 'KL', 'CH'], 'req': {'KO': 13, 'KK': 13}, 'kt': {'crossbows': 10, 'brawling': 8}, 'tal': {'body': 3, 'selfcontrol': 4, 'perception': 5, 'intimidate': 4, 'etiquette': 3, 'streetwise': 6, 'empathy': 3, 'persuade': 2, 'willpower': 4, 'ropes': 4, 'orientation': 5, 'religion': 4, 'warfare': 2, 'law': 5, 'vehicles': 4, 'healing': 4}, 'ktChoice': {'value': 10, 'options': ['impact', 'swords', 'polearms'], 'n': 2}, 'equipment': ['Kurzschwert', 'Leichte Armbrust', '20 Bolzen', 'Gambeson (RS 2)', '15 Silbertaler']},
+    {'id': 'juggler', 'en': 'Entertainer', 'de': 'Gaukler/in', 'prio': ['GE', 'CH', 'FF', 'MU', 'IN', 'KO', 'KK', 'KL'], 'req': {}, 'kt': {'brawling': 8, 'thrown': 8}, 'tal': {'juggle': 7, 'climb': 4, 'body': 7, 'strength': 2, 'riding': 2, 'dance': 2, 'pickpocket': 3, 'stealth': 3, 'carousing': 3, 'streetwise': 2, 'empathy': 4, 'persuade': 2, 'disguise': 5, 'animals': 2, 'survival': 3, 'geography': 3, 'religion': 2, 'legends': 5, 'vehicles': 4, 'painting': 2, 'music': 3}, 'equipment': ['Wurfmesser', 'Jonglierbälle', 'Bunte Kleidung', '10 Silbertaler']},
+    {'id': 'gladiator', 'en': 'Gladiator', 'de': 'Gladiator/in', 'prio': ['GE', 'KK', 'MU', 'KO', 'CH', 'IN', 'FF', 'KL'], 'req': {'GE': 13, 'KK': 13}, 'kt': {'brawling': 12}, 'tal': {'body': 4, 'strength': 6, 'selfcontrol': 5, 'carousing': 3, 'intimidate': 5, 'empathy': 3, 'religion': 4, 'warfare': 3, 'healing': 4}, 'ktChoice': {'value': 12, 'options': ['impact', 'swords', 'polearms'], 'n': 1}, 'equipment': ['Kurzschwert', 'Lederrüstung (RS 3)', '15 Silbertaler']},
+    {'id': 'healer', 'en': 'Healer', 'de': 'Heiler/in', 'prio': ['KL', 'FF', 'IN', 'CH', 'KO', 'MU', 'GE', 'KK'], 'req': {}, 'kt': {'daggers': 8, 'impact': 8}, 'tal': {'selfcontrol': 6, 'perception': 4, 'etiquette': 4, 'empathy': 5, 'persuade': 4, 'ropes': 4, 'plants': 6, 'animals': 6, 'religion': 4, 'math': 5, 'law': 3, 'legends': 2, 'poison': 5, 'healing': 7}, 'equipment': ['Dolch', 'Knüppel', 'Verbandszeug', 'Heilkräuter', '20 Silbertaler']},
+    {'id': 'courtier', 'en': 'Courtier', 'de': 'Höfling', 'prio': ['CH', 'KL', 'IN', 'GE', 'MU', 'FF', 'KO', 'KK'], 'req': {}, 'kt': {'bows': 8, 'daggers': 8}, 'tal': {'riding': 5, 'perception': 4, 'dance': 4, 'stealth': 3, 'carousing': 2, 'convert': 4, 'seduce': 4, 'etiquette': 7, 'empathy': 7, 'persuade': 4, 'willpower': 5, 'history': 2, 'religion': 3, 'math': 3, 'law': 3, 'legends': 4}, 'ktChoice': {'value': 8, 'options': ['fencing', 'swords'], 'n': 1}, 'equipment': ['Rapier', 'Dolch', 'Feine Kleidung', 'Siegelring', '50 Silbertaler']},
+    {'id': 'knight', 'en': 'Knight', 'de': 'Ritter/in', 'prio': ['GE', 'KO', 'KK', 'MU', 'CH', 'IN', 'KL', 'FF'], 'req': {'GE': 13, 'KO': 13, 'KK': 13}, 'kt': {'lances': 10, 'brawling': 8, 'swords': 12, 'twohandswords': 10}, 'tal': {'body': 3, 'strength': 5, 'riding': 8, 'selfcontrol': 4, 'etiquette': 6, 'empathy': 2, 'willpower': 3, 'history': 2, 'religion': 4, 'warfare': 4, 'legends': 5}, 'ktChoice': {'value': 10, 'options': ['impact', 'chain', 'twohandimpact'], 'n': 1}, 'equipment': ['Langschwert', 'Lanze', 'Kettenhemd (RS 4)', 'Reitpferd', '30 Silbertaler']},
+    {'id': 'sailor', 'en': 'Sailor', 'de': 'Seefahrer/in', 'prio': ['GE', 'KO', 'KK', 'MU', 'FF', 'IN', 'CH', 'KL'], 'req': {}, 'kt': {'daggers': 8, 'brawling': 8, 'swords': 8}, 'tal': {'body': 5, 'climb': 5, 'swim': 7, 'carousing': 4, 'empathy': 2, 'persuade': 2, 'ropes': 7, 'fishing': 4, 'orientation': 5, 'animals': 2, 'survival': 3, 'geography': 4, 'religion': 4, 'legends': 5, 'boats': 7, 'wood': 4, 'cloth': 3}, 'equipment': ['Säbel', 'Dolch', 'Seil', 'Wetterfeste Kleidung', '15 Silbertaler']},
+    {'id': 'mercenary', 'en': 'Mercenary', 'de': 'Söldner/in', 'prio': ['IN', 'KO', 'KK', 'MU', 'GE', 'FF', 'KL', 'CH'], 'req': {'IN': 13, 'KO': 13, 'KK': 13}, 'kt': {'crossbows': 10, 'brawling': 10}, 'tal': {'body': 3, 'strength': 3, 'selfcontrol': 4, 'carousing': 5, 'empathy': 2, 'persuade': 3, 'orientation': 4, 'survival': 3, 'religion': 3, 'warfare': 6, 'legends': 5, 'commerce': 3, 'healing': 4}, 'ktChoice': {'value': 10, 'options': ['impact', 'swords', 'polearms', 'twohandswords', 'twohandimpact'], 'n': 1}, 'equipment': ['Schwert', 'Leichte Armbrust', '20 Bolzen', 'Lederrüstung (RS 3)', '20 Silbertaler']},
+    {'id': 'spy', 'en': 'Spy', 'de': 'Spitzel', 'prio': ['IN', 'GE', 'CH', 'KL', 'FF', 'MU', 'KO', 'KK'], 'req': {}, 'kt': {'daggers': 12, 'brawling': 10}, 'tal': {'perception': 7, 'pickpocket': 5, 'stealth': 8, 'streetwise': 6, 'empathy': 6, 'persuade': 6, 'disguise': 8, 'willpower': 5, 'orientation': 3, 'religion': 3, 'math': 4, 'law': 4, 'legends': 2, 'commerce': 3, 'locks': 3}, 'equipment': ['Dolch', 'Dunkler Umhang', 'Dietriche', '25 Silbertaler']},
+    {'id': 'tribalwarrior', 'en': 'Tribal Warrior', 'de': 'Stammeskrieger/in', 'prio': ['IN', 'GE', 'KK', 'MU', 'KO', 'FF', 'CH', 'KL'], 'req': {'IN': 13, 'GE': 13, 'KK': 13}, 'kt': {'bows': 10, 'brawling': 12}, 'tal': {'climb': 4, 'body': 6, 'strength': 4, 'selfcontrol': 5, 'perception': 5, 'stealth': 5, 'intimidate': 7, 'tracking': 4, 'orientation': 4, 'plants': 3, 'animals': 3, 'survival': 4, 'religion': 2, 'legends': 4, 'healing': 4, 'wood': 4, 'leather': 3}, 'ktChoice': {'value': 12, 'options': ['impact', 'swords', 'polearms', 'twohandimpact', 'twohandswords'], 'n': 1}, 'equipment': ['Speer', 'Kurzbogen', '20 Pfeile', 'Lederrüstung (RS 3)', '5 Silbertaler']},
+    {'id': 'elfranger', 'en': 'Wilderness Runner (elf)', 'de': 'Wildnisläufer/in (Elf)', 'prio': ['IN', 'GE', 'FF', 'MU', 'KL', 'CH', 'KO', 'KK'], 'req': {}, 'kt': {'bows': 12, 'daggers': 8}, 'tal': {'body': 4, 'swim': 2, 'sing': 4, 'perception': 4, 'stealth': 4, 'tracking': 7, 'orientation': 4, 'plants': 5, 'animals': 5, 'survival': 7, 'wood': 5, 'music': 4}, 'spells': {'armatrutz': 6, 'fulminictus': 5, 'odem': 3, 'silentium': 6, 'visibili': 5, 'wasseratem': 3}, 'trad': {'kind': 'asp', 'leit': 'IN'}, 'species': 'elf', 'equipment': ['Elfenbogen', '20 Pfeile', 'Jagdmesser', 'Reisekleidung', '5 Silbertaler']},
+    {'id': 'elfweaver', 'en': 'Spellweaver (elf)', 'de': 'Zauberweber/in (Elf)', 'prio': ['IN', 'CH', 'KL', 'GE', 'MU', 'FF', 'KO', 'KK'], 'req': {}, 'kt': {'bows': 8}, 'tal': {'body': 4, 'swim': 4, 'sing': 5, 'willpower': 3, 'tracking': 4, 'orientation': 3, 'plants': 5, 'survival': 4, 'history': 4, 'religion': 4, 'magiclore': 5, 'astronomy': 5, 'music': 7}, 'spells': {'bannbaladin': 4, 'blickindiegedanken': 5, 'odem': 6, 'silentium': 4, 'visibili': 6, 'wasseratem': 4}, 'trad': {'kind': 'asp', 'leit': 'IN'}, 'species': 'elf', 'equipment': ['Elfenbogen', '20 Pfeile', 'Dolch', 'Reisekleidung', '5 Silbertaler']},
+    {'id': 'witch', 'en': 'Witch (Daughters of the Earth)', 'de': 'Hexe/Hexer (Töchter der Erde)', 'prio': ['CH', 'IN', 'KL', 'MU', 'KO', 'FF', 'GE', 'KK'], 'req': {}, 'kt': {'brawling': 8}, 'tal': {'fly': 6, 'stealth': 5, 'empathy': 5, 'disguise': 3, 'orientation': 3, 'plants': 5, 'animals': 5, 'survival': 4, 'magiclore': 4, 'legends': 7, 'alchemy': 4, 'poison': 4, 'disease': 5, 'healing': 4}, 'spells': {'balsam': 6, 'grossegier': 5, 'harmlosegestalt': 5, 'hexengalle': 4, 'kroetensprung': 6, 'radau': 4, 'sanftmut': 4}, 'trad': {'kind': 'asp', 'leit': 'CH'}, 'equipment': ['Fluggerät (Besen)', 'Dolch', 'Kräuterbeutel', 'Vertrautentier', '10 Silbertaler']},
+    {'id': 'mage', 'en': 'Mage (Academy of Sword and Staff, Gareth)', 'de': 'Magier/in (Akademie Schwert und Stab zu Gareth)', 'prio': ['KL', 'MU', 'CH', 'IN', 'GE', 'KK', 'KO', 'FF'], 'req': {}, 'kt': {'daggers': 8, 'swords': 10, 'polearms': 10}, 'tal': {'body': 3, 'strength': 2, 'selfcontrol': 5, 'perception': 2, 'etiquette': 3, 'willpower': 5, 'orientation': 2, 'animals': 2, 'geography': 2, 'history': 4, 'religion': 5, 'magiclore': 5, 'math': 6, 'law': 6, 'legends': 3, 'spheres': 3, 'alchemy': 4, 'healing': 3, 'painting': 4}, 'spells': {'armatrutz': 5, 'blitz': 6, 'fulminictus': 5, 'gardianum': 4, 'ignifaxius': 6, 'paralysis': 4, 'psychostabilis': 4}, 'trad': {'kind': 'asp', 'leit': 'KL'}, 'equipment': ['Magierstab', 'Kurzschwert', 'Magierrobe', 'Zauberbuch', '20 Silbertaler']},
+    {'id': 'greymage', 'en': 'Unaffiliated Mage (student of Magister Dagabor)', 'de': 'Gildenloser Magier/in (Schüler/in des Magisters Dagabor)', 'prio': ['KL', 'IN', 'MU', 'CH', 'FF', 'GE', 'KO', 'KK'], 'req': {}, 'kt': {'polearms': 10}, 'tal': {'etiquette': 2, 'empathy': 4, 'willpower': 4, 'orientation': 3, 'geography': 4, 'history': 3, 'religion': 4, 'magiclore': 5, 'math': 4, 'legends': 5, 'spheres': 3, 'alchemy': 4}, 'spells': {'armatrutz': 6, 'blickindiegedanken': 5, 'flimflam': 4, 'fulminictus': 5, 'odem': 4, 'paralysis': 6, 'penetrizzel': 4}, 'trad': {'kind': 'asp', 'leit': 'KL'}, 'equipment': ['Magierstab', 'Dolch', 'Magierrobe', 'Zauberbuch', '20 Silbertaler']},
+    {'id': 'praios', 'en': 'Priest of Praios', 'de': 'Praiosgeweihte/r', 'prio': ['KL', 'MU', 'CH', 'IN', 'KK', 'KO', 'GE', 'FF'], 'req': {}, 'kt': {'impact': 8}, 'tal': {'selfcontrol': 4, 'perception': 4, 'convert': 6, 'etiquette': 5, 'empathy': 4, 'willpower': 6, 'orientation': 3, 'geography': 3, 'history': 4, 'religion': 7, 'magiclore': 3, 'math': 4, 'law': 6, 'legends': 3, 'spheres': 2, 'astronomy': 2}, 'spells': {'bannderdunkelheit': 4, 'blendstrahl': 6, 'magieschutz': 6, 'objektsegen': 5, 'wahrheit': 3}, 'trad': {'kind': 'kap', 'leit': 'KL'}, 'equipment': ['Streitkolben', 'Sonnenamulett', 'Robe', '20 Silbertaler']},
+    {'id': 'rondra', 'en': 'Priest of Rondra', 'de': 'Rondrageweihte/r', 'prio': ['MU', 'KK', 'GE', 'KO', 'CH', 'IN', 'KL', 'FF'], 'req': {}, 'kt': {'brawling': 10, 'swords': 12, 'twohandswords': 10}, 'tal': {'body': 4, 'strength': 4, 'selfcontrol': 5, 'perception': 3, 'convert': 3, 'etiquette': 4, 'empathy': 3, 'willpower': 4, 'history': 2, 'religion': 6, 'warfare': 5, 'math': 3, 'law': 3, 'legends': 3, 'healing': 3, 'metal': 3}, 'ktChoice': {'value': 10, 'options': ['fencing', 'impact', 'chain', 'twohandimpact'], 'n': 1}, 'spells': {'ehrenhaftigkeit': 6, 'objektsegen': 5, 'schmerzresistenz': 6, 'schutzderwehrlosen': 4}, 'trad': {'kind': 'kap', 'leit': 'MU'}, 'equipment': ['Langschwert', 'Kettenhemd (RS 4)', 'Rondrakamm', '20 Silbertaler']},
+    {'id': 'boron', 'en': 'Priest of Boron', 'de': 'Borongeweihte/r', 'prio': ['MU', 'IN', 'KL', 'CH', 'KO', 'GE', 'FF', 'KK'], 'req': {}, 'kt': {'daggers': 8, 'impact': 8}, 'tal': {'selfcontrol': 4, 'perception': 3, 'carousing': 3, 'convert': 4, 'intimidate': 2, 'etiquette': 3, 'empathy': 4, 'willpower': 6, 'plants': 4, 'animals': 2, 'religion': 6, 'math': 4, 'law': 3, 'legends': 4, 'spheres': 2, 'astronomy': 4, 'alchemy': 3, 'poison': 2, 'soul': 4, 'healing': 3}, 'spells': {'bannderfurcht': 3, 'banndeslichts': 5, 'exorzismus': 3, 'kleinerbannwideruntote': 7, 'objektsegen': 8, 'schlaf': 6}, 'trad': {'kind': 'kap', 'leit': 'MU'}, 'equipment': ['Dolch', 'Rabenschnabel', 'Schwarze Robe', '15 Silbertaler']},
+    {'id': 'hesinde', 'en': 'Priest of Hesinde', 'de': 'Hesindegeweihte/r', 'prio': ['KL', 'IN', 'CH', 'MU', 'FF', 'GE', 'KO', 'KK'], 'req': {}, 'kt': {'daggers': 8, 'polearms': 8}, 'tal': {'selfcontrol': 2, 'perception': 5, 'convert': 6, 'etiquette': 4, 'empathy': 4, 'persuade': 2, 'willpower': 6, 'plants': 4, 'animals': 3, 'geography': 4, 'history': 5, 'religion': 6, 'magiclore': 3, 'mechanics': 4, 'math': 5, 'law': 3, 'legends': 3, 'spheres': 3, 'astronomy': 3, 'alchemy': 4, 'healing': 2}, 'spells': {'entzifferung': 5, 'friedvolleaura': 6, 'goettlicherfingerzeig': 3, 'magieschutz': 7, 'magiesicht': 6, 'objektsegen': 5}, 'trad': {'kind': 'kap', 'leit': 'KL'}, 'equipment': ['Kampfstab', 'Dolch', 'Schreibzeug', 'Bücher', '20 Silbertaler']},
+    {'id': 'phex', 'en': 'Priest of Phex', 'de': 'Phexgeweihte/r', 'prio': ['IN', 'GE', 'FF', 'CH', 'MU', 'KL', 'KO', 'KK'], 'req': {}, 'kt': {'daggers': 10}, 'tal': {'climb': 4, 'body': 4, 'selfcontrol': 2, 'perception': 5, 'pickpocket': 3, 'stealth': 5, 'convert': 4, 'etiquette': 2, 'streetwise': 4, 'empathy': 5, 'persuade': 4, 'willpower': 5, 'orientation': 3, 'history': 2, 'religion': 6, 'magiclore': 2, 'mechanics': 3, 'math': 6, 'law': 3, 'legends': 3, 'astronomy': 4, 'commerce': 6, 'locks': 3}, 'spells': {'fallinsnichts': 5, 'lautlos': 6, 'mondsicht': 5, 'objektsegen': 5, 'wieselflink': 8}, 'trad': {'kind': 'kap', 'leit': 'IN'}, 'equipment': ['Dolch', 'Dunkler Umhang', 'Würfel', '25 Silbertaler']},
+    {'id': 'priest', 'en': 'Priest of Peraine', 'de': 'Perainegeweihte/r', 'prio': ['IN', 'KL', 'FF', 'CH', 'KO', 'MU', 'GE', 'KK'], 'req': {}, 'kt': {'impact': 8}, 'tal': {'selfcontrol': 4, 'convert': 7, 'etiquette': 2, 'empathy': 5, 'persuade': 3, 'willpower': 4, 'plants': 6, 'animals': 3, 'history': 2, 'religion': 6, 'math': 3, 'law': 2, 'legends': 5, 'alchemy': 3, 'poison': 4, 'soul': 4, 'healing': 6}, 'spells': {'friedvolleaura': 3, 'giftbann': 5, 'heilsegen': 7, 'krankheitsbann': 6, 'objektsegen': 7, 'pflanzenwuchs': 4}, 'trad': {'kind': 'kap', 'leit': 'IN'}, 'equipment': ['Sichel', 'Kräuterbeutel', 'Verbandszeug', 'Heiltrank', '15 Silbertaler']},
   ];
 
   // [id, en, de, Eigenschaft]
@@ -418,29 +480,11 @@
     ['spirit_guardians', 'Spirit Guardians', 'Geisterwächter', 3, 'cleric', 'Geister umkreisen dich und schaden Feinden in der Nähe, 3W8.', 'Spirits circle you and harm nearby foes, 3d8.'],
     ['revivify', 'Revivify', 'Wiederbeleben', 3, 'cleric paladin ranger', 'Holt eine vor höchstens einer Minute gestorbene Kreatur zurück.', 'Returns a creature that died within the last minute.'],
   ];
-  // DSA: eigene Zauber (AsP) und Liturgien (KaP) mit Kosten; gewirkt wird mit einer Probe auf Zaubern bzw. Liturgie
-  // [id, en, de, Kosten, Art (asp|kap), Beschreibung de, Beschreibung en]
-  const DSA_SPELLS = [
-    ['flamebeam', 'Flame Beam', 'Flammenstrahl', 8, 'asp', 'Ein Feuerstrahl trifft ein Ziel: 2W6 + QS Schaden.', 'A beam of fire hits one target: 2d6 + QL damage.'],
-    ['lightorb', 'Light Orb', 'Lichtkugel', 2, 'asp', 'Eine schwebende Kugel leuchtet eine Stunde lang.', 'A floating orb gives light for an hour.'],
-    ['stiffen', 'Stiffen', 'Starre', 8, 'asp', 'Ein Ziel erstarrt für QS Kampfrunden, wenn es nicht widersteht.', 'A target freezes for QL rounds unless it resists.'],
-    ['stoneskin', 'Stone Skin', 'Steinhaut', 6, 'asp', 'Deine Haut wird hart wie Stein: +2 Rüstung für eine Szene.', 'Your skin hardens: +2 armour for a scene.'],
-    ['woundbalm', 'Wound Balm', 'Wundbalsam', 6, 'asp', 'Heilt eine Berührte Person um 1W6 + 2×QS LeP.', 'Heals a touched person by 1d6 + 2×QL LP.'],
-    ['sensemagic', 'Sense Magic', 'Magie spüren', 4, 'asp', 'Du spürst Zauber und magische Gegenstände in der Nähe.', 'You sense spells and magic items nearby.'],
-    ['mindglance', 'Mind Glance', 'Gedankenblick', 8, 'asp', 'Du erhaschst oberflächliche Gedanken eines Gegenübers.', 'You catch surface thoughts of someone nearby.'],
-    ['levitate', 'Levitate', 'Schweben', 6, 'asp', 'Du schwebst langsam auf und ab, bis zu QS × 3 Schritt.', 'You float up or down slowly, up to QL × 3 paces.'],
-    ['minorblessing', 'Minor Blessing', 'Kleiner Segen', 1, 'kap', 'Ein kleines Wunder: Licht, Trost oder ein reines Getränk.', 'A small miracle: light, comfort or a clean drink.'],
-    ['healblessing', 'Healing Blessing', 'Heilsegen', 4, 'kap', 'Heilt eine Person um 1W6 + 2×QS LeP.', 'Heals a person by 1d6 + 2×QL LP.'],
-    ['wardblessing', 'Warding Blessing', 'Schutzsegen', 4, 'kap', 'Ein Kreis hält Untote und Dämonen eine Weile fern.', 'A circle keeps undead and demons away for a while.'],
-    ['banray', 'Banishing Ray', 'Bannstrahl', 8, 'kap', 'Göttliches Licht verletzt ein unheiliges Wesen: 3W6 + QS.', 'Divine light harms an unholy being: 3d6 + QL.'],
-    ['truthsight', 'Truth Sight', 'Wahrheitsblick', 4, 'kap', 'Du erkennst, ob dein Gegenüber lügt.', 'You see whether someone lies to you.'],
-    ['divinecourage', 'Divine Courage', 'Göttlicher Mut', 2, 'kap', 'Verbündete fassen Mut: Furcht endet, +1 auf die nächste Probe.', 'Allies take heart: fear ends, +1 to the next check.'],
-  ];
 
   /** Kann die Figur zaubern? D&D: Zauberklasse, DSA: AsP oder KaP */
   function isCaster(ch) {
     if (!ch) return false;
-    if (ch.system === 'dsa') return !!ch.ap || !!(ch.extraSpells && ch.extraSpells.length);
+    if (ch.system === 'dsa') return !!ch.ap || !!(ch.extraSpells && ch.extraSpells.length) || !!(ch.spellFw && Object.keys(ch.spellFw).length);
     if (ch.system === 'dnd') { const occ = occOf(ch); return !!(occ && occ.cast) || !!(ch.extraSpells && ch.extraSpells.length); }
     return false;
   }
@@ -466,8 +510,8 @@
     if (ch.system === 'dnd') {
       const maxLvl = slotMax(ch).length - 1;
       if (occ && !occ.custom) for (const [id, en, dn, lvl, cls, dd, ed] of DND_SPELLS) if (cls.split(' ').includes(occ.id) && lvl <= maxLvl && !(occ.half && lvl === 0)) out.push({ id, name: { de: dn, en }, level: lvl, desc: de ? dd : ed });
-    } else if (ch.ap && occ && !occ.custom) {
-      for (const [id, en, dn, cost, kind, dd, ed] of DSA_SPELLS) if (kind === ch.ap.kind) out.push({ id, name: { de: dn, en }, cost, kind, desc: de ? dd : ed });
+    } else if (ch.system === 'dsa') {
+      for (const [id, dn, en, probe, cost, kind, skt, resist, dmg, dd, ed] of DSA_SPELLS) if (ch.spellFw && ch.spellFw[id] !== undefined) out.push({ id, name: { de: dn, en }, cost, kind, fw: ch.spellFw[id], probe, resist, dmg, desc: de ? dd : ed });
     }
     for (const x of ch.extraSpells || []) if (!out.some(o => norm(spellName(o, lang)) === norm(x.name))) out.push(Object.assign({ extra: true }, x, ch.system === 'dsa' ? { kind: x.kind || (ch.ap ? ch.ap.kind : 'asp') } : {}));
     return out.sort((a, b) => (a.level ?? a.cost ?? 0) - (b.level ?? b.cost ?? 0));
@@ -479,21 +523,23 @@
     ch.extraSpells = ch.extraSpells || [];
     if (spellsOf(ch, 'de').concat(spellsOf(ch, 'en')).some(o => norm(spellName(o, 'de')) === norm(name) || norm(spellName(o, 'en')) === norm(name))) return null;
     const sp = { id: 'x' + Math.random().toString(36).slice(2, 8), name, desc: String(raw.description || raw.desc || '').slice(0, 240) };
-    if (ch.system === 'dsa') { sp.cost = Math.max(1, Math.min(32, parseInt(raw.cost, 10) || 4)); sp.kind = /kap|karma|lit/i.test(String(raw.kind || '')) ? 'kap' : (ch.ap ? ch.ap.kind : 'asp'); }
+    if (ch.system === 'dsa') {
+      // bekannter Zauber aus dem Regelwerk: wird mit FW 0 aktiviert
+      const known = DSA_SPELLS.find(x => norm(x[1]) === norm(name) || norm(x[2]) === norm(name) || x[0] === norm(name));
+      if (known) { ch.spellFw = ch.spellFw || {}; if (ch.spellFw[known[0]] !== undefined) return null; ch.spellFw[known[0]] = Math.max(0, Math.min(14, parseInt(raw.fw, 10) || 0)); if (!ch.ap) { ch.ap = { kind: known[5], cur: 0, max: 0, base: 20 }; dsaDerive(ch); ch.ap.cur = ch.ap.max; } return { id: known[0], name: { de: known[1], en: known[2] }, cost: known[4], kind: known[5] }; }
+      sp.cost = Math.max(1, Math.min(32, parseInt(raw.cost, 10) || 4)); sp.kind = /kap|karma|lit/i.test(String(raw.kind || '')) ? 'kap' : (ch.ap ? ch.ap.kind : 'asp');
+      sp.fw = Math.max(0, Math.min(14, parseInt(raw.fw, 10) || 6)); sp.probe = sp.kind === 'kap' ? ['MU', 'IN', 'CH'] : ['KL', 'IN', 'CH'];
+    }
     else sp.level = Math.max(0, Math.min(9, parseInt(raw.level, 10) || 0));
     ch.extraSpells.push(sp);
-    if (ch.system === 'dsa' && !ch.ap) ch.ap = { kind: sp.kind, cur: 10, max: 10, base: 10 };
+    if (ch.system === 'dsa' && !ch.ap) { ch.ap = { kind: sp.kind, cur: 0, max: 0, base: 20 }; dsaDerive(ch); ch.ap.cur = ch.ap.max; }
     return sp;
   }
   /** Zauber wirken: Kosten bezahlen. Rückgabe { ok, paid, slot, error } */
-  function castSpell(ch, spellId, lang) {
+  function castSpell(ch, spellId, lang, opts) {
     const sp = spellsOf(ch, lang).find(x => x.id === spellId);
     if (!sp) return { ok: false, error: 'unknown' };
-    if (ch.system === 'dsa') {
-      if (!ch.ap || ch.ap.cur < sp.cost) return { ok: false, error: 'no_points', spell: sp };
-      ch.ap.cur -= sp.cost;
-      return { ok: true, spell: sp, paid: sp.cost, left: ch.ap.cur };
-    }
+    if (ch.system === 'dsa') return dsaCast(ch, spellId, opts, lang);
     if (!sp.level) return { ok: true, spell: sp, slot: 0 };
     if (sp.extra && !slotMax(ch).length) {
       // Nicht-Zauberer mit gelerntem Zauber: einmal pro Rast
@@ -510,18 +556,421 @@
   /** Lange Rast: D&D alle Zauberplätze, DSA 1W6 + 2 AsP/KaP */
   function restSpells(ch) {
     if (ch.system === 'dnd') { ch.slotsUsed = []; ch.spellUses = {}; return { slots: true }; }
-    if (ch.system === 'dsa' && ch.ap) { const g = Dice.die(6) + 2; const before = ch.ap.cur; ch.ap.cur = Math.min(ch.ap.max, ch.ap.cur + g); return { ap: ch.ap.cur - before }; }
+    if (ch.system === 'dsa') return dsaRegen(ch, {});
     return {};
   }
   function spellSummary(ch, lang) {
     const de = lang !== 'en';
     const list = spellsOf(ch, lang); if (!list.length) return '';
-    if (ch.system === 'dsa') return `${de ? 'Zauber/Liturgien' : 'Spells/liturgies'}: ` + list.map(x => `${spellName(x, lang)} (${x.cost} ${x.kind === 'kap' ? 'KaP' : 'AsP'})`).join(', ');
+    if (ch.system === 'dsa') return `${de ? 'Zauber/Liturgien' : 'Spells/liturgies'}: ` + list.map(x => `${spellName(x, lang)} FW ${x.fw ?? 0}${x.probe ? ' (' + x.probe.join('/') + ')' : ''}, ${x.cost} ${x.kind === 'kap' ? 'KaP' : 'AsP'}`).join('; ');
     const slots = slotState(ch).map(x => `${de ? 'Grad' : 'L'}${x.level} ${x.left}/${x.max}`).join(', ');
     return `${de ? 'Zauber' : 'Spells'}: ` + list.map(x => `${spellName(x, lang)} (${x.level ? (de ? 'Grad ' : 'L') + x.level : (de ? 'Zaubertrick' : 'cantrip')})`).join(', ') + (slots ? `\n${de ? 'Freie Zauberplätze' : 'Spell slots left'}: ${slots}` : '');
   }
 
-  const DSA_MODS = { veryeasy: 3, easy: 1, regular: 0, hard: -2, veryhard: -4 };
+  // ================================================================ DSA5 nach dem Regelwerk
+  // Zauber und Liturgien: [id, de, en, Probe, Kosten, asp|kap, Steigerungsfaktor, Widerstand SK|ZK|'', Schaden, Beschreibung de, Beschreibung en]
+  const DSA_SPELLS = [
+    ['armatrutz', 'Armatrutz', 'Armatrutz', ['KL', 'IN', 'FF'], 4, 'asp', 'C', '', '', 'Deine Haut wird hart wie Rinde: +1 RS (4 AsP), +2 (8 AsP) oder +3 (16 AsP) für QS×3 Minuten, ohne Belastung.', 'Your skin hardens: +1 PRO (4 AE), +2 (8) or +3 (16) for QL×3 minutes, no encumbrance.'],
+    ['fulminictus', 'Fulminictus', 'Fulminictus', ['KL', 'IN', 'KO'], 8, 'asp', 'C', 'ZK', '2d6', 'Unsichtbare Wucht verletzt ein Ziel bis 8 Schritt von innen: 2W6 + 2×QS TP, Rüstung schützt nicht.', 'Invisible force wounds a target within 8 paces from within: 2d6 + 2×QL DP, armour does not help.'],
+    ['odem', 'Odem Arcanum', 'Odem Arcanum', ['KL', 'IN', 'IN'], 4, 'asp', 'A', '', '', 'Du erkennst wirkende Magie an Personen und Dingen in 8 Schritt; je höher die QS, desto mehr Einzelheiten.', 'You sense active magic on people and things within 8 paces; higher QL reveals more detail.'],
+    ['silentium', 'Silentium', 'Silentium', ['KL', 'FF', 'KK'], 4, 'asp', 'A', '', '', 'Um dich entsteht eine Zone völliger Stille (Radius QS×3 Schritt), solange du sie aufrechterhältst (+2 AsP je 5 Minuten).', 'A zone of total silence (radius QL×3 paces) surrounds you while sustained (+2 AE per 5 minutes).'],
+    ['visibili', 'Visibili', 'Visibili', ['KL', 'IN', 'KO'], 8, 'asp', 'B', '', '', 'Die berührte Person wird nach und nach unsichtbar – ihre Kleidung nicht (+4 AsP je 5 Minuten).', 'The touched person slowly becomes invisible – their clothes do not (+4 AE per 5 minutes).'],
+    ['wasseratem', 'Wasseratem', 'Water Breath', ['KL', 'IN', 'KO'], 4, 'asp', 'B', '', '', 'Die berührte Person kann unter Wasser atmen (QS Minuten, +2 AsP je weitere 5 Minuten).', 'The touched person can breathe under water (QL minutes, +2 AE per extra 5 minutes).'],
+    ['balsam', 'Balsam Salabunde', 'Balsam Salabunde', ['KL', 'IN', 'FF'], 4, 'asp', 'B', '', 'heal', 'Handauflegen heilt: so viele LeP, wie du AsP einsetzt (mindestens 4, höchstens dein FW).', 'Laying on hands heals as many LP as AE you spend (at least 4, at most your SR).'],
+    ['grossegier', 'Große Gier', 'Great Greed', ['MU', 'IN', 'CH'], 8, 'asp', 'B', 'SK', '', 'Der Berührte giert nach einem Ding oder einer Tat, die du nennst, und tut alles dafür, was ihn nicht in Lebensgefahr bringt (QS×15 Minuten).', 'The touched person craves a thing or deed you name and does anything short of risking their life (QL×15 minutes).'],
+    ['harmlosegestalt', 'Harmlose Gestalt', 'Harmless Shape', ['KL', 'IN', 'CH'], 8, 'asp', 'B', '', '', 'Du wirkst und klingst wie eine unauffällige Person, die an den Ort passt (+4 AsP je 5 Minuten).', 'You look and sound like an inconspicuous local (+4 AE per 5 minutes).'],
+    ['hexengalle', 'Hexengalle', 'Witch’s Bile', ['KL', 'IN', 'KO'], 4, 'asp', 'B', '', '1d6', 'Dein Speichel wird zu Säure: das nächste Ziel, das du anspuckst, erleidet 1W6 + QS TP.', 'Your spit turns to acid: the next target you spit at takes 1d6 + QL DP.'],
+    ['kroetensprung', 'Krötensprung', 'Toad Jump', ['KL', 'IN', 'KO'], 2, 'asp', 'A', '', '', 'Ein einziger gewaltiger Sprung: QS + 3 Schritt weiter und QS Schritt höher als sonst.', 'One huge leap: QL + 3 paces further and QL paces higher than normal.'],
+    ['radau', 'Radau', 'Ruckus', ['KL', 'FF', 'KK'], 4, 'asp', 'B', '', '', 'Ein Besen oder Stock greift einen Gegner an (AT 10 + QS, 1W6+3 TP), +2 AsP je Kampfrunde.', 'A broom or staff attacks a foe (AT 10 + QL, 1d6+3 DP), +2 AE per combat round.'],
+    ['sanftmut', 'Sanftmut', 'Docility', ['MU', 'IN', 'CH'], 4, 'asp', 'A', 'SK', '', 'Ein Tier wird friedlich und lässt sich anfassen (QS×3 Minuten).', 'An animal becomes peaceful and lets you touch it (QL×3 minutes).'],
+    ['blitz', 'Blitz dich find', 'Blinding Flash', ['MU', 'IN', 'CH'], 4, 'asp', 'A', 'SK', '', 'Ein Ziel in 8 Schritt wird geblendet: eine Stufe Verwirrung für QS Kampfrunden.', 'A target within 8 paces is dazzled: one level of Confusion for QL combat rounds.'],
+    ['gardianum', 'Gardianum', 'Gardianum', ['MU', 'KL', 'CH'], 4, 'asp', 'B', '', '', 'Eine unsichtbare Kuppel um dich fängt Schaden aus Zaubern ab (eingesetzte AsP + 3×QS Punkte).', 'An invisible dome around you absorbs spell damage (AE spent + 3×QL points).'],
+    ['ignifaxius', 'Ignifaxius', 'Ignifaxius', ['MU', 'KL', 'CH'], 8, 'asp', 'C', '', '2d6', 'Ein Flammenstrahl bis 16 Schritt: 2W6 + 2×QS TP, Rüstung schützt; das Ziel kann ausweichen.', 'A beam of fire up to 16 paces: 2d6 + 2×QL DP, armour protects; the target may dodge.'],
+    ['paralysis', 'Paralysis', 'Paralysis', ['KL', 'IN', 'KO'], 8, 'asp', 'B', 'ZK', '', 'Der Körper eines Ziels erstarrt: je QS eine Stufe Paralyse für QS×2 Minuten.', 'A target’s body stiffens: one level of Paralysis per QL for QL×2 minutes.'],
+    ['psychostabilis', 'Psychostabilis', 'Psychostabilis', ['KL', 'IN', 'FF'], 4, 'asp', 'B', '', '', 'Der Berührte widersteht geistiger Beeinflussung besser: SK + QS/2 (+2 AsP je 10 Minuten).', 'The touched person resists mental influence: Spirit + QL/2 (+2 AE per 10 minutes).'],
+    ['blickindiegedanken', 'Blick in die Gedanken', 'Mind Reading', ['MU', 'KL', 'IN'], 8, 'asp', 'C', 'SK', '', 'Du liest, was ein Gegenüber in 4 Schritt gerade denkt (+4 AsP je 30 Sekunden).', 'You read what someone within 4 paces is thinking right now (+4 AE per 30 seconds).'],
+    ['flimflam', 'Flim Flam', 'Flim Flam', ['MU', 'KL', 'CH'], 2, 'asp', 'A', '', '', 'Eine schwebende Lichtkugel in einer Farbe deiner Wahl (+1 AsP je Stunde).', 'A floating ball of light in a colour of your choice (+1 AE per hour).'],
+    ['penetrizzel', 'Penetrizzel', 'Penetrizzel', ['MU', 'KL', 'IN'], 4, 'asp', 'B', '', '', 'Du blickst durch feste Materie, je QS 20 Halbfinger tief (+2 AsP je Minute).', 'You see through solid matter, 20 half-fingers per QL (+2 AE per minute).'],
+    ['bannbaladin', 'Bannbaladin', 'Bannbaladin', ['MU', 'IN', 'CH'], 8, 'asp', 'B', 'SK', '', 'Das Ziel fasst Zuneigung zu dir: je QS verbessert sich seine Einstellung um eine Stufe.', 'The target warms to you: its attitude improves by one step per QL.'],
+    ['bannderdunkelheit', 'Bann der Dunkelheit', 'Banish Darkness', ['MU', 'KL', 'CH'], 4, 'kap', 'A', '', '', 'Helles Licht (wie Sonnenlicht) strahlt aus deiner Hand, je QS heller (+2 KaP je Minute).', 'Bright light (counts as sunlight) shines from your hand, brighter per QL (+2 KP per minute).'],
+    ['blendstrahl', 'Blendstrahl', 'Blinding Ray', ['MU', 'KL', 'IN'], 4, 'kap', 'A', 'SK', '', 'Ein Lichtstrahl blendet ein Ziel in 8 Schritt: eine Stufe Verwirrung für QS Kampfrunden.', 'A ray of light dazzles a target within 8 paces: one level of Confusion for QL combat rounds.'],
+    ['magieschutz', 'Magieschutz', 'Protection from Magic', ['MU', 'IN', 'CH'], 8, 'kap', 'C', '', '', 'Deine SK und ZK gegen Magie steigen um QS − 1 (mindestens 1), +4 KaP je 10 Minuten.', 'Your Spirit and Toughness against magic rise by QL − 1 (at least 1), +4 KP per 10 minutes.'],
+    ['objektsegen', 'Objektsegen', 'Object Blessing', ['MU', 'IN', 'CH'], 4, 'kap', 'B', '', '', 'Segnet einen Gegenstand für den Dienst an deiner Gottheit (QS×3 Stunden).', 'Blesses an item for your deity’s service (QL×3 hours).'],
+    ['wahrheit', 'Wahrheit', 'Truth', ['MU', 'KL', 'IN'], 16, 'kap', 'C', 'SK', '', 'Der Berührte muss dir QS×3 Minuten lang wahrheitsgemäß antworten.', 'The touched person must answer you truthfully for QL×3 minutes.'],
+    ['ehrenhaftigkeit', 'Ehrenhaftigkeit', 'Honour', ['MU', 'IN', 'CH'], 8, 'kap', 'B', 'SK', '', 'Ein Gegner in 8 Schritt muss sich QS×3 Minuten an die Gebote ehrenhaften Kampfes halten.', 'A foe within 8 paces must fight honourably for QL×3 minutes.'],
+    ['schmerzresistenz', 'Schmerzresistenz', 'Pain Resistance', ['MU', 'IN', 'KO'], 8, 'kap', 'C', '', '', 'Schmerz I–III bleibt QS×3 Kampfrunden lang ohne Wirkung.', 'Pain I–III has no effect for QL×3 combat rounds.'],
+    ['schutzderwehrlosen', 'Schutz der Wehrlosen', 'Protect the Defenceless', ['MU', 'IN', 'CH'], 8, 'kap', 'B', 'SK', '', 'Wer einen Wehrlosen angreift, lässt von ihm ab und wendet sich dir zu (QS×3 Minuten).', 'Whoever attacks a defenceless person turns on you instead (QL×3 minutes).'],
+    ['bannderfurcht', 'Bann der Furcht', 'Banish Fear', ['IN', 'CH', 'CH'], 8, 'kap', 'B', '', '', 'Nimmt dem Berührten je QS eine Stufe Furcht.', 'Removes one level of Fear per QL from the touched person.'],
+    ['banndeslichts', 'Bann des Lichts', 'Banish Light', ['MU', 'KL', 'CH'], 16, 'kap', 'B', '', '', 'Eine Kugel aus Finsternis (QS×3 Schritt) hüllt dich ein; kein Licht dringt hinein (+8 KaP je 5 Minuten).', 'A sphere of darkness (QL×3 paces) surrounds you; no light enters (+8 KP per 5 minutes).'],
+    ['exorzismus', 'Exorzismus', 'Exorcism', ['MU', 'IN', 'CH'], 32, 'kap', 'B', 'SK', '', 'Zeremonie: treibt einen Dämon oder Geist aus einem Körper, den er besetzt hält.', 'Ceremony: drives a demon or spirit out of a body it possesses.'],
+    ['kleinerbannwideruntote', 'Kleiner Bann wider Untote', 'Minor Ban against Undead', ['MU', 'MU', 'CH'], 4, 'kap', 'B', 'ZK', '2d6', 'Trifft ein untotes Wesen in 8 Schritt sicher: 2W6 + 2×QS SP.', 'Strikes an undead within 8 paces without fail: 2d6 + 2×QL damage.'],
+    ['schlaf', 'Schlaf', 'Sleep', ['KL', 'IN', 'CH'], 8, 'kap', 'B', 'SK', '', 'Ein Ziel in 8 Schritt wird schläfrig (Betäubung je QS) und schläft bei Stufe IV ein.', 'A target within 8 paces grows drowsy (Stupor per QL) and falls asleep at level IV.'],
+    ['entzifferung', 'Entzifferung', 'Decipher', ['KL', 'KL', 'IN'], 4, 'kap', 'A', '', '', 'Du kannst unbekannte Schrift lesen, je QS etwa fünf Seiten.', 'You can read unknown script, about five pages per QL.'],
+    ['friedvolleaura', 'Friedvolle Aura', 'Peaceful Aura', ['MU', 'IN', 'CH'], 8, 'kap', 'B', '', '', 'Wer dich angreifen will, braucht eine Willenskraftprobe mit mehr QS als deine (QS×3 Kampfrunden).', 'Anyone who wants to attack you needs a Willpower check with more QL than yours (QL×3 combat rounds).'],
+    ['goettlicherfingerzeig', 'Göttlicher Fingerzeig', 'Divine Hint', ['KL', 'IN', 'IN'], 8, 'kap', 'A', '', '', 'Ein Zeichen weist dir den Weg zu einem verborgenen, hilfreichen Gegenstand in der Nähe.', 'A sign points you to a hidden, useful object nearby.'],
+    ['magiesicht', 'Magiesicht', 'Magic Sight', ['KL', 'IN', 'IN'], 4, 'kap', 'A', '', '', 'Du erkennst wirkende Magie an Personen und Dingen in 8 Schritt.', 'You see active magic on people and things within 8 paces.'],
+    ['giftbann', 'Giftbann', 'Banish Poison', ['KL', 'IN', 'CH'], 2, 'kap', 'B', '', '', 'Neutralisiert ein Gift, dessen Stufe die QS nicht übersteigt (2 KaP je Giftstufe).', 'Neutralises a poison whose level does not exceed the QL (2 KP per poison level).'],
+    ['heilsegen', 'Heilsegen', 'Healing Blessing', ['KL', 'IN', 'CH'], 4, 'kap', 'B', '', 'heal', 'Heilt so viele LeP, wie du KaP einsetzt (mindestens 4, höchstens dein FW).', 'Heals as many LP as KP you spend (at least 4, at most your SR).'],
+    ['krankheitsbann', 'Krankheitsbann', 'Banish Disease', ['KL', 'IN', 'CH'], 2, 'kap', 'B', '', '', 'Heilt eine Krankheit, deren Stufe die QS nicht übersteigt (2 KaP je Krankheitsstufe).', 'Cures a disease whose level does not exceed the QL (2 KP per disease level).'],
+    ['pflanzenwuchs', 'Pflanzenwuchs', 'Plant Growth', ['KL', 'IN', 'CH'], 8, 'kap', 'A', '', '', 'Eine Pflanze bis Buschgröße wächst je QS 30 % schneller.', 'A plant up to bush size grows 30 % faster per QL.'],
+    ['fallinsnichts', 'Fall ins Nichts', 'Fall into Nothing', ['MU', 'IN', 'GE'], 8, 'kap', 'A', '', '', 'Je QS kannst du drei Schritt Fallhöhe ohne Schaden überstehen.', 'Per QL you ignore three paces of falling damage.'],
+    ['lautlos', 'Lautlos', 'Silent', ['IN', 'IN', 'GE'], 4, 'kap', 'B', '', '', 'Verbergen (Schleichen) ist um QS erleichtert (+2 KaP je Minute).', 'Stealth (Sneaking) checks get +QL (+2 KP per minute).'],
+    ['mondsicht', 'Mondsicht', 'Moon Sight', ['KL', 'KL', 'IN'], 2, 'kap', 'A', '', '', 'Erschwernisse durch Dunkelheit sinken um QS − 1 Stufen, mindestens 1 (+1 KaP je 10 Minuten).', 'Darkness penalties drop by QL − 1 steps, at least 1 (+1 KP per 10 minutes).'],
+    ['wieselflink', 'Wieselflink', 'Weasel-Quick', ['IN', 'IN', 'GE'], 8, 'kap', 'B', '', '', 'Du wirst flink: je nach QS steigen GE, GS und Ausweichen (QS×3 Minuten).', 'You become quick: depending on QL your AGI, movement and Dodge rise (QL×3 minutes).'],
+  ];
+  const DSA_SPECIES = {
+    human: { de: 'Mensch', en: 'Human', le: 5, sk: -5, zk: -5, gs: 8, mods: { any: 1 } },
+    elf: { de: 'Elf', en: 'Elf', le: 2, sk: -4, zk: -6, gs: 8, mods: { IN: 1, GE: 1, KL: -2 } },
+    halfelf: { de: 'Halbelf', en: 'Half-elf', le: 5, sk: -4, zk: -6, gs: 8, mods: { any: 1 } },
+    dwarf: { de: 'Zwerg', en: 'Dwarf', le: 8, sk: -4, zk: -4, gs: 6, mods: { KO: 1, KK: 1, CH: -2 } },
+  };
+  // Kulturpakete (Talentboni)
+  const DSA_CULTURE = {
+    human: { de: 'Mittelreich', tal: { wood: 1, metal: 1, plants: 1, cloth: 1, animals: 1 } },
+    halfelf: { de: 'Mittelreich', tal: { wood: 1, metal: 1, plants: 1, cloth: 1, animals: 1 } },
+    elf: { de: 'Auelfen', tal: { seduce: 1, boats: 1, tracking: 1, fishing: 2, body: 2, music: 2, orientation: 1, plants: 1, swim: 2, sing: 2, perception: 1, animals: 1, stealth: 1, survival: 1 } },
+    dwarf: { de: 'Ambosszwerge', tal: { intimidate: 1, history: 1, strength: 2, warfare: 2, mechanics: 1, metal: 2, orientation: 1, legends: 1, stone: 2, stealth: 1, carousing: 2 } },
+  };
+  const DSA_STATS = ['MU', 'KL', 'IN', 'CH', 'FF', 'GE', 'KO', 'KK'];
+  // Erschwernisse/Erleichterungen der Proben (Regelwerk: +5 bis −5)
+  const DSA_MODS = { veryeasy: 3, easy: 1, regular: 0, hard: -1, veryhard: -3, extreme: -5 };
+  const DSA_LEGACY_OCC = {};
+  /** Kosten einer Steigerung auf den Wert v (Spalte A–D bzw. E für Eigenschaften) */
+  function dsaCost(skt, v) {
+    if (skt === 'E') return v <= 14 ? 15 : 15 * (v - 13);
+    const f = { A: 1, B: 2, C: 3, D: 4 }[skt] || 2;
+    return v <= 12 ? f : f * (v - 11);
+  }
+  function dsaRound(x) { return Math.floor(x + 0.5); }
+  function dsaKtDef(id) { return DSA_KT.find(k => k[0] === id); }
+  function dsaLeit(ch, kt) { const d = dsaKtDef(kt); return d ? Math.max(...d[3].map(a => ch.stats[a] || 8)) : 8; }
+  function dsaAT(ch, kt) { return (ch.kt[kt] || 6) + Math.floor(((ch.stats.MU || 8) - 8) / 3); }
+  function dsaPA(ch, kt) { return Math.ceil((ch.kt[kt] || 6) / 2) + Math.floor((dsaLeit(ch, kt) - 8) / 3); }
+  function dsaFK(ch, kt) { return (ch.kt[kt] || 6) + Math.floor(((ch.stats.FF || 8) - 8) / 3); }
+  // Waffe → Kampftechnik
+  const DSA_WEAPON_KT = [
+    [/schild/i, 'shields'], [/armbrust|crossbow/i, 'crossbows'], [/bogen|bow/i, 'bows'], [/wurf|throw|javelin/i, 'thrown'],
+    [/zweih[äa]nder|gro(ß|ss)schwert|greatsword|bastard/i, 'twohandswords'], [/zweihand|kriegshammer|barbarenstreitaxt|greataxe|warhammer/i, 'twohandimpact'],
+    [/morgenstern|flegel|kettenwaffe|flail/i, 'chain'], [/lanze|lance/i, 'lances'], [/rapier|degen|florett|fencing/i, 'fencing'],
+    [/dolch|messer|knife|dagger/i, 'daggers'], [/stab|speer|spie(ß|ss)|hellebarde|kampfstab|staff|spear|halberd|sichel/i, 'polearms'],
+    [/schwert|s[äa]bel|klinge|sword|sabre|saber/i, 'swords'], [/axt|beil|keule|knüppel|kn[üu]ppel|streitkolben|hammer|rabenschnabel|club|mace|axe/i, 'impact'],
+    [/faust|fist|unbewaffnet|unarmed/i, 'brawling'],
+  ];
+  function dsaWeaponKt(item) {
+    if (!item) return null;
+    if (item.kt && dsaKtDef(item.kt)) return item.kt;
+    const n = String(item.name || ''); for (const [re, id] of DSA_WEAPON_KT) if (re.test(n)) return id;
+    return null;
+  }
+  function dsaEquipped(ch, ranged) {
+    return (Array.isArray(ch.inventory) ? ch.inventory : []).filter(x => x && x.equipped && x.type === 'weapon' && x.qty > 0)
+      .map(x => ({ item: x, kt: dsaWeaponKt(x) })).filter(x => x.kt && !!dsaKtDef(x.kt)[5] === !!ranged)[0] || null;
+  }
+  // Rüstungsarten: [Muster, RS, Belastung, −1 GS/INI]
+  const DSA_ARMOR = [
+    [/platten|plate/i, 6, 3, 0], [/schuppen|scale/i, 5, 2, 1], [/ketten(hemd|r[üu]stung|mantel|panzer)|chain ?mail/i, 4, 2, 0],
+    [/leder(r[üu]stung|harnisch|panzer|wams)|leather armou?r/i, 3, 1, 1], [/gambeson|stoffr[üu]stung|tuchr[üu]stung|wattiert|padded/i, 2, 1, 0], [/winterkleidung|schwere kleidung|pelzmantel|heavy cloth/i, 1, 0, 1],
+  ];
+  function dsaShieldBonus(x) { return x.defense ? Math.min(3, x.defense) : /gro(ß|ss)schild|tower/i.test(x.name || '') ? 3 : /thorwaler|mittler/i.test(x.name || '') ? 2 : 1; }
+  /** Rüstungsschutz (RS), Belastung (BE) aus getragener Rüstung und passiver Paradebonus eines Schildes */
+  function dsaArmor(ch) {
+    let rs = 0, be = 0, slow = 0, shield = 0;
+    for (const x of Array.isArray(ch.inventory) ? ch.inventory : []) {
+      if (!x || typeof x !== 'object' || !x.equipped || x.qty === 0) continue;
+      const n = String(x.name || '');
+      if (/schild|shield/i.test(n)) { shield = Math.max(shield, dsaShieldBonus(x)); continue; }
+      const m = /\(\s*RS\s*(\d+)\s*\)/i.exec(n); const t = DSA_ARMOR.find(([re]) => re.test(n));
+      const v = x.defense || (m ? +m[1] : t ? t[1] : 0);
+      if (!v) continue;
+      rs += v; be += t && !x.defense ? t[2] : v >= 2 ? Math.floor(v / 2) : 0; if (t && t[3]) slow = 1;
+    }
+    return { rs: rs + (ch.rsBonus || 0), be: Math.min(4, be), slow, shield };
+  }
+  /** Zustandsstufen, die Proben erschweren (Schmerz, Betäubung, Furcht, Paralyse, Verwirrung; Belastung nur bei Kampf und körperlichen Talenten), höchstens 5 */
+  function dsaStatePenalty(ch, ref) {
+    let p = 0, enc = 0;
+    for (const c of ch.conditions || []) { const m = /^(pain|encumbrance|stupor|fear|paralysis|confusion)(\d)$/.exec(c); if (!m) continue; if (m[1] === 'encumbrance') enc += +m[2]; else p += +m[2]; }
+    const bodily = !ref || ['attack', 'parry', 'ranged', 'dodge'].includes(ref.id) || ((DSA_SKILLS.find(x => x[0] === ref.id) || [])[6] === 'body');
+    if (bodily && ch.inventory) enc += dsaArmor(ch).be;
+    return Math.min(5, p + (bodily ? enc : 0));
+  }
+  /** Gewürfelte Eigenschaften: jede startet bei 8, 36 Punkte werden verteilt (Summe 100, Höchstwert 14 – Erfahrungsgrad Erfahren) */
+  function dsaRollStats() {
+    const v = DSA_STATS.map(() => 8); let left = 36;
+    while (left > 0) { const i = Dice.die(8) - 1; if (v[i] < 14) { v[i]++; left--; } }
+    const s = {}; DSA_STATS.forEach((k, i) => (s[k] = v[i])); return s;
+  }
+  function dsaAllocStats(raw, occ, species) {
+    const vals = DSA_STATS.map(k => raw[k] || 11).sort((a, b) => b - a);
+    const prio = (occ.prio || DSA_STATS).concat(DSA_STATS.filter(k => !(occ.prio || []).includes(k)));
+    const s = {}; prio.forEach((k, i) => (s[k] = vals[i]));
+    // Voraussetzungen der Profession erfüllen (Punkte von den schwächsten Eigenschaften umschichten)
+    for (const [k, min] of Object.entries(occ.req || {})) {
+      while (s[k] < min) { const from = prio.slice().reverse().find(x => s[x] > 8 && !(occ.req || {})[x] && x !== k); if (!from) break; s[from]--; s[k]++; }
+    }
+    const sp = DSA_SPECIES[species] || DSA_SPECIES.human;
+    for (const [k, v] of Object.entries(sp.mods)) { if (k === 'any') s[prio[0]] += v; else s[k] = Math.max(1, s[k] + v); }
+    return s;
+  }
+  /** Wahl-Kampftechniken: bevorzugt die zur Startausrüstung passenden */
+  function dsaKtChoice(occ) {
+    const eq = (occ.equipment || []).map(x => dsaWeaponKt({ name: typeof x === 'string' ? x : x.name })).filter(Boolean);
+    return occ.ktChoice.options.slice().sort((a, b) => (eq.includes(b) ? 1 : 0) - (eq.includes(a) ? 1 : 0)).slice(0, occ.ktChoice.n);
+  }
+  function dsaOcc(id) { return DSA_OCCUPATIONS.find(o => o.id === id); }
+  function dsaCreate(opts) {
+    const occ = (opts.occupation === 'custom' && opts.customOcc) || dsaOcc(opts.occupation) || DSA_OCCUPATIONS[0];
+    const species = occ.species || (DSA_SPECIES[opts.species] ? opts.species : 'human');
+    const stats = opts.stats ? Object.assign({}, opts.stats) : dsaAllocStats(opts.rawStats || dsaRollStats(), occ, species);
+    const ch = { system: 'dsa', dsa5: true, name: opts.name || '', occupation: occ.id, species, age: opts.age || 25, stats, skills: {}, kt: {}, spellFw: {}, hp: { cur: 0, max: 0 }, marks: {}, conditions: [],
+      inventory: (occ.equipment && occ.equipment.length ? occ.equipment : []).slice(), notes: '', advp: { total: 0, spent: 0 } };
+    if (occ.custom) ch.customOcc = JSON.parse(JSON.stringify(occ));
+    for (const [id] of DSA_SKILLS) ch.skills[id] = 0;
+    for (const [id] of DSA_KT) ch.kt[id] = 6;
+    const cult = DSA_CULTURE[species] || DSA_CULTURE.human;
+    for (const [k, v] of Object.entries(cult.tal)) ch.skills[k] = (ch.skills[k] || 0) + v;
+    for (const [k, v] of Object.entries(occ.tal || {})) ch.skills[k] = Math.min(10, (ch.skills[k] || 0) + v);
+    for (const [k, v] of Object.entries(occ.kt || {})) ch.kt[k] = Math.max(ch.kt[k], v);
+    if (occ.ktChoice) for (const k of dsaKtChoice(occ)) ch.kt[k] = Math.max(ch.kt[k], occ.ktChoice.value);
+    if (!Array.isArray(occ.spells)) for (const [k, v] of Object.entries(occ.spells || {})) ch.spellFw[k] = v;
+    ch.fate = { cur: 3, max: 3 };
+    if (occ.trad) ch.ap = { kind: occ.trad.kind, cur: 0, max: 0, base: 20 };
+    dsaDerive(ch);
+    if (ch.ap) ch.ap.cur = ch.ap.max;
+    if (occ.custom && Array.isArray(occ.spells)) for (const sp of occ.spells) learnSpell(ch, Object.assign({ fw: 6, kind: occ.trad && occ.trad.kind }, sp));
+    ch.hp.cur = ch.hp.max;
+    return ch;
+  }
+  /** Ältere DSA-Figuren (vor der Umstellung) auf die Regeln des Regelwerks bringen */
+  function dsaMigrate(ch) {
+    if (ch.dsa5) return false;
+    const old = ch.skills || {};
+    ch.species = ch.species || 'human';
+    ch.kt = {}; for (const [id] of DSA_KT) ch.kt[id] = 6;
+    const occ = dsaOcc(ch.occupation);
+    if (occ) { for (const [k, v] of Object.entries(occ.kt || {})) ch.kt[k] = Math.max(ch.kt[k], v); if (occ.ktChoice) for (const k of dsaKtChoice(occ)) ch.kt[k] = Math.max(ch.kt[k], occ.ktChoice.value); }
+    // Alte Kampfwerte grob in Kampftechniken umrechnen (AT war direkt der Angriffswert)
+    const mu = Math.floor(((ch.stats.MU || 8) - 8) / 3);
+    const eq = dsaEquipped(Object.assign({}, ch, { kt: ch.kt }), false);
+    const meleeKt = eq ? eq.kt : (occ && Object.keys(occ.kt || {}).find(k => !dsaKtDef(k)[5])) || 'swords';
+    if (old.attack) ch.kt[meleeKt] = Math.max(ch.kt[meleeKt], Math.min(16, old.attack - mu));
+    if (old.ranged) { const rk = (occ && Object.keys(occ.kt || {}).find(k => dsaKtDef(k)[5])) || 'bows'; ch.kt[rk] = Math.max(ch.kt[rk], Math.min(16, old.ranged - Math.floor(((ch.stats.FF || 8) - 8) / 3))); }
+    const ns = {}; for (const [id] of DSA_SKILLS) ns[id] = Math.max(0, Math.min(18, old[id] | 0));
+    ch.skills = ns;
+    ch.spellFw = ch.spellFw || {};
+    if (occ && occ.spells) for (const [k, v] of Object.entries(occ.spells)) ch.spellFw[k] = Math.max(v, Math.min(14, (old.spellcasting || old.liturgy || 0) - 2));
+    if (ch.ap) { ch.ap.base = 20; ch.ap.bought = 0; }
+    const oldFw = Math.max(4, Math.min(14, (old.spellcasting || old.liturgy || 8) - 2));
+    for (const x of ch.extraSpells || []) { if (x.fw === undefined) x.fw = oldFw; if (!x.probe) x.probe = x.kind === 'kap' ? ['MU', 'IN', 'CH'] : ['KL', 'IN', 'CH']; }
+    ch.advp = ch.advp || { total: 0, spent: 0 };
+    ch.marks = {};
+    ch.dsa5 = true;
+    return true;
+  }
+  function dsaDerive(ch) {
+    dsaMigrate(ch);
+    if (Array.isArray(ch.inventory) && ch.inventory.some(x => typeof x === 'string')) migrateInventory(ch);
+    const s = ch.stats; const sp = DSA_SPECIES[ch.species] || DSA_SPECIES.human;
+    ch.kt = ch.kt || {}; for (const [id] of DSA_KT) if (ch.kt[id] === undefined) ch.kt[id] = 6;
+    for (const [id] of DSA_SKILLS) if (ch.skills[id] === undefined) ch.skills[id] = 0;
+    ch.spellFw = ch.spellFw || {};
+    ch.hp.max = sp.le + 2 * s.KO + (ch.leBought || 0);
+    const occ = occOf(ch);
+    if (ch.ap) {
+      const leit = occ && occ.trad ? occ.trad.leit : (ch.ap.kind === 'kap' ? 'MU' : 'KL');
+      ch.ap.max = 20 + (s[leit] || 10) + (ch.ap.bought || 0);
+      ch.ap.cur = Math.min(ch.ap.cur, ch.ap.max);
+    }
+    ch.fate = ch.fate || { cur: 3, max: 3 };
+    ch.sk = sp.sk + dsaRound((s.MU + s.KL + s.IN) / 6);
+    ch.zk = sp.zk + dsaRound((s.KO + s.KO + s.KK) / 6);
+    ch.ini = dsaRound((s.MU + s.GE) / 2);
+    ch.gs = sp.gs;
+    // Kampfwerte: AT/PA der geführten Waffe (sonst beste Nahkampftechnik), FK der besten Fernkampftechnik, Ausweichen = GE/2
+    const melee = DSA_KT.filter(k => !k[5] && k[0] !== 'shields').map(k => k[0]);
+    const eq = dsaEquipped(ch, false);
+    const mk = eq ? eq.kt : melee.slice().sort((a, b) => (ch.kt[b] - ch.kt[a]) || (melee.indexOf(a) - melee.indexOf(b)))[0];
+    const rq = dsaEquipped(ch, true);
+    const rk = rq ? rq.kt : DSA_KT.filter(k => k[5]).map(k => k[0]).sort((a, b) => ch.kt[b] - ch.kt[a])[0];
+    const arm = dsaArmor(ch);
+    ch.combat = { melee: mk, ranged: rk, rs: arm.rs, be: arm.be, shield: arm.shield };
+    if (arm.slow) { ch.ini -= 1; ch.gs -= 1; }
+    ch.skills.attack = dsaAT(ch, mk);
+    // Parade: Hauptwaffe + passiver Schildbonus, oder aktiv mit dem Schild (Kampftechnik Schilde + doppelter Bonus) – der bessere Wert
+    const pMain = mk === 'chain' ? 0 : dsaPA(ch, mk) + arm.shield;
+    ch.skills.parry = arm.shield ? Math.max(pMain, dsaPA(ch, 'shields') + 2 * arm.shield) : pMain;
+    ch.skills.ranged = dsaFK(ch, rk);
+    ch.skills.dodge = dsaRound(s.GE / 2);
+    ch.advp = ch.advp || { total: 0, spent: 0 };
+    return ch;
+  }
+  /** Höchstwerte im Spiel: Fertigkeit ≤ höchste Probeneigenschaft + 2, Kampftechnik ≤ Leiteigenschaft + 2 */
+  function dsaMax(ch, kind, id) {
+    if (kind === 'stat') return 25;
+    if (kind === 'kt') return dsaLeit(ch, id) + 2;
+    const def = kind === 'spell' ? DSA_SPELLS.find(x => x[0] === id) : DSA_SKILLS.find(x => x[0] === id);
+    const attrs = kind === 'spell' ? def && def[3] : def && def[4];
+    return attrs ? Math.max(...attrs.map(a => ch.stats[a] || 8)) + 2 : 0;
+  }
+  /** Mit Abenteuerpunkten steigern (Eigenschaft, Talent, Kampftechnik, Zauber/Liturgie) */
+  function dsaRaise(ch, kind, id) {
+    ch.advp = ch.advp || { total: 0, spent: 0 };
+    let cur, skt;
+    if (kind === 'stat') { if (!DSA_STATS.includes(id)) return { error: 'unknown' }; cur = ch.stats[id]; skt = 'E'; }
+    else if (kind === 'kt') { const d = dsaKtDef(id); if (!d) return { error: 'unknown' }; cur = ch.kt[id]; skt = d[4]; }
+    else if (kind === 'spell') { const d = DSA_SPELLS.find(x => x[0] === id); if (!d || ch.spellFw[id] === undefined) return { error: 'unknown' }; cur = ch.spellFw[id]; skt = d[6]; }
+    else { const d = DSA_SKILLS.find(x => x[0] === id); if (!d || !d[4]) return { error: 'unknown' }; cur = ch.skills[id] || 0; skt = d[5]; }
+    const to = cur + 1;
+    if (to > dsaMax(ch, kind, id)) return { error: 'max', max: dsaMax(ch, kind, id) };
+    const cost = dsaCost(skt, to);
+    if (ch.advp.total - ch.advp.spent < cost) return { error: 'no_ap', cost };
+    ch.advp.spent += cost;
+    if (kind === 'stat') ch.stats[id] = to; else if (kind === 'kt') ch.kt[id] = to; else if (kind === 'spell') ch.spellFw[id] = to; else ch.skills[id] = to;
+    dsaDerive(ch);
+    return { kind, id, from: cur, to, cost, left: ch.advp.total - ch.advp.spent };
+  }
+  function dsaAwardAP(ch, n) { ch.advp = ch.advp || { total: 0, spent: 0 }; const a = Math.max(0, Math.min(500, n | 0)); ch.advp.total += a; return { amount: a, free: ch.advp.total - ch.advp.spent }; }
+  /** Regenerationsphase: je 1W6 LeP und AsP/KaP (± Umstände; halbiert bei schlechter Umgebung) */
+  function dsaRegen(ch, opts) {
+    opts = opts || {};
+    const mod = Math.max(-3, Math.min(3, opts.modifier | 0));
+    const half = !!opts.half;
+    const roll = () => { let v = Math.max(0, Dice.die(6) + mod); if (half) v = Math.floor(v / 2); return v; };
+    const out = {};
+    if (!hasCondition(ch, 'poisoned') && !hasCondition(ch, 'sick') && ch.hp.cur > 0) { const b = ch.hp.cur; ch.hp.cur = Math.min(ch.hp.max, ch.hp.cur + roll()); out.lep = ch.hp.cur - b; dsaPain(ch); }
+    if (ch.ap) { const b = ch.ap.cur; ch.ap.cur = Math.min(ch.ap.max, ch.ap.cur + roll()); out.ap = ch.ap.cur - b; out.kind = ch.ap.kind; }
+    return out;
+  }
+  /** Schmerzstufen aus verlorenen LeP: je eine bei ≤ 3/4, ≤ 1/2, ≤ 1/4 und ≤ 5 LeP */
+  function dsaPain(ch) {
+    const lp = ch.hp.cur, m = ch.hp.max;
+    let p = (lp <= m * 3 / 4 ? 1 : 0) + (lp <= m / 2 ? 1 : 0) + (lp <= m / 4 ? 1 : 0) + (lp <= 5 ? 1 : 0);
+    p = Math.min(4, p);
+    ch.conditions = (ch.conditions || []).filter(c => !/^pain\d$/.test(c));
+    if (p) addCondition(ch, 'pain' + p);
+    return p;
+  }
+  /** W20-Probe auf einen Kampfwert oder eine Eigenschaft mit Bestätigungswurf bei 1 und 20 */
+  function dsaD20(target) {
+    const d = Dice.die(20);
+    if (d === 1) { const c = Dice.die(20); return { rolls: [d, c], d, confirm: c, level: c <= target ? 'crit' : 'regular', success: true }; }
+    if (d === 20) { const c = Dice.die(20); return { rolls: [d, c], d, confirm: c, level: c > target ? 'fumble' : 'fail', success: false }; }
+    return { rolls: [d], d, level: d <= target ? 'regular' : 'fail', success: d <= target };
+  }
+  /** Zauber/Liturgie als Fertigkeit */
+  function dsaSpellRef(ch, id, lang) {
+    const d = DSA_SPELLS.find(x => x[0] === id);
+    if (d) return { kind: 'spell', id, value: ch.spellFw[id] || 0, attrs: d[3].slice(), label: lang === 'en' ? d[2] : d[1], resist: d[7] };
+    const x = (ch.extraSpells || []).find(s => s.id === id);
+    if (x) return { kind: 'spell', id, value: x.fw || 4, attrs: (x.probe || (x.kind === 'kap' ? ['MU', 'IN', 'CH'] : ['KL', 'IN', 'CH'])).slice(), label: x.name };
+    return null;
+  }
+  /** Zauber wirken: Probe ablegen, bei Gelingen volle Kosten, bei Misslingen die Hälfte */
+  function dsaCast(ch, id, opts, lang) {
+    opts = opts || {};
+    const ref = dsaSpellRef(ch, id, lang); if (!ref) return { ok: false, error: 'unknown' };
+    const sp = spellsOf(ch, lang).find(x => x.id === id);
+    if (!sp) return { ok: false, error: 'unknown' };
+    let cost = sp.cost;
+    if (sp.dmg === 'heal') cost = Math.max(4, Math.min(ref.value || 4, opts.points | 0 || 4));
+    if (!ch.ap || ch.ap.cur < cost) return { ok: false, error: 'no_points', spell: sp };
+    const r = dsaCheck(ch, ref, { modifier: (opts.modifier | 0) - (opts.resist | 0) });
+    const paid = r.success ? cost : Math.ceil(cost / 2);
+    ch.ap.cur -= paid;
+    const out = { ok: true, spell: sp, check: r, paid, left: ch.ap.cur, success: r.success, qs: r.qs };
+    if (r.success && sp.dmg === 'heal') out.heal = cost;
+    if (r.success && sp.dmg && sp.dmg !== 'heal') { const extra = id === 'hexengalle' ? r.qs : r.qs * 2; const dr = Dice.roll(sp.dmg); out.damage = { total: dr.total + extra, text: `${Dice.describe(dr)} + ${extra}` }; }
+    return out;
+  }
+  /** NSC greift an: Attackewurf des Gegners (falls AT angegeben), dann Parade oder Ausweichen der Figur */
+  function dsaNpcAttack(ch, spec, lang) {
+    const de = lang !== 'en';
+    const out = { system: 'dsa', kind: 'defense', npc: spec.npc || (de ? 'Gegner' : 'Enemy'), ranged: !!spec.ranged, canPush: false, canLuck: false, luckCost: 0 };
+    let critAt = false, halfDef = false;
+    if (spec.at !== undefined && spec.at !== null && spec.at !== '') {
+      const at = Math.max(1, Math.min(20, spec.at | 0));
+      const a = dsaD20(at);
+      out.npcRoll = { value: at, roll: a.d, confirm: a.confirm, level: a.level };
+      if (!a.success) return Object.assign(out, { ref: { kind: 'none', id: 'none', label: out.npc }, base: at, target: at, dice: { rolls: a.rolls, targets: [at] }, roll: a.d, level: 'regular', success: true, hit: false, npcMiss: true, npcFumble: a.level === 'fumble', canReroll: false });
+      critAt = a.level === 'crit'; halfDef = a.d === 1; // gewürfelte 1: Verteidigung halbiert, bestätigt zusätzlich doppelte TP
+    }
+    const opts = [];
+    if (!spec.ranged && ch.skills.parry > 0) opts.push({ id: 'parry', v: ch.skills.parry });
+    if (spec.ranged && ch.combat && ch.combat.shield) opts.push({ id: 'parry', v: dsaPA(ch, 'shields') + 2 * ch.combat.shield });
+    opts.push({ id: 'dodge', v: ch.skills.dodge });
+    const pick = spec.defense ? (opts.find(o => o.id === spec.defense) || opts[0]) : opts.sort((a, b) => b.v - a.v)[0];
+    const ref = Object.assign(resolve(ch, pick.id, lang) || { kind: 'skill', id: pick.id, label: pick.id }, { value: pick.v });
+    let target = pick.v - dsaStatePenalty(ch, { id: pick.id }) + (spec.modifier | 0);
+    if (halfDef) target = Math.ceil(target / 2);
+    const r = dsaD20(target);
+    Object.assign(out, { ref, base: pick.v, target, dice: { rolls: r.rolls, targets: [target] }, roll: r.d, level: r.level, success: r.success, hit: !r.success, crit: critAt && !r.success, critAt: halfDef, passierschlag: r.level === 'crit', defFumble: r.level === 'fumble' });
+    out.canReroll = !r.success && r.level !== 'fumble' && ch.fate && ch.fate.cur > 0;
+    return out;
+  }
+  function dsaSummary(ch, lang) {
+    const de = lang !== 'en'; const sys = system('dsa'); const occ = occOf(ch); const sp = DSA_SPECIES[ch.species] || DSA_SPECIES.human;
+    const ktL = id => { const d = dsaKtDef(id); return d ? (de ? d[2] : d[1]) : id; };
+    const lines = [`Name: ${ch.name || '?'} – ${sp[de ? 'de' : 'en']}, ${occ ? occ[de ? 'de' : 'en'] : ch.occupation}, ${ch.age}`];
+    if (occ && occ.custom && (occ.description || occ.features)) lines.push(`${de ? 'Eigene Profession' : 'Custom profession'}: ${[occ.description, occ.features].filter(Boolean).join(' ')}`);
+    lines.push(`${de ? 'Eigenschaften' : 'Attributes'}: ${sys.stats.map(k => `${k} ${ch.stats[k]}`).join(', ')}`);
+    lines.push(`LeP ${ch.hp.cur}/${ch.hp.max}${ch.ap ? `, ${ch.ap.kind === 'asp' ? 'AsP' : 'KaP'} ${ch.ap.cur}/${ch.ap.max}` : ''}, SchiP ${ch.fate.cur}/${ch.fate.max}, SK ${ch.sk}, ZK ${ch.zk}, INI ${ch.ini}, GS ${ch.gs}, RS ${ch.combat ? ch.combat.rs : 0}, AP ${ch.advp ? ch.advp.total - ch.advp.spent : 0} ${de ? 'frei' : 'free'}`);
+    lines.push(`${de ? 'Kampf' : 'Combat'}: AT ${ch.skills.attack} / PA ${ch.skills.parry} (${ktL(ch.combat.melee)} ${ch.kt[ch.combat.melee]}), FK ${ch.skills.ranged} (${ktL(ch.combat.ranged)} ${ch.kt[ch.combat.ranged]}), ${de ? 'Ausweichen' : 'Dodge'} ${ch.skills.dodge}`);
+    lines.push(`${de ? 'Talente (FW ≥ 4)' : 'Skills (SR ≥ 4)'}: ` + sys.skills.filter(([id, , , , a]) => a && (ch.skills[id] || 0) >= 4).map(([id, , , , a]) => `${skillLabel('dsa', id, lang)} ${ch.skills[id]} (${a.join('/')})`).join(', '));
+    return lines;
+  }
+  /** Zauber/Liturgien und Kampftechniken beim Namen auflösen (z. B. "Ignifaxius", "Schwerter", "Zaubern") */
+  function dsaResolveExtra(ch, n, lang) {
+    const known = DSA_SPELLS.filter(x => ch.spellFw && ch.spellFw[x[0]] !== undefined);
+    let sp = known.find(x => norm(x[1]) === n || norm(x[2]) === n || x[0] === n) || known.find(x => n.length > 4 && (norm(x[1]).startsWith(n) || n.startsWith(norm(x[1]))));
+    if (sp) return dsaSpellRef(ch, sp[0], lang);
+    const ex = (ch.extraSpells || []).find(x => norm(x.name) === n);
+    if (ex) return dsaSpellRef(ch, ex.id, lang);
+    if (['zauber', 'zaubern', 'zauberei', 'magie', 'spell', 'spellcasting', 'liturgie', 'liturgy', 'gebet', 'wunder', 'karmal'].includes(n)) {
+      const best = known.filter(x => (n.startsWith('lit') || n === 'gebet' || n === 'wunder' || n === 'karmal') ? x[5] === 'kap' : true).sort((a, b) => ch.spellFw[b[0]] - ch.spellFw[a[0]])[0];
+      if (best) return dsaSpellRef(ch, best[0], lang);
+    }
+    const kt = DSA_KT.find(([id, en, dn]) => norm(id) === n || norm(en) === n || norm(dn) === n);
+    if (kt && ch.kt) {
+      const ranged = !!kt[5];
+      const v = ranged ? dsaFK(ch, kt[0]) : dsaAT(ch, kt[0]);
+      return { kind: 'skill', id: ranged ? 'ranged' : 'attack', value: v, label: `${lang === 'en' ? kt[1] : kt[2]} (${ranged ? 'FK' : 'AT'})`, simple: true, kt: kt[0] };
+    }
+    return null;
+  }
+  /** Bericht über einen gegnerischen Angriff samt Verteidigung */
+  function dsaDefenseReport(res, lang) {
+    const de = lang !== 'en';
+    let s = de ? `${res.npc} greift an` : `${res.npc} attacks`;
+    if (res.npcRoll) {
+      const lv = res.npcRoll.level;
+      s += ` (AT ${res.npcRoll.value}: W20 ${res.npcRoll.roll}${res.npcRoll.confirm ? ' → ' + res.npcRoll.confirm : ''}${lv === 'crit' ? (de ? ', KRITISCH – Verteidigung halbiert' : ', CRITICAL – defense halved') : lv === 'fumble' ? (de ? ', PATZER' : ', FUMBLE') : ''})`;
+    }
+    if (res.npcMiss) return s + (de ? ' ⇒ verfehlt, keine Verteidigung nötig' : ' ⇒ misses, no defense needed');
+    s += de ? ` – ${res.ref.label} ${res.target}: W20 ${res.dice.rolls.join(' → ')}` : ` – ${res.ref.label} ${res.target}: d20 ${res.dice.rolls.join(' → ')}`;
+    s += ` ⇒ ${res.hit ? (de ? 'GETROFFEN' : 'HIT') : (de ? 'abgewehrt' : 'defended')}`;
+    if (res.passierschlag) s += de ? ' (kritische Verteidigung: Passierschlag gegen den Gegner möglich)' : ' (critical defense: free counter-attack)';
+    if (res.defFumble) s += de ? ' (Verteidigungspatzer)' : ' (defense fumble)';
+    if (res.rerollSpent) s += de ? ' (Schicksalspunkt eingesetzt)' : ' (fate point spent)';
+    return s;
+  }
+  /** Stabilisieren: Heilkunde Wunden, erschwert um die halben LeP unter 0; Erfolg → 1 LeP, Misserfolg → Tod */
+  function dsaStabilize(ch, healer, lang) {
+    if (ch.hp.cur > 0) return { error: 'not_dying' };
+    const h = healer && healer.system === 'dsa' ? healer : null;
+    const ref = h ? Object.assign(resolve(h, 'healing', lang) || {}, {}) : { kind: 'skill', id: 'healing', value: 6, attrs: ['MU', 'IN', 'FF'], label: lang === 'en' ? 'Treat Wounds' : 'Heilkunde Wunden' };
+    const roller = h || { stats: { MU: 13, IN: 13, FF: 13 }, conditions: [], fate: null };
+    const mod = -Math.ceil(Math.abs(ch.hp.cur) / 2);
+    const r = dsaCheck(roller, ref, { modifier: mod });
+    if (r.success) { ch.hp.cur = 1; removeCondition(ch, 'dying'); dsaPain(ch); }
+    else { addCondition(ch, 'dead'); removeCondition(ch, 'dying'); }
+    return { check: r, success: r.success, modifier: mod, after: ch.hp.cur };
+  }
+  /** Schadensschwelle (vereinfacht je Kampftechnik): Leiteigenschaft über der Schwelle gibt +1 TP je Punkt */
+  const DSA_DMG_THRESH = { daggers: 14, fencing: 14, impact: 14, chain: 14, lances: 15, brawling: 14, swords: 15, polearms: 15, twohandimpact: 14, twohandswords: 14, shields: 15 };
+  function dsaDamageBonus(ch, kt) {
+    const t = DSA_DMG_THRESH[kt]; if (!t) return 0;
+    return Math.max(0, dsaLeit(ch, kt) - t);
+  }
   const DND_DC = { veryeasy: 5, easy: 10, regular: 15, hard: 20, veryhard: 25 };
 
   function abilityMod(v) { return Math.floor(((v | 0) - 10) / 2); }
@@ -704,10 +1153,7 @@
     if (ch.system === 'cp') { if (!cpMigrate(ch)) cpDerive(ch); return ch; }
     const s = ch.stats;
     if (ch.system === 'dsa') {
-      ch.hp.max = 5 + s.KO * 2;
-      ch.fate = ch.fate || { cur: 3, max: 3 };
-      if (ch.ap) ch.ap.max = Math.max(ch.ap.max || 0, ch.ap.base || 0);
-      ch.skills.dodge = Math.max(ch.skills.dodge || 0, Math.ceil(s.GE / 2));
+      dsaDerive(ch);
     } else {
       const occ = occOf(ch) || DND_OCCUPATIONS[0];
       ch.level = ch.level || 1;
@@ -727,9 +1173,8 @@
     const s = {};
     if (sysId === 'cp') return cpRollStats();
     if (sysId === 'br') { const v = [12, 10, 8, 6].sort(() => Math.random() - 0.5); SYSTEMS.br.stats.forEach((k, i) => (s[k] = v[i])); return s; }
-    if (sysId === 'dsa') {
-      for (const k of SYSTEMS.dsa.stats) s[k] = 9 + Dice.die(4) + Dice.die(2) - 1; // 10–14
-    } else {
+    if (sysId === 'dsa') return dsaRollStats();
+    {
       for (const k of SYSTEMS.dnd.stats) {
         const r = [Dice.die(6), Dice.die(6), Dice.die(6), Dice.die(6)].sort((a, b) => a - b);
         s[k] = r[1] + r[2] + r[3];
@@ -766,21 +1211,26 @@
     occ.spells = (Array.isArray(raw.spells) ? raw.spells : []).filter(x => x && (x.name || x.spell)).slice(0, 8)
       .map(x => ({ name: String(x.name || x.spell).replace(/[<>]/g, '').slice(0, 50), description: String(x.description || x.desc || '').slice(0, 240), level: x.level, cost: x.cost, kind: x.kind }));
     if (sysId === 'dsa') {
-      // höchstens 4 Eigenschaftspunkte, je Eigenschaft max. 2
-      occ.attr = {}; let pts = 0;
-      for (const [k, v] of Object.entries(raw.attr || {})) {
-        const st = findStat(k); const n = Math.max(0, Math.min(2, parseInt(v, 10) || 0));
-        if (st && n && pts < 4) { const add = Math.min(n, 4 - pts); occ.attr[st] = (occ.attr[st] || 0) + add; pts += add; }
-      }
+      // Eigenschaften: genannte zuerst als Priorität; Talente je 1–10, zusammen höchstens 60; Kampftechniken 8–12
+      const attrs = Object.entries(raw.attr || {}).sort((x, y) => (parseInt(y[1], 10) || 0) - (parseInt(x[1], 10) || 0)).map(([k]) => findStat(k)).filter(Boolean);
+      occ.prio = [...new Set(attrs.concat(Array.isArray(raw.prio) ? raw.prio.map(findStat).filter(Boolean) : []).concat(DSA_STATS))];
+      occ.req = {};
       const apKind = String((raw.ap && (raw.ap.kind || raw.ap)) || '').toLowerCase();
-      occ.ap = /asp|astral|mag/.test(apKind) ? { kind: 'asp', max: 30 } : /kap|karma|lit|gott|div/.test(apKind) ? { kind: 'kap', max: 20 } : null;
-      // Talentboni: je Talent 1–10, zusammen höchstens 50
-      occ.bonus = {}; let sum = 0;
-      const entries = Object.entries(raw.bonus || raw.skills || {}).map(([k, v]) => [findSkill(k), Math.max(1, Math.min(10, parseInt(v, 10) || 0))]).filter(([k]) => k).sort((a, b) => b[1] - a[1]);
-      for (const [k, v] of entries) { if (sum >= 50) break; const add = Math.min(v, 50 - sum); occ.bonus[k] = (occ.bonus[k] || 0) + add; sum += add; }
-      if (occ.ap && occ.ap.kind === 'asp' && !occ.bonus.spellcasting) occ.bonus.spellcasting = 6;
-      if (occ.ap && occ.ap.kind === 'kap' && !occ.bonus.liturgy) occ.bonus.liturgy = 6;
-      if (!occ.bonus.attack && !occ.bonus.ranged) occ.bonus.attack = 2;
+      const kind = /asp|astral|mag/.test(apKind) ? 'asp' : /kap|karma|lit|gott|div/.test(apKind) ? 'kap' : (occ.spells.length ? 'asp' : null);
+      if (kind) occ.trad = { kind, leit: kind === 'asp' ? (occ.prio.find(k => ['KL', 'IN', 'CH'].includes(k)) || 'KL') : (occ.prio.find(k => ['MU', 'KL', 'IN', 'CH'].includes(k)) || 'MU') };
+      occ.tal = {}; occ.kt = {}; let sum = 0;
+      const findKt = k => { const n = norm(k); const d = DSA_KT.find(([id, en, dn]) => norm(id) === n || norm(en) === n || norm(dn) === n); if (d) return d[0]; const w = dsaWeaponKt({ name: String(k) }); return w; };
+      for (const [k, v] of Object.entries(raw.kt || {})) { const id = findKt(k); if (id) occ.kt[id] = Math.max(8, Math.min(12, parseInt(v, 10) || 10)); }
+      const entries = Object.entries(raw.bonus || raw.skills || {}).map(([k, v]) => [k, Math.max(1, Math.min(10, parseInt(v, 10) || 0))]).sort((x, y) => y[1] - x[1]);
+      for (const [k, v] of entries) {
+        const n = norm(k);
+        if (['attack', 'attacke', 'nahkampf', 'melee'].includes(n)) { if (!Object.keys(occ.kt).some(x => !dsaKtDef(x)[5])) occ.kt.swords = Math.min(12, 6 + v); continue; }
+        if (['ranged', 'fernkampf'].includes(n)) { if (!Object.keys(occ.kt).some(x => dsaKtDef(x)[5])) occ.kt.bows = Math.min(12, 6 + v); continue; }
+        const kt = DSA_KT.find(([id, en, dn]) => norm(id) === n || norm(en) === n || norm(dn) === n); if (kt) { occ.kt[kt[0]] = Math.min(12, 6 + v); continue; }
+        const id = findSkill(k); if (!id || ['attack', 'parry', 'ranged', 'dodge'].includes(id) || sum >= 60) continue;
+        const add = Math.min(v, 60 - sum); occ.tal[id] = (occ.tal[id] || 0) + add; sum += add;
+      }
+      if (!Object.keys(occ.kt).length) occ.kt.daggers = 8;
     } else if (sysId === 'dnd') {
       const hd = parseInt(raw.hd || raw.hitDie, 10);
       occ.hd = [6, 8, 10, 12].includes(hd) ? hd : 8;
@@ -805,6 +1255,7 @@
   function fantasyCreate(sysId, opts) {
     if (sysId === 'br') return brCreate(opts);
     if (sysId === 'cp') return cpCreate(opts);
+    if (sysId === 'dsa') return dsaCreate(opts);
     const sys = system(sysId);
     const occ = (opts.occupation === 'custom' && opts.customOcc) || sys.occupations.find(o => o.id === opts.occupation) || sys.occupations[0];
     let stats = opts.stats ? Object.assign({}, opts.stats) : opts.rawStats ? Object.assign({}, opts.rawStats) : fantasyRollStats(sysId);
@@ -819,16 +1270,7 @@
     };
     if (occ.custom) ch.customOcc = JSON.parse(JSON.stringify(occ));
     if (occ.custom && occ.spells && occ.spells.length) for (const sp of occ.spells) learnSpell(ch, sp);
-    if (sysId === 'dsa') {
-      const base = Object.assign({}, stats);
-      // Professions-Boni auf die Eigenschaften (nur beim Erschaffen, max. 16)
-      if (!opts.stats) for (const [k, v] of Object.entries(occ.attr)) base[k] = Math.min(16, base[k] + v);
-      ch.stats = base;
-      for (const [id, , , b] of DSA_SKILLS) ch.skills[id] = b;
-      for (const [k, v] of Object.entries(occ.bonus)) ch.skills[k] = Math.min(18, (ch.skills[k] || 0) + v);
-      ch.fate = { cur: 3, max: 3 };
-      if (occ.ap) ch.ap = { kind: occ.ap.kind, cur: occ.ap.max, max: occ.ap.max, base: occ.ap.max };
-    } else {
+    {
       ch.level = 1;
       ch.prof = {}; occ.prof.forEach(p => (ch.prof[p] = true));
       ch.fate = { cur: 1, max: 1 };
@@ -848,7 +1290,7 @@
     LUCK: ['luck', 'glueck', 'gluck'], MOVE: ['move', 'bewegung', 'tempo'], BODY: ['body', 'koerper', 'korper', 'koerperkraft', 'staerke', 'strength'],
   };
   const FANTASY_SKILL_ALIASES = {
-    dsa: { attack: ['attacke', 'at', 'nahkampf', 'melee', 'schwert', 'kampf', 'angriff'], parry: ['pa', 'parieren', 'abwehr'], ranged: ['fk', 'bogen', 'armbrust', 'schiessen', 'werfen'], dodge: ['aw', 'ausweichen'], spellcasting: ['zauber', 'zauberei', 'magie', 'spell'], liturgy: ['liturgie', 'gebet', 'wunder'], perception: ['wahrnehmung', 'sinne', 'spot', 'search', 'suchen'], healing: ['heilkunde', 'erstehilfe', 'medizin'] },
+    dsa: { attack: ['attacke', 'at', 'nahkampf', 'melee', 'kampf', 'angriff', 'nahkampfangriff'], parry: ['pa', 'parieren', 'abwehr', 'verteidigung'], ranged: ['fk', 'schiessen', 'fernkampfangriff'], dodge: ['aw', 'ausweichen'], perception: ['wahrnehmung', 'sinne', 'spot', 'search', 'suchen', 'sinnesschaerfe'], healing: ['heilkunde', 'erstehilfe', 'medizin', 'wundheilung', 'stabilisieren'], stealth: ['schleichen', 'verstecken'], willpower: ['wille'], empathy: ['menschenkenntnis', 'durchschauen'], persuade: ['ueberreden', 'luegen'], magiclore: ['magietheorie', 'arkanologie'] },
     br: { closecombat: ['nahkampf', 'melee', 'faustkampf', 'handgemenge', 'angriff', 'kampf'], firearms: ['schiessen', 'pistole', 'blaster', 'shoot', 'waffe'], observation: ['wahrnehmung', 'suchen', 'perception', 'spot', 'search', 'untersuchen'], insight: ['empathie', 'voightkampff', 'vk', 'motiv'], mobility: ['ausweichen', 'dodge', 'klettern', 'springen', 'athletik'], tech: ['hacken', 'computer', 'elektronik'], driving: ['fahren', 'fliegen', 'spinner', 'pilot'], manipulation: ['ueberreden', 'ueberzeugen', 'luegen', 'persuade', 'einschuechtern'], medicalaid: ['heilkunde', 'medizin', 'ersthilfe'] },
     cp: { handgun: ['pistole', 'schiessen', 'schusswaffe', 'shoot', 'revolver', 'smartgun'], rifle: ['gewehr', 'schrotflinte', 'sturmgewehr', 'shotgun'], smg: ['mp', 'maschinenpistole', 'uzi'], brawling: ['faustkampf', 'schlagen', 'pruegeln', 'handgemenge', 'unbewaffnet'], melee: ['nahkampf', 'messer', 'klinge', 'katana', 'mantisklingen'], dodge: ['ausweichen', 'evasion', 'flucht'], electronics: ['elektronik', 'sicherheit'], elecsecurity: ['alarm', 'kamera', 'sicherheitstechnik'], interface: ['netz', 'cyberdeck', 'hack', 'hacking', 'hacken', 'eindringen', 'netrunning'], firstaid: ['heilen', 'erstehilfe', 'verband'], medtech: ['medizin', 'operation', 'chirurgie'], humanperception: ['empathie', 'luegen', 'durchschauen', 'motiv'], interrogation: ['verhoer', 'verhoeren'], intimidate: ['einschuechtern', 'drohen'], driving: ['fahren', 'steuern', 'auto', 'drive'], motorcycle: ['motorrad'], awareness: ['wahrnehmung', 'suchen', 'spot', 'search', 'beobachten', 'untersuchen', 'perception', 'bemerken'], streetwise: ['strasse', 'kontakte', 'szene'], resisttorture: ['konzentration', 'widerstehen', 'drogen', 'concentration'], athletics: ['klettern', 'springen', 'werfen', 'schwimmen', 'rennen'], stealth: ['schleichen', 'verstecken'], persuasion: ['ueberreden', 'ueberzeugen', 'reden'] },
     dnd: { attack_melee: ['angriff', 'nahkampf', 'attack', 'melee', 'schwert'], attack_ranged: ['fernkampf', 'ranged', 'bogen', 'schuss'], spell_attack: ['zauber', 'spell', 'zauberangriff'], perception: ['spot', 'search', 'suchen'], investigation: ['untersuchen', 'durchsuchen'] },
@@ -876,6 +1318,7 @@
         return { kind: 'stat', id: st, value: abilityMod(ch.stats[st]), label: sys.statNames[lang][st] };
       }
     }
+    if (ch.system === 'dsa') { const r = dsaResolveExtra(ch, n, lang); if (r) return r; }
     const extra = FANTASY_SKILL_ALIASES[ch.system] || {};
     const list = sys.skills.map(([id, en, de]) => ({ id, keys: [norm(id), norm(en), norm(de)].concat((extra[id] || []).flatMap(a => [a, a.replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u')])) }));
     let hit = list.find(s => s.keys.includes(n));
@@ -887,6 +1330,7 @@
     const def = sys.skills.find(x => x[0] === hit.id);
     const ref = { kind: 'skill', id: hit.id, value: ch.skills[hit.id] || 0, label: skillLabel(ch.system, hit.id, lang) };
     if (ch.system === 'dsa' && def[4]) ref.attrs = def[4].slice();
+    if (ch.system === 'dsa' && hit.id === 'parry' && !ch.skills.parry) return Object.assign(ref, { id: 'dodge', value: ch.skills.dodge, label: skillLabel('dsa', 'dodge', lang), simple: true });
     if (ch.system === 'dsa' && !def[4]) ref.simple = true;
     return ref;
   }
@@ -913,31 +1357,40 @@
     return `${ref.value}%`;
   }
 
+  /** DSA-Probe: Fertigkeitsprobe 3W20 (FP, QS), sonst W20 auf Eigenschaft/Kampfwert mit Bestätigungswurf */
   function dsaCheck(ch, ref, spec) {
     const diff = spec.difficulty in DSA_MODS ? spec.difficulty : 'regular';
-    const mod = spec.modifier !== undefined ? spec.modifier | 0 : DSA_MODS[diff];
-    const res = { system: 'dsa', ref, base: ref.value, difficulty: diff, modifier: mod, canPush: false, canLuck: false, luckCost: 0, pushed: false };
+    const mod = Math.max(-10, Math.min(10, spec.modifier !== undefined ? spec.modifier | 0 : DSA_MODS[diff]));
+    const pen = spec.ignoreStates || !ch.conditions ? 0 : dsaStatePenalty(ch, ref);
+    const res = { system: 'dsa', ref, base: ref.value, difficulty: diff, modifier: mod, penalty: pen, canPush: false, canLuck: false, luckCost: 0, pushed: false };
     if (ref.attrs) {
-      const dice = [Dice.die(20), Dice.die(20), Dice.die(20)];
-      let fp = ref.value;
-      const targets = ref.attrs.map(a => ch.stats[a] + mod);
+      const targets = ref.attrs.map(a => (ch.stats[a] || 8) + mod - pen);
+      if (targets.some(t => t <= 0)) return Object.assign(res, { dice: { rolls: [], targets }, roll: '–', target: targets.join('/'), fp: -1, qs: 0, level: 'fail', success: false, impossible: true, canReroll: false, canQuality: false });
+      const keep = Array.isArray(spec.keep) ? spec.keep : [];
+      const dice = [0, 1, 2].map(i => keep[i] || Dice.die(20));
+      let fp = Math.max(0, ref.value | 0);
       dice.forEach((d, i) => { if (d > targets[i]) fp -= d - targets[i]; });
       const ones = dice.filter(d => d === 1).length, twenties = dice.filter(d => d === 20).length;
       let level, success;
-      if (ones >= 2) { level = 'crit'; success = true; fp = Math.max(fp, ref.value); }
+      if (ones >= 2) { level = 'crit'; success = true; }
       else if (twenties >= 2) { level = 'fumble'; success = false; }
       else { success = fp >= 0; level = success ? 'regular' : 'fail'; }
-      const qs = success ? Math.min(6, Math.max(1, Math.ceil(Math.max(fp, 1) / 3))) * (level === 'crit' ? 2 : 1) : 0;
-      Object.assign(res, { dice: { rolls: dice, targets }, roll: dice.join(' · '), target: targets.join('/'), fp, qs: Math.min(qs, 6), level, success });
+      const qs = success ? Math.min(6, Math.max(1, Math.ceil(Math.max(fp, 1) / 3))) : 0;
+      Object.assign(res, { dice: { rolls: dice, targets }, roll: dice.join(' · '), target: targets.join('/'), fp: success ? Math.max(0, fp) : fp, qs, level, success, spectacular: ones === 3 || twenties === 3 });
     } else {
-      const d = Dice.die(20); const target = ref.value + mod;
-      const level = d === 1 ? 'crit' : d === 20 ? 'fumble' : d <= target ? 'regular' : 'fail';
-      const success = level === 'crit' || level === 'regular';
-      Object.assign(res, { dice: { rolls: [d], targets: [target] }, roll: d, target, qs: success ? 1 : 0, level, success });
+      const target = ref.value + mod - pen;
+      const r = dsaD20(target);
+      Object.assign(res, { dice: { rolls: r.rolls, targets: [target] }, roll: r.rolls.join(' → '), target, qs: r.success ? 1 : 0, level: r.level, success: r.success, confirm: r.confirm });
     }
-    res.canReroll = !res.success && !spec.rerolled && ch.fate && ch.fate.cur > 0;
-    if (res.success && ref.kind === 'skill') ch.marks[ref.id] = true;
+    res.canReroll = !res.success && res.level !== 'fumble' && !res.impossible && !spec.rerolled && !!ch.fate && ch.fate.cur > 0;
+    res.canQuality = !!ref.attrs && res.success && res.qs < 6 && !spec.qualityUsed && !!ch.fate && ch.fate.cur > 0;
     return res;
+  }
+  /** Schicksalspunkt: Qualitätsstufe einer gelungenen Fertigkeitsprobe um 1 erhöhen */
+  function spendQuality(ch, res) {
+    if (!res || !res.canQuality || !ch.fate || ch.fate.cur < 1) return null;
+    ch.fate.cur -= 1;
+    return Object.assign({}, res, { qs: Math.min(6, res.qs + 1), canQuality: false, canReroll: false, qualitySpent: true });
   }
 
   function dndCheck(ch, ref, spec) {
@@ -961,7 +1414,12 @@
   function spendReroll(ch, res, spec) {
     if (!res.canReroll || !ch.fate || ch.fate.cur < 1) return null;
     ch.fate.cur -= 1;
-    const again = check(ch, Object.assign({}, spec || {}, { ref: res.ref, difficulty: res.difficulty, modifier: res.modifier, dc: res.dc, rerolled: true, advantage: ch.system === 'dnd' }), 'de');
+    const keep = res.system === 'dsa' && res.ref && res.ref.attrs && res.dice ? res.dice.rolls.map((d, i) => (d <= res.dice.targets[i] ? d : 0)) : undefined;
+    if (res.system === 'dsa' && res.kind === 'defense') {
+      const r = dsaD20(res.target);
+      return Object.assign({}, res, { dice: { rolls: r.rolls, targets: [res.target] }, roll: r.d, level: r.level, success: r.success, hit: !r.success, crit: res.critAt && !r.success, passierschlag: r.level === 'crit', defFumble: r.level === 'fumble', canReroll: false, rerollSpent: true });
+    }
+    const again = check(ch, Object.assign({}, spec || {}, { ref: res.ref, difficulty: res.difficulty, modifier: res.modifier, dc: res.dc, rerolled: true, keep, advantage: ch.system === 'dnd' }), 'de');
     again.canReroll = false;
     again.rerollSpent = true;
     return again;
@@ -975,7 +1433,7 @@
     let npc, winner;
     if (ch.system === 'dsa') {
       const fw = Math.max(0, Math.min(20, spec.npcValue | 0 || 6));
-      const r = dsaCheck({ stats: { A: 12, B: 12, C: 12 }, marks: {}, fate: null }, { kind: 'skill', id: 'npc', value: fw, attrs: ['A', 'B', 'C'] }, {});
+      const r = dsaCheck({ stats: { A: 13, B: 13, C: 13 }, marks: {}, fate: null, conditions: [] }, { kind: 'skill', id: 'npc', value: fw, attrs: ['A', 'B', 'C'] }, {});
       npc = { name: spec.npcName || 'NSC', skill: spec.vs || '', value: fw, roll: r.roll, level: r.level, qs: r.qs };
       winner = mine.qs > r.qs ? 'player' : r.qs > mine.qs ? 'npc' : mine.qs === 0 ? 'none' : (mine.base >= fw ? 'player' : 'npc');
     } else {
@@ -1004,6 +1462,7 @@
     if (ch.system === 'coc') return cocNpcAttack(ch, spec, lang);
     if (ch.system === 'br') return brNpcAttack(ch, spec, lang);
     if (ch.system === 'dg') return dgNpcAttack(ch, spec, lang);
+    if (ch.system === 'dsa') return dsaNpcAttack(ch, spec, lang);
     const prefer = ch.system === 'dsa' ? ['parry', 'dodge'] : ch.system === 'br' ? ['mobility', 'closecombat'] : ['dodge'];
     let ref = null;
     for (const id of prefer) { const r = resolve(ch, id, lang); if (r && (!ref || r.value > ref.value)) ref = r; }
@@ -1142,15 +1601,13 @@
       return effects;
     }
     if (ch.system === 'dsa') {
-      // DSA: LeP dürfen unter 0 fallen; ab 0 im Sterben, ab −KO tot. Schmerzstufen bei 3/4, 1/2, 1/4.
+      // DSA: LeP dürfen unter 0 fallen; ab 0 im Sterben (Tod nach KO Kampfrunden ohne Stabilisieren), unter −KO sofort tot.
       ch.hp.cur = before - amt;
-      if (ch.hp.cur <= -ch.stats.KO) { effects.push('dead'); addCondition(ch, 'dead'); }
+      if (ch.hp.cur < -ch.stats.KO) { effects.push('dead'); addCondition(ch, 'dead'); }
       else if (ch.hp.cur <= 0) { effects.push('dying'); addCondition(ch, 'dying'); addCondition(ch, 'unconscious'); }
-      else {
-        const pain = ch.hp.cur <= ch.hp.max / 4 ? 3 : ch.hp.cur <= ch.hp.max / 2 ? 2 : ch.hp.cur <= ch.hp.max * 3 / 4 ? 1 : 0;
-        ch.conditions = ch.conditions.filter(c => !/^pain\d$/.test(c));
-        if (pain) { addCondition(ch, 'pain' + pain); effects.push('pain' + pain); }
-      }
+      const pain = dsaPain(ch);
+      if (pain && amt > 0) effects.push('pain' + pain);
+      if (pain >= 4 && ch.hp.cur > 0) { effects.push('incapacitated'); addCondition(ch, 'incapacitated'); } else removeCondition(ch, 'incapacitated');
     } else {
       const over = amt - before;
       ch.hp.cur = Math.max(0, before - amt);
@@ -1165,15 +1622,11 @@
     if (ch.system === 'cp') return cpImprove(ch);
     const results = [];
     if (ch.system === 'dsa') {
-      for (const id of Object.keys(ch.marks)) {
-        if (!ch.marks[id]) continue;
-        const cur = ch.skills[id] || 0;
-        const r = Dice.die(20);
-        if (r > cur && cur < 18) { ch.skills[id] = cur + 1; results.push({ id, roll: r, gain: 1, from: cur, to: cur + 1 }); }
-        else results.push({ id, roll: r, gain: 0, from: cur, to: cur });
-      }
-      ch.fate.cur = ch.fate.max;
-      if (ch.ap) ch.ap.cur = ch.ap.max;
+      // DSA: keine Steigerungswürfe – Abenteuerpunkte werden vergeben und frei ausgegeben; neue Sitzung = 1 Schicksalspunkt zurück
+      const b = ch.fate.cur; ch.fate.cur = Math.min(ch.fate.max, ch.fate.cur + 1);
+      results.push({ id: 'fate', gain: ch.fate.cur - b, from: b, to: ch.fate.cur });
+      ch.marks = {};
+      return { skills: results, sanGain: null };
     } else {
       // D&D: Stufenaufstieg über Erfahrungspunkte (siehe dndAwardXp); Sitzungsende frischt nur Inspiration auf
       const from = ch.level || 1;
@@ -1198,15 +1651,19 @@
         : `${res.npc} attacks: d20 ${res.d20} → ${res.roll} vs AC ${res.target} ⇒ ${res.hit ? (res.crit ? 'CRITICAL HIT' : 'HIT') : 'MISS'}`;
     }
     let s;
+    if (res.system === 'dsa' && res.kind === 'defense') return dsaDefenseReport(res, lang);
     if (res.system === 'dsa') {
-      const m = res.modifier ? `, ${signed(res.modifier)}` : '';
-      if (res.ref.attrs) s = `${res.ref.label} (FW ${res.base}, ${res.ref.attrs.join('/')} ${res.target}${m}): ${de ? 'gewürfelt' : 'rolled'} ${res.roll} → ${levelText(res.level, lang).toUpperCase()}${res.success ? ` (QS ${res.qs})` : ''}`;
+      const m = (res.modifier ? `, ${signed(res.modifier)}` : '') + (res.penalty ? `, ${de ? 'Zustände/Belastung' : 'conditions/encumbrance'} −${res.penalty}` : '');
+      if (res.impossible) s = `${res.ref.label}: ${de ? 'unmöglich – eine Eigenschaft sinkt durch Erschwernisse auf 0' : 'impossible – an attribute drops to 0 through penalties'}`;
+      else if (res.ref.attrs) s = `${res.ref.label} (FW ${res.base}, ${res.ref.attrs.join('/')} ${res.target}${m}): ${de ? 'gewürfelt' : 'rolled'} ${res.roll} → ${levelText(res.level, lang).toUpperCase()}${res.success ? ` (FP ${res.fp}, QS ${res.qs})` : ''}${res.spectacular ? (de ? ' – SPEKTAKULÄR' : ' – SPECTACULAR') : ''}`;
       else s = `${res.ref.label} (${res.base}${m}): ${de ? 'gewürfelt' : 'rolled'} ${res.roll} → ${levelText(res.level, lang).toUpperCase()}`;
+      if (!res.ref.attrs && (res.ref.id === 'attack' || res.ref.id === 'ranged') && res.dice && res.dice.rolls[0] === 1) s += de ? (res.level === 'crit' ? ' – Verteidigung des Gegners halbiert, Trefferpunkte verdoppelt' : ' – Verteidigung des Gegners halbiert') : (res.level === 'crit' ? ' – enemy defense halved, damage doubled' : ' – enemy defense halved');
     } else {
       const adv = res.mode === 'adv' ? (de ? ', Vorteil' : ', advantage') : res.mode === 'dis' ? (de ? ', Nachteil' : ', disadvantage') : '';
       s = res.opposed ? `${res.ref.label} (${signed(res.base)}${adv}): W20 ${res.dice.rolls.join('/')} → ${res.total}`
         : `${res.ref.label} (${signed(res.base)} ${de ? 'gegen SG' : 'vs DC'} ${res.dc}${adv}): W20 ${res.dice.rolls.join('/')} → ${res.total} → ${levelText(res.level, lang).toUpperCase()}`;
     }
+    if (res.qualitySpent) s += de ? ' (Schicksalspunkt: QS +1)' : ' (fate point: QL +1)';
     if (res.rerollSpent) s += res.system === 'dsa' ? (de ? ' (Schicksalspunkt eingesetzt)' : ' (fate point spent)') : (de ? ' (Inspiration eingesetzt)' : ' (inspiration spent)');
     if (res.kind === 'defense') s = (de ? `${res.npc} greift an – Abwehr: ` : `${res.npc} attacks – defense: `) + s + (de ? ` ⇒ ${res.hit ? 'GETROFFEN' : 'abgewehrt'}` : ` ⇒ ${res.hit ? 'HIT' : 'defended'}`);
     if (res.opposed) {
@@ -1222,6 +1679,13 @@
     if (ch.system === 'cp') return cpSummary(ch, lang);
     const sys = system(ch.system); const de = lang !== 'en';
     const occ = occOf(ch);
+    if (ch.system === 'dsa') {
+      const lines = dsaSummary(ch, lang);
+      const spl = spellSummary(ch, lang); if (spl) lines.push(spl);
+      if (ch.conditions.length) lines.push(`${de ? 'Zustände' : 'Conditions'}: ${ch.conditions.join(', ')}`);
+      if (ch.inventory.length) lines.push(`${de ? 'Ausrüstung' : 'Inventory'}: ${inventoryText(ch, lang)}`);
+      return lines.join('\n');
+    }
     const lines = [`Name: ${ch.name || '?'} – ${occ ? occ[de ? 'de' : 'en'] : ch.occupation}${ch.system === 'dnd' ? ', ' + (de ? 'Stufe ' : 'level ') + ch.level + ` (${ch.xp || 0}${ch.level < 20 ? '/' + DND_LEVEL_XP[ch.level] : ''} XP)` : ''}, ${ch.age}`];
     if (occ && occ.custom && (occ.description || occ.features)) lines.push(`${de ? 'Eigene Klasse' : 'Custom class'}: ${[occ.description, occ.features].filter(Boolean).join(' ')}`);
     if (ch.system === 'dsa') {
@@ -2153,7 +2617,7 @@
       },
       skills: DSA_SKILLS,
       occupations: DSA_OCCUPATIONS,
-      difficulties: ['veryeasy', 'easy', 'regular', 'hard', 'veryhard'],
+      difficulties: ['veryeasy', 'easy', 'regular', 'hard', 'veryhard', 'extreme'],
       mythosSkill: null,
     },
     br: {
@@ -2922,7 +3386,12 @@
       out2.lethal = { rating: lv, roll: lr, kill: lr <= lv };
       amt = out2.lethal.kill ? ch.hp.cur : (t + u) * (opts.crit ? 2 : 1);
     } else if (ch.system === 'dg' && opts.crit) amt *= 2;
-    if (isFantasy(ch.system)) { const effects = fantasyDamageEffects(ch, amt, before); return { roll: r, amount: amt, before, effects, after: ch.hp.cur, source: opts.source || '', hpLabel: ch.system === 'dsa' ? 'LeP' : ch.system === 'br' ? (opts.lang === 'en' ? 'Health' : 'Gesundheit') : 'HP' }; }
+    if (ch.system === 'dsa' && opts.armor !== false && !opts.ignoreArmor && opts.type !== 'poison' && opts.type !== 'fall') {
+      // Rüstungsschutz der getragenen Rüstung wird von den Trefferpunkten abgezogen
+      const rs = dsaArmor(ch).rs;
+      if (rs && opts.armor) { out2.armor = { sp: rs, absorbed: Math.min(rs, amt) }; amt = Math.max(0, amt - rs); }
+    }
+    if (isFantasy(ch.system)) { const effects = fantasyDamageEffects(ch, amt, before); if (out2.armor) return { roll: r, amount: amt, before, effects, after: ch.hp.cur, armor: out2.armor, source: opts.source || '', hpLabel: 'LeP' }; return { roll: r, amount: amt, before, effects, after: ch.hp.cur, source: opts.source || '', hpLabel: ch.system === 'dsa' ? 'LeP' : ch.system === 'br' ? (opts.lang === 'en' ? 'Health' : 'Gesundheit') : 'HP' }; }
     ch.hp.cur = Math.max(0, before - amt);
     const effects = [];
     if (ch.system === 'coc') {
@@ -3097,12 +3566,12 @@
   };
   const EFFECT_TEXT = {
     de: {
-      pain1: 'Schmerz I', pain2: 'Schmerz II', pain3: 'Schmerz III', broken: 'gebrochen (kampfunfähig)', broken_mind: 'seelisch gebrochen', shakes: 'Zittern', acute: 'akute Episode', adapted_violence: 'an Gewalt gewöhnt', adapted_helplessness: 'an Hilflosigkeit gewöhnt', stunned: 'betäubt', permanent_injury: 'bleibende Verletzung', exhausted: 'erschöpft',
+      pain1: 'Schmerz I', pain2: 'Schmerz II', pain3: 'Schmerz III', pain4: 'Schmerz IV', incapacitated: 'handlungsunfähig', broken: 'gebrochen (kampfunfähig)', broken_mind: 'seelisch gebrochen', shakes: 'Zittern', acute: 'akute Episode', adapted_violence: 'an Gewalt gewöhnt', adapted_helplessness: 'an Hilflosigkeit gewöhnt', stunned: 'betäubt', permanent_injury: 'bleibende Verletzung', exhausted: 'erschöpft',
       temporary: 'geistige Umnachtung', indefinite: 'Geistesgestörtheit', permanent: 'völliger Wahnsinn (Stabilität 0)', repressed: 'verdrängt (bleibt bei klarem Verstand)',
       breaking_point: 'Breaking Point erreicht – neue Störung', major_wound: 'schwere Wunde', prone: 'geht zu Boden', bout: 'neuer Anfall von Wahnsinn', unconscious: 'bewusstlos', dying: 'im Sterben', dead: 'tot', seriously_wounded: 'schwer verwundet (−2)', emp_down: 'Empathie sinkt', cyberpsychosis: 'Cyberpsychose', limb_lost: 'Gliedmaße verloren', mortal: 'tödlich verwundet (Todeswürfe)', stabilized: 'stabilisiert',
     },
     en: {
-      pain1: 'pain I', pain2: 'pain II', pain3: 'pain III', broken: 'broken', broken_mind: 'mentally broken', shakes: 'the shakes', acute: 'acute episode', adapted_violence: 'adapted to violence', adapted_helplessness: 'adapted to helplessness', stunned: 'stunned', permanent_injury: 'permanent injury', exhausted: 'exhausted',
+      pain1: 'pain I', pain2: 'pain II', pain3: 'pain III', pain4: 'pain IV', incapacitated: 'incapacitated', broken: 'broken', broken_mind: 'mentally broken', shakes: 'the shakes', acute: 'acute episode', adapted_violence: 'adapted to violence', adapted_helplessness: 'adapted to helplessness', stunned: 'stunned', permanent_injury: 'permanent injury', exhausted: 'exhausted',
       temporary: 'temporary insanity', indefinite: 'indefinite insanity', permanent: 'permanent insanity (SAN 0)', repressed: 'repressed (no episode)',
       breaking_point: 'breaking point reached – new disorder', major_wound: 'major wound', prone: 'falls prone', bout: 'new bout of madness', unconscious: 'unconscious', dying: 'dying', dead: 'dead', seriously_wounded: 'seriously wounded (−2)', emp_down: 'empathy drops', cyberpsychosis: 'cyberpsychosis', limb_lost: 'limb lost', mortal: 'mortally wounded (death saves)', stabilized: 'stabilized',
     },
@@ -3188,7 +3657,7 @@
     const de = lang !== 'en';
     if (r.error) return (de ? 'Ungültiger Schaden: ' : 'Invalid damage: ') + r.amount;
     if (r.cp) return `${r.label || (de ? 'Schaden' : 'Damage')}${r.source ? ' (' + r.source + ')' : ''}: ${Dice.describe(r.roll)} | ${cpDamageReport(r, lang)} | ${de ? 'Schadenspunkte' : 'damage taken'} ${40 - r.after}/40`;
-    let s = `${r.label || (de ? 'Schaden' : 'Damage')}${r.source ? ' (' + r.source + ')' : ''}: ${Dice.describe(r.roll)}${r.armor ? (de ? ` − Rüstung SP ${r.armor.sp} = ${r.amount}${r.armor.after < r.armor.sp ? ` (Rüstung jetzt SP ${r.armor.after})` : ''}` : ` − armor SP ${r.armor.sp} = ${r.amount}${r.armor.after < r.armor.sp ? ` (armor now SP ${r.armor.after})` : ''}`) : ''} → ${r.hpLabel || 'TP'} ${r.before} → ${r.after}`;
+    let s = `${r.label || (de ? 'Schaden' : 'Damage')}${r.source ? ' (' + r.source + ')' : ''}: ${Dice.describe(r.roll)}${r.armor ? (de ? ` − ${r.hpLabel === 'LeP' ? 'RS' : 'Rüstung SP'} ${r.armor.sp} = ${r.amount}${r.armor.after < r.armor.sp ? ` (Rüstung jetzt SP ${r.armor.after})` : ''}` : ` − armor SP ${r.armor.sp} = ${r.amount}${r.armor.after < r.armor.sp ? ` (armor now SP ${r.armor.after})` : ''}`) : ''} → ${r.hpLabel || 'TP'} ${r.before} → ${r.after}`;
     if (r.effects.length) s += ' ⇒ ' + r.effects.map(e => effectText(e, lang).toUpperCase()).join(', ');
     if (r.crit) s += (de ? ' | Kritische Verletzung: ' : ' | Critical injury: ') + brCritText(r.crit, lang);
     if (r.lethal) s += de ? ` | Tödlichkeit ${r.lethal.rating}%: ${r.lethal.roll} → ${r.lethal.kill ? 'TÖDLICH' : 'nicht tödlich, Schaden aus beiden Würfeln'}` : ` | Lethality ${r.lethal.rating}%: ${r.lethal.roll} → ${r.lethal.kill ? 'LETHAL' : 'not lethal, damage from both dice'}`;
@@ -3371,6 +3840,12 @@
       const r = Dice.roll(e);
       return { expr: `2×(${e})`, total: Math.max(0, r.total) * 2, text: `2×(${Dice.describe(r)})`, crit: true };
     }
+    if (ch.system === 'dsa' && ref && ref.id === 'attack') mod += dsaDamageBonus(ch, ref.kt || (ch.combat && ch.combat.melee));
+    if (ch.system === 'dsa' && level === 'crit') {
+      const e = expr + (mod ? (mod > 0 ? '+' : '') + mod : '');
+      const r = Dice.roll(e);
+      return { expr: `2×(${e})`, total: Math.max(0, r.total) * 2, text: `2×(${Dice.describe(r)})`, crit: true };
+    }
     if (ch.system === 'dnd') {
       const ab = ref && ref.id === 'attack_ranged' ? abilityMod(ch.stats.DEX) : Math.max(abilityMod(ch.stats.STR), abilityMod(ch.stats.DEX));
       mod += ab;
@@ -3445,6 +3920,7 @@
     dndMonster, dndEncounter, dndEncounterText, dndHitFoe, dndAwardXp, dndXpLevel, crXp, DND_MONSTERS, DND_LEVEL_XP, DND_DIFF_TXT,
     cpHumanity, cpAddIP, cpDeathSave, cpStabilize, cpMigrate, cpWound, cpWoundKey, cpWoundText, cpDamageReport, CP_RANGE, CP_LOCS, CP_LOC_TEXT, CP_DV, occOf, customOccupation,
     dgReactions,
+    dsaRaise, dsaCost, dsaRegen, dsaAwardAP, dsaCast, dsaMax, dsaArmor, dsaPain, dsaStabilize, dsaMigrate, dsaAT, dsaPA, dsaFK, dsaLeit, dsaStatePenalty, spendQuality, DSA_KT, DSA_SPECIES, DSA_SPELLS, DSA_CULTURE,
     cocAgeStats, cocAgeMove, cocAutoAlloc, cocAllocCheck, occPoints, occSkillList, occFreeSlots, cocOcc, cocReactions, cocExtremeDamage, recovery, reportRecovery, SOCIAL, COC_LEGACY_OCC,
     ITEM_TYPES, normItem, migrateInventory, findItem, addItem, removeItem, updateItem, weaponFor, defenseBonus, weaponDamage, itemText, inventoryText, isCaster, spellsOf, spellName, slotState, castSpell, learnSpell, restSpells,
   };

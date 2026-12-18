@@ -325,7 +325,8 @@ test('Zauber: Plätze, Kosten, Rast', () => {
   assert.equal(R.isCaster(R.createCharacter('dnd', { occupation: 'fighter' })), false);
   const mage = R.createCharacter('dsa', { occupation: 'mage' });
   const sp = R.spellsOf(mage, 'de')[0];
-  const before = mage.ap.cur; R.castSpell(mage, sp.id, 'de'); assert.equal(mage.ap.cur, before - sp.cost);
+  const before = mage.ap.cur; const cr = R.castSpell(mage, sp.id, 'de');
+  assert.equal(mage.ap.cur, before - cr.paid); assert.equal(cr.paid, cr.success ? sp.cost : Math.ceil(sp.cost / 2));
   const ftr = R.createCharacter('dnd', { occupation: 'fighter' });
   assert.ok(R.learnSpell(ftr, { name: 'Funkenschlag', level: 1 }));
   assert.equal(R.isCaster(ftr), true);
@@ -444,6 +445,7 @@ test('Blade Runner nach Regelbuch: Erschaffung, Angriff, Stress, Ruhe, Punkte', 
   assert.equal(dt.hp.after, Math.min(c2.hp.max, dt.hp.before + 2));
   assert.ok(!R.hasCondition(c2, 'broken'));
   // Punkte & Steigern
+  c2.promotion = 3;
   R.brAward(c2, { humanity: 5, promotion: -10 });
   assert.equal(c2.promotion, 0); assert.equal(c2.humanityPts, 5);
   const id = Object.keys(c2.skills).find(k => c2.skills[k] === 6);
@@ -514,4 +516,86 @@ test('D&D nach DM-Grundregeln: Monster, Begegnung, EP und Stufenaufstieg', () =>
   const hp0 = a.hp.max; R.dndAwardXp([a], 1000); assert.equal(a.level, 4); assert.ok(a.hp.max > hp0);
   const atk = R.npcAttack(a, { npc: 'Oger', monster: 'Ogre' }, 'de'); assert.equal(atk.roll - atk.d20, 6); assert.equal(atk.monsterDmg, '2d8+4');
   const lvl = a.level; R.improve(a); assert.equal(a.level, lvl);
+});
+
+test('DSA5 nach Regelwerk: Erschaffung, Probe, Kampf, Wunden, Zauber, Steigern, Umstellung', () => {
+  const d20 = (...v) => { const q = v.map(x => (x - 0.5) / 20); Dice.setRng(() => (q.length ? q.shift() : 0.5)); };
+  Dice.setRng(null);
+  // Erschaffung: Krieger (Mensch) – Voraussetzungen, LeP = 5 + 2×KO, AT/PA aus Kampftechnik
+  const w = R.createCharacter('dsa', { occupation: 'warrior', name: 'Alrik' });
+  assert.equal(w.dsa5, true); assert.equal(w.species, 'human');
+  assert.ok(w.stats.GE >= 13 && w.stats.KO >= 13 && w.stats.KK >= 13);
+  assert.equal(Object.values(w.stats).reduce((a, b) => a + b, 0), 101);
+  assert.equal(w.hp.max, 5 + 2 * w.stats.KO);
+  assert.equal(w.fate.cur, 3); assert.equal(w.kt.brawling, 10); assert.equal(w.kt.swords, 12);
+  assert.equal(w.skills.warfare, 7);
+  assert.equal(w.skills.attack, w.kt[w.combat.melee] + Math.floor((w.stats.MU - 8) / 3));
+  assert.equal(w.sk, -5 + Math.round((w.stats.MU + w.stats.KL + w.stats.IN) / 6));
+  // Elfen: LeP-Grundwert 2, Kulturtalente
+  const e = R.createCharacter('dsa', { occupation: 'hunter', species: 'elf' });
+  assert.equal(e.hp.max, 2 + 2 * e.stats.KO); assert.ok(e.skills.sing >= 2);
+  // Fertigkeitsprobe: FP und QS
+  const c = R.createCharacter('dsa', { occupation: 'rogue', stats: { MU: 12, KL: 12, IN: 12, CH: 12, FF: 12, GE: 12, KO: 12, KK: 12 } });
+  c.skills.stealth = 7; c.inventory = []; R.derive(c);
+  d20(10, 14, 12); let r = R.check(c, { name: 'Verbergen' }, 'de');
+  assert.equal(r.fp, 5); assert.equal(r.qs, 2); assert.equal(r.success, true);
+  d20(1, 1, 20); r = R.check(c, { name: 'Verbergen' }, 'de');
+  assert.equal(r.level, 'crit'); assert.equal(r.success, true);
+  d20(20, 20, 5); r = R.check(c, { name: 'Verbergen' }, 'de');
+  assert.equal(r.level, 'fumble'); assert.equal(r.canReroll, false);
+  d20(19, 19, 3); r = R.check(c, { name: 'Verbergen', difficulty: 'hard' }, 'de');
+  assert.equal(r.success, false); assert.equal(r.canReroll, true);
+  d20(5, 5);  const again = R.spendReroll(c, r, {});
+  assert.deepEqual(again.dice.rolls, [5, 5, 3]); assert.equal(c.fate.cur, 2);
+  d20(3, 3, 3); r = R.check(c, { name: 'Verbergen' }, 'de');
+  const q = R.spendQuality(c, r); assert.equal(q.qs, r.qs + 1); assert.equal(c.fate.cur, 1);
+  // Zustände erschweren: Schmerz II = −2
+  R.addCondition(c, 'pain2'); d20(10, 10, 10); r = R.check(c, { name: 'Verbergen' }, 'de');
+  assert.equal(r.penalty, 2); assert.equal(r.target, '10/10/10');
+  c.conditions = [];
+  // NSC-Angriff: kritische AT halbiert die Verteidigung
+  d20(1, 2, 10);
+  const def = R.npcAttack(w, { npc: 'Ork', at: 12 }, 'de');
+  assert.equal(def.critAt, true); assert.equal(def.target, Math.ceil((Math.max(w.skills.parry, w.skills.dodge) - R.dsaStatePenalty(w, { id: 'parry' })) / 2));
+  d20(15); const miss = R.npcAttack(w, { npc: 'Ork', at: 12 }, 'de'); assert.equal(miss.npcMiss, true); assert.equal(miss.hit, false);
+  // Rüstung und Schmerz
+  R.migrateInventory(w); R.derive(w);
+  assert.deepEqual([w.combat.rs, w.combat.be, w.combat.shield], [4, 2, 1]);                 // Kettenhemd RS 4 / BE 2, Holzschild +1
+  const hp0 = w.hp.cur; const dm = R.damage(w, 10, { armor: true }); assert.equal(dm.armor.absorbed, 4); assert.equal(w.hp.cur, hp0 - 6);
+  assert.equal(R.dsaStatePenalty(w, { id: 'attack' }), 2); assert.equal(R.dsaStatePenalty(w, { id: 'warfare' }), 0);
+  w.hp.cur = w.hp.max; R.damage(w, Math.ceil(w.hp.max / 2), {}); assert.ok(R.hasCondition(w, 'pain2'));
+  R.damage(w, w.hp.cur, {}); assert.ok(R.hasCondition(w, 'dying')); assert.equal(R.hasCondition(w, 'dead'), false);
+  Dice.setRng(() => 0); const st = R.dsaStabilize(w, null, 'de'); assert.equal(st.success, true); assert.equal(w.hp.cur, 1);
+  R.damage(w, 1 + w.stats.KO + 1, {}); assert.ok(R.hasCondition(w, 'dead'));
+  Dice.setRng(null);
+  // Zauber: Probe aufs Zauberlied, volle Kosten bei Erfolg, halbe bei Misslingen
+  const m = R.createCharacter('dsa', { occupation: 'mage' });
+  assert.equal(m.ap.kind, 'asp'); assert.equal(m.ap.max, 20 + m.stats.KL);
+  assert.ok(m.spellFw.ignifaxius >= 1);
+  const ig = R.resolve(m, 'Ignifaxius', 'de'); assert.equal(ig.kind, 'spell'); assert.deepEqual(ig.attrs, ['MU', 'KL', 'CH']);
+  d20(1, 1, 1, 3, 3); const cast = R.castSpell(m, 'ignifaxius', 'de');
+  assert.equal(cast.success, true); assert.ok(cast.damage.total > 0);
+  d20(20, 20, 20); const ap0 = m.ap.cur; const fail = R.castSpell(m, 'ignifaxius', 'de');
+  assert.equal(fail.success, false); assert.equal(m.ap.cur, ap0 - Math.ceil(8 / 2));
+  Dice.setRng(null);
+  // Steigern mit AP (Spalte B: bis 12 je 2 AP, danach 2×(Wert−11))
+  assert.equal(R.dsaCost('B', 12), 2); assert.equal(R.dsaCost('B', 13), 4); assert.equal(R.dsaCost('E', 15), 30);
+  R.dsaAwardAP(m, 20); const fw0 = m.skills.magiclore; const up = R.dsaRaise(m, 'skill', 'magiclore');
+  assert.equal(up.to, fw0 + 1); assert.equal(m.advp.spent, up.cost);
+  m.skills.climb = R.dsaMax(m, 'skill', 'climb'); assert.equal(R.dsaRaise(m, 'skill', 'climb').error, 'max');
+  // Regeneration und Sitzungsende
+  m.hp.cur = 5; const rg = R.dsaRegen(m, {}); assert.ok(rg.lep >= 1 && rg.lep <= 6);
+  m.fate.cur = 1; R.improve(m); assert.equal(m.fate.cur, 2);
+  // Kampftechnik beim Namen
+  assert.equal(R.resolve(w, 'Schwerter', 'de').id, 'attack');
+  // Eigene Profession
+  const occ = R.customOccupation('dsa', { name: 'Runenschmied', attr: { KK: 2, FF: 2 }, ap: 'asp', bonus: { Metallbearbeitung: 8, Hiebwaffen: 4 }, spells: [{ name: 'Runenglut', cost: 6 }] });
+  const rs = R.createCharacter('dsa', { occupation: 'custom', customOcc: occ });
+  assert.equal(rs.skills.metal >= 8, true); assert.equal(rs.kt.impact, 10); assert.equal(rs.ap.kind, 'asp');
+  assert.equal(R.spellsOf(rs, 'de')[0].name, 'Runenglut');
+  // Alte Figur wird umgestellt
+  const old = { system: 'dsa', name: 'Alt', occupation: 'warrior', age: 30, stats: { MU: 13, KL: 11, IN: 12, CH: 10, FF: 11, GE: 13, KO: 14, KK: 14 }, skills: { attack: 14, parry: 9, ranged: 8, stealth: 5 }, hp: { cur: 20, max: 33 }, marks: {}, conditions: [], inventory: [], fate: { cur: 2, max: 3 } };
+  R.derive(old);
+  assert.equal(old.dsa5, true); assert.equal(old.skills.stealth, 5); assert.ok(old.kt.swords >= 12); assert.equal(old.hp.max, 5 + 28);
+  Dice.setRng(null);
 });

@@ -606,3 +606,12 @@ details.alloc.show-rare .alloc-t tr.rare { display: table-row; }
 .foes .foe .bar { height: 6px; background: rgba(127,127,127,.25); border-radius: 3px; overflow: hidden; }
 .foes .foe .bar i { display: block; height: 100%; background: var(--bad, #b33); }
 .foes .foe.down { opacity: .45; text-decoration: line-through; }
+
+/* DSA: Kampftechniken */
+.kts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 10px; margin: 4px 0 8px; }
+.kts .kt { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 6px; padding: 3px 6px; border-radius: 6px; font-size: 13px; opacity: .75; }
+.kts .kt.high { opacity: 1; }
+.kts .kt.on { outline: 1px solid currentColor; outline-offset: -1px; }
+.kts .kt small { grid-column: 1 / -1; opacity: .7; font-size: 11px; }
+.kts .kt input { width: 54px; }
+.dsa-base b { font-weight: 700; }
