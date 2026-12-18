@@ -461,7 +461,13 @@
       return;
     }
     d.character = isF(d.system) ? Rules.createCharacter(d.system, { occupation: d.occupation, rawStats: d.baseStats, customOcc: d.occupation === 'custom' ? d.customOcc : null, years: d.brYears || 'seasoned', replicant: !!d.brRep })
-      : Rules.createCharacter(d.system, { occupation: d.occupation, stats: d.baseStats });
+      : Rules.createCharacter(d.system, { occupation: d.occupation, stats: d.baseStats, choice: d.dgChoice, picks: d.dgPicks });
+    if (d.system === 'dg') {
+      // Bindungen: Anzahl laut Beruf
+      const n = (Rules.system('dg').occupations.find(o => o.id === d.occupation) || {}).bonds || 3;
+      d.bonds = (d.bonds || []).slice(0, n); while (d.bonds.length < n) d.bonds.push('');
+      d.dgChoice = d.character.dgChoice; d.dgPicks = d.character.dgPicks;
+    }
   }
 
   /** CoC-Erschaffung: Alterseinflüsse und frei verteilbare Fertigkeitspunkte */
@@ -569,6 +575,7 @@
             <label class="inline check"><input type="checkbox" id="brRep" ${ch.replicant ? 'checked' : ''} ${occ.human || occ.replicantOnly ? 'disabled' : ''}> ${esc(t('br.replicant'))}${occ.human ? ` <span class="muted small">(${esc(t('br.humanOnly'))})</span>` : occ.replicantOnly ? ` <span class="muted small">(${esc(t('br.repOnly'))})</span>` : ''}</label>
           </div><p class="muted small">${esc(t('br.makeHint', { k: sys.statNames[L][occ.key], p: ch.promotion }))}</p>` : ''}
           <p class="muted small" id="topSkills">${esc(t('new.topSkills'))}: ${top.map(([k, v, id]) => `${esc(k)} ${esc(skillValueText(ch, id))}`).join(' · ')}</p>
+          ${d.system === 'dg' ? dgCreateHtml(d, occ) : ''}
           ${d.system === 'dg' ? `<div class="grid2">${d.bonds.map((b, i) => `<label>${esc(t('new.bond'))} ${i + 1}<input data-bond="${i}" value="${esc(b)}" maxlength="80" placeholder="${esc(t('new.bondPh'))}"></label>`).join('')}</div>` : ''}
         </section>
         <div class="row end sticky-actions">
@@ -592,13 +599,22 @@
     }));
     $('#era').onchange = () => { keep(); $('#eraCustomWrap').classList.toggle('hidden', d.era !== 'custom'); };
     $('#occ').onchange = () => {
-      keep(); d.occupation = $('#occ').value;
+      keep(); d.occupation = $('#occ').value; d.dgChoice = null; d.dgPicks = null;
       const luck = d.character.luck;
       draftChar(d, false);
       if (luck !== undefined) d.character.luck = luck;
       renderNew();
     };
     $('#reroll').onclick = () => { keep(); draftChar(d, true); renderNew(); };
+    if (d.system === 'dg') {
+      $$('[data-dgchoice]').forEach(c => (c.onchange = () => {
+        keep(); const on = $$('[data-dgchoice]').filter(x => x.checked).map(x => x.dataset.dgchoice);
+        const occ0 = Rules.system('dg').occupations.find(o => o.id === d.occupation);
+        if (on.length > (occ0.choose | 0)) { c.checked = false; toast(t('dg.choose', { n: occ0.choose }), 'bad'); return; }
+        d.dgChoice = on; draftChar(d, false); renderNew();
+      }));
+      $$('[data-dgpick]').forEach(sel => (sel.onchange = () => { keep(); d.dgPicks = $$('[data-dgpick]').map(x => x.value); draftChar(d, false); renderNew(); }));
+    }
     if (d.system === 'br') {
       $('#brYears').onchange = () => { keep(); d.brYears = $('#brYears').value; draftChar(d, false); renderNew(); };
       $('#brRep').onchange = () => { keep(); d.brRep = $('#brRep').checked; draftChar(d, false); renderNew(); };
@@ -646,10 +662,10 @@
   }
 
   function charFromDraft(d) {
-    const ch = isF(d.system) ? JSON.parse(JSON.stringify(d.character)) : Rules.createCharacter(d.system, { occupation: d.occupation, stats: d.character.stats, name: d.name.trim(), age: d.age, alloc: d.alloc, luck: d.character.luck });
+    const ch = isF(d.system) ? JSON.parse(JSON.stringify(d.character)) : Rules.createCharacter(d.system, { occupation: d.occupation, stats: d.character.stats, name: d.name.trim(), age: d.age, alloc: d.alloc, luck: d.character.luck, choice: d.dgChoice, picks: d.dgPicks });
     ch.name = d.name.trim(); ch.age = d.age;
     if (d.character.luck !== undefined) ch.luck = d.character.luck;
-    if (d.system === 'dg') ch.bonds = d.bonds.filter(b => b.trim()).map(b => ({ name: b.trim(), score: ch.stats.CHA }));
+    if (d.system === 'dg') ch.bonds = d.bonds.map((b, i) => ({ name: b.trim() || t('new.bond') + ' ' + (i + 1), score: ch.stats.CHA }));
     return ch;
   }
 
@@ -1382,17 +1398,21 @@
   /** Ziel: ganz nach unten, aber nie über den Anfang der neuesten Erzählung hinaus (damit man sie von vorn liest) */
   function logTarget(el) {
     const bottom = el.scrollHeight - el.clientHeight;
-    const msgs = el.querySelectorAll('.msg'); const last = msgs[msgs.length - 1];
-    if (!last || !last.classList.contains('gm')) return bottom;
-    const top = el.scrollTop + last.getBoundingClientRect().top - el.getBoundingClientRect().top - 14;
+    // Anfang der neuesten KI-Antwort nach der letzten eigenen Eingabe (auch wenn danach noch Würfel-/Systemzeilen folgen)
+    const msgs = [...el.querySelectorAll('.msg')];
+    let i = msgs.length - 1;
+    while (i >= 0 && !msgs[i].classList.contains('player') && !msgs[i].classList.contains('from-player')) i--;
+    const first = msgs.slice(i + 1).reverse().find(m => m.classList.contains('gm') || m.classList.contains('from-gm'));
+    if (!first) return bottom;
+    const top = el.scrollTop + first.getBoundingClientRect().top - el.getBoundingClientRect().top - 14;
     return Math.max(0, Math.min(bottom, top));
   }
   let lastSmooth = 0;
   function scrollLog(soft) {
     const el = $('#log'); if (!el) return;
-    if (soft && el.scrollHeight - el.scrollTop - el.clientHeight > LOG_NEAR && Date.now() - lastSmooth > 900) { showNewMsg(true); return; }
     const target = logTarget(el);
-    if (Math.abs(target - el.scrollTop) < 2) return;
+    if (Math.abs(target - el.scrollTop) < 2) return; // Anfang der neuen Antwort steht schon oben: dort bleiben
+    if (soft && el.scrollHeight - el.scrollTop - el.clientHeight > LOG_NEAR && Date.now() - lastSmooth > 900) { showNewMsg(true); return; }
     // Während des Streamens nur nachführen, nicht bei jedem Bild neu animieren
     const now = Date.now();
     if (soft && now - lastSmooth < 350 && target > el.scrollTop && target - el.scrollTop < 80) { el.scrollTo({ top: target, behavior: 'instant' }); return; }
@@ -1408,6 +1428,9 @@
   function bindLogScroll() {
     const el = $('#log'); const b = $('#newMsgBtn'); if (!el) return;
     el.addEventListener('scroll', () => { if (b && !b.hidden && el.scrollHeight - el.scrollTop - el.clientHeight < 60) b.hidden = true; }, { passive: true });
+    // Vorschläge/Würfelkarten verkleinern den Verlauf nachträglich: dann den Anfang der neuen Antwort erneut ansteuern
+    let lastH = el.clientHeight;
+    if (window.ResizeObserver) new ResizeObserver(() => { const h = el.clientHeight; if (h < lastH && Date.now() - lastSmooth < 2500) { lastSmooth = 0; const tg = logTarget(el); el.scrollTo({ top: tg, behavior: 'instant' }); lastSmooth = Date.now(); } lastH = h; }).observe(el);
     if (b) b.onclick = () => { el.scrollTo({ top: logTarget(el) > el.scrollTop ? logTarget(el) : el.scrollHeight, behavior: 'smooth' }); b.hidden = true; };
   }
 
@@ -1743,6 +1766,12 @@
             if (sp) { pushMsg('sys', t('sys.spell', { x: sp.name }) + (MP() ? ` (${ch.name})` : '')); if (!had && ch === myChar()) needTabs = true; }
             break;
           }
+          case 'wp': case 'exhaust': {
+            if (ch.system !== 'dg') break;
+            const r = cmd.cmd === 'exhaust' ? Rules.dgExhaust(ch) : Rules.dgWp(ch, parseInt(cmd.amount, 10) || 0);
+            if (r) { const line = tag(`${cmd.cmd === 'exhaust' ? (L === 'de' ? 'Erschöpfung: −20 % auf alles, ' : 'Exhaustion: −20 % to everything, ') : ''}WP ${r.before} → ${r.after}${cmd.source ? ' (' + cmd.source + ')' : ''}${r.after <= 0 ? (L === 'de' ? ' ⇒ ZUSAMMENBRUCH' : ' ⇒ COLLAPSE') : r.after <= 2 ? (L === 'de' ? ' ⇒ NERVENZUSAMMENBRUCH (−20 %)' : ' ⇒ BREAKDOWN (−20 %)') : ''}`); engineLines.push(line); logRoll(line); }
+            break;
+          }
           case 'award': {
             if (ch.system !== 'br') break;
             const r = Rules.brAward(ch, cmd);
@@ -1754,6 +1783,11 @@
             break;
           }
           case 'rest': {
+            if (ch.system === 'dg') {
+              const r = Rules.dgSleep(ch);
+              if (r) { const line = tag(L === 'de' ? `Nachtschlaf: WP +${r.roll} (${r.before} → ${r.after})` : `Night's sleep: WP +${r.roll} (${r.before} → ${r.after})`); engineLines.push(line); logRoll(line); }
+              break;
+            }
             if (ch.system === 'br') {
               const r = Rules.brDowntime(ch, { shifts: cmd.shifts, medical: cmd.medical === true || cmd.medical === 'true' });
               const line = tag(L === 'de' ? `Ruhephase (${r.shifts} Schicht${r.shifts > 1 ? 'en' : ''}): Gesundheit ${r.hp.before} → ${r.hp.after}, Willenskraft ${r.resolve.before} → ${r.resolve.after}` : `Downtime (${r.shifts} shift${r.shifts > 1 ? 's' : ''}): Health ${r.hp.before} → ${r.hp.after}, Resolve ${r.resolve.before} → ${r.resolve.after}`);
@@ -1889,7 +1923,7 @@
       return f + '</div>';
     }
     let s = `<div class="res ${r.success ? 'ok' : 'bad'} lvl-${r.level}"><span class="big-roll">${r.roll}</span><span>${esc(Rules.levelText(r.level, L))}</span>`;
-    if (r.kind === 'defense') s += `<span class="small">${esc(r.npc)}: <b>${esc(r.hit ? t('roll.hit') : t('roll.defended'))}</b></span>`;
+    if (r.kind === 'defense') s += `<span class="small">${esc(r.npc)}${r.system === 'dg' && r.npcRoll ? ` (${r.npcRoll.value}%: ${r.npcRoll.roll})` : ''}: <b>${esc(r.hit ? t('roll.hit') : r.counter ? t('roll.counter') : t('roll.defended'))}</b></span>`;
     if (p.dmgReport) s += `<span class="small">${esc(p.dmgReport)}</span>`;
     if (r.system === 'coc' && r.dice.tens.length > 1) s += `<span class="muted small">${esc(t('roll.tens'))}: ${r.dice.tens.map(x => (x + r.dice.units) || 100).join(' / ')}</span>`;
     if (r.opposed) s += `<span class="small">${esc(r.npc.name)}: ${r.npc.roll} (${esc(Rules.levelText(r.npc.level, L))}) ⇒ <b>${esc(t('roll.win.' + r.winner))}</b></span>`;
@@ -1911,8 +1945,8 @@
       let actions = '';
       if (!mine && !isOwner()) {
         actions = `<span class="muted small">${esc(t(r ? 'mp.decides' : 'mp.rolls', { n: ch.name }))}</span>`;
-      } else if (!r && p.cmd.cmd === 'attack' && ch.system === 'coc') {
-        actions = Rules.cocReactions(ch, cocAtkSpec(p.cmd), lang()).map((o, i) => `<button class="btn ${i ? 'ghost' : 'primary'}" data-roll="${p.id}" data-react="${o.id}" ${o.ref || o.id === 'stand' ? '' : 'disabled'}>${i ? '' : ICON_DIE + ' '}${esc(o.label)}${o.ref ? ` <span class="muted small">${o.ref.value}%</span>` : ''}</button>`).join('');
+      } else if (!r && p.cmd.cmd === 'attack' && (ch.system === 'coc' || ch.system === 'dg')) {
+        actions = (ch.system === 'dg' ? Rules.dgReactions : Rules.cocReactions)(ch, cocAtkSpec(p.cmd), lang()).map((o, i) => `<button class="btn ${i ? 'ghost' : 'primary'}" data-roll="${p.id}" data-react="${o.id}" ${o.ref || o.id === 'stand' ? '' : 'disabled'}>${i ? '' : ICON_DIE + ' '}${esc(o.label)}${o.ref ? ` <span class="muted small">${o.ref.value}%</span>` : ''}</button>`).join('');
       } else if (!r) {
         actions = ref ? `<button class="btn primary" data-roll="${p.id}">${ICON_DIE} ${esc(mine ? t('roll.roll') : t('mp.rollFor', { n: ch.name }))}</button>`
           : `<label class="inline">${esc(t('roll.pick'))}<select data-pick="${p.id}"><option value=""></option>${allSkillOptions('', ch)}</select></label>`;
@@ -1920,6 +1954,11 @@
         if (r.canPush) actions += `<button class="btn ghost small" data-push="${p.id}">${esc(t('roll.push'))}</button>`;
         if (r.canLuck) actions += `<button class="btn ghost small" data-luck="${p.id}">${esc(t('roll.useLuck', { n: r.luckCost }))}</button>`;
         if (r.canWillpower) actions += `<button class="btn ghost small" data-wp="${p.id}">${esc(t('roll.useWp'))}</button>`;
+        if (p.cmd.cmd === 'sanity' && r.system === 'dg' && ch.wp && ch.wp.cur > 0 && (ch.bonds || []).some(b => b.score > 0)) {
+          const bondSel = `<select data-bondpick="${p.id}">${ch.bonds.map((b, i) => b.score > 0 ? `<option value="${i}">${esc(b.name || t('new.bond') + ' ' + (i + 1))} (${b.score})</option>` : '').join('')}</select>`;
+          if (r.loss > 0 && !r.projected) actions += `<span class="inline">${bondSel}<button class="btn ghost small" data-project="${p.id}" title="${esc(t('dg.projectHint'))}">${esc(t('dg.project'))}</button></span>`;
+          else if ((r.effects.includes('temporary') || r.effects.includes('acute')) && !r.repressed) actions += `<span class="inline">${bondSel}<button class="btn ghost small" data-repress="${p.id}" title="${esc(t('dg.repressHint'))}">${esc(t('dg.repress'))}</button></span>`;
+        }
         if (r.canReroll) actions += `<button class="btn ghost small" data-reroll="${p.id}">${esc(t('roll.reroll.' + c.system))} (${ch.fate.cur})</button>`;
         actions += `<button class="btn primary small" data-accept="${p.id}">${esc(t('roll.accept'))}</button>`;
       }
@@ -1939,6 +1978,8 @@
       if (again) { if (p.result.ref) again.ref = p.result.ref; if (p.result.kind) { again.kind = p.result.kind; again.npc = p.result.npc; again.hit = !again.success; } p.result = again; p.dmgReport = ''; applyAttackDamage(p); animateDie(p.id); }
       markDirty(); renderPending(); renderSide();
     }));
+    $$('[data-project]', el).forEach(b => (b.onclick = () => { const p = findP(b.dataset.project); const sel = $(`[data-bondpick="${p.id}"]`, el); Rules.dgProject(pc(p), p.result, sel ? +sel.value : 0); markDirty(); renderPending(); renderSide(); }));
+    $$('[data-repress]', el).forEach(b => (b.onclick = () => { const p = findP(b.dataset.repress); const sel = $(`[data-bondpick="${p.id}"]`, el); Rules.dgRepress(pc(p), p.result, sel ? +sel.value : 0); markDirty(); renderPending(); renderSide(); }));
     $$('[data-wp]', el).forEach(b => (b.onclick = () => { const p = findP(b.dataset.wp); const again = Rules.spendWillpower(pc(p), p.result); if (again) { p.result = again; logRoll(Rules.reportCheck(again, narrLang())); } markDirty(); renderPending(); renderSide(); }));
     $$('[data-push]', el).forEach(b => (b.onclick = () => { $('#push-' + b.dataset.push).classList.remove('hidden'); $('#push-' + b.dataset.push + ' input').focus(); }));
     $$('[data-dopush]', el).forEach(b => (b.onclick = () => doPush(b.dataset.dopush, $('#push-' + b.dataset.dopush + ' input').value.trim())));
@@ -1959,11 +2000,11 @@
     if (!p || p.state !== 'open') return;
     const cmd = p.cmd;
     if (cmd.cmd === 'sanity') {
-      p.result = Rules.sanityCheck(ch, cmd.loss, { source: cmd.source, creature: cmd.creature, mythos: cmd.mythos === true || cmd.mythos === 'true' || !!cmd.creature, alone: !MP() && !!cmd.alone });
+      p.result = Rules.sanityCheck(ch, cmd.loss, { kind: cmd.kind || cmd.type || cmd.threat, victims: cmd.victims | 0, source: cmd.source, creature: cmd.creature, mythos: cmd.mythos === true || cmd.mythos === 'true' || !!cmd.creature, alone: !MP() && !!cmd.alone });
       p.report = Rules.reportSanity(p.result, L);
       if (p.result.error) { p.result = null; p.report = ''; toast(t('roll.badLoss'), 'bad'); accept(id, Rules.reportSanity({ error: 1, loss: cmd.loss }, L)); return; }
     } else if (cmd.cmd === 'attack') {
-      p.result = ch.system === 'coc' ? Rules.npcAttack(ch, Object.assign(cocAtkSpec(cmd), { reaction }), L)
+      p.result = ch.system === 'coc' || ch.system === 'dg' ? Rules.npcAttack(ch, Object.assign(cocAtkSpec(cmd), { reaction }), L)
         : ch.system === 'br' ? Rules.npcAttack(ch, { npc: cmd.npc, ranged: cocAtkSpec(cmd).ranged || /blaster|schie|shoot/i.test(String(cmd.weapon || '')), npcAttr: cmd.npcAttr || cmd.attr, npcValue: cmd.npcValue || cmd.skill, damage: cmd.damage, critDie: cmd.critDie || cmd.crit_die, dmgType: cmd.dmgType || cmd.damage_type, bonus: cmd.bonus }, L)
         : Rules.npcAttack(ch, { npc: cmd.npc, bonus: cmd.bonus, difficulty: cmd.difficulty }, L);
       applyAttackDamage(p);
@@ -1993,7 +2034,8 @@
     let amount = String(p.cmd.damage);
     if (p.result.crit && ch.system === 'dnd') amount = amount.replace(/(\d+)d(\d+)/i, (m, n, d) => `${n * 2}d${d}`);
     if (p.result.extreme && ch.system === 'coc') amount = Rules.cocExtremeDamage(amount, p.result.impale);
-    const r = Rules.damage(ch, amount, { source: p.cmd.npc, lang: L, armor: ch.system === 'cp', crit: ch.system === 'cp' && p.result.crit });
+    const dg = ch.system === 'dg';
+    const r = Rules.damage(ch, amount, { source: p.cmd.npc, lang: L, armor: ch.system === 'cp' || dg, crit: (ch.system === 'cp' || dg) && p.result.crit, lethality: dg ? parseInt(p.cmd.lethality, 10) || 0 : 0, ap: dg && (p.cmd.ap === true || p.cmd.armor_piercing === true) });
     if (r.error) return;
     if (ch.armor) before.armor = r.armor ? r.armor.sp : ch.armor.sp;
     p.dmgApplied = before;
@@ -2324,6 +2366,7 @@
             <span class="sk-name">${ch.marks[id] ? '<i class="mark" title="' + esc(t('sheet.marked')) + '"></i>' : ''}${esc(Rules.skillLabel(c.system, id, L))}</span>
             ${ed ? `<input type="number" data-skill="${id}" value="${v}" min="0" max="${c.system === 'coc' ? 199 : 99}">` : `<span class="sk-v">${v}</span>`}</button>`;
         }).join('')}</div>
+        ${c.system === 'dg' && ch.adapt ? `<p class="muted small dg-adapt">${esc(t('dg.adapt'))}: ${['violence', 'helplessness'].map(k => `${esc(t('dg.' + k))} ${ch.adapt[k] === 'adapted' ? '<b>' + esc(t('dg.adapted')) + '</b>' : '☒'.repeat(ch.adapt[k] | 0) + '☐'.repeat(3 - (ch.adapt[k] | 0))}`).join(' · ')}</p>` : ''}
         ${c.system === 'dg' ? `<h3>${esc(t('sheet.bonds'))}</h3><div class="bonds">${(ch.bonds || []).map((b, i) => `<div class="bond">${ed ? `<input data-bondname="${i}" value="${esc(b.name)}"><input type="number" data-bondscore="${i}" value="${b.score}">` : `<span>${esc(b.name)}</span><b>${b.score}</b>`}</div>`).join('') || `<p class="muted small">—</p>`}</div>` : ''}
         ${invHtml(ch)}
         <div class="sheet-foot">
@@ -2396,6 +2439,19 @@
     bindInv(el, ch);
     if (ch.system === 'br') bindBrSheet(el, ch);
     $('#sessEnd').onclick = sessionEnd;
+  }
+
+  /** Delta Green: Zusatzfertigkeiten des Berufs und die 8 Bonusfertigkeiten */
+  function dgCreateHtml(d, occ) {
+    const L = lang(); const sys = Rules.system('dg'); const ch = d.character;
+    const opts = Object.keys(occ.options || {});
+    const sk = id => Rules.skillLabel('dg', id, L);
+    const all = sys.skills.map(x => x[0]).filter(id => id !== 'unnatural');
+    return `<p class="muted small">${occ.extra ? esc(t('dg.extra')) + ' ' : ''}${esc(t('dg.rec', { s: occ.rec.join(', '), n: occ.bonds }))}</p>
+      <details class="alloc dg-make" id="dgBox"><summary>${esc(t('dg.picks'))}${occ.choose ? ' · ' + esc(t('dg.choose', { n: occ.choose })) : ''}</summary>
+      ${occ.choose ? `<div class="dg-choice"><b>${esc(t('dg.choose', { n: occ.choose }))}</b><div class="chips">${opts.map(id => `<label class="chip"><input type="checkbox" data-dgchoice="${id}" ${(ch.dgChoice || []).includes(id) ? 'checked' : ''}> ${esc(sk(id))} ${occ.options[id]}%</label>`).join('')}</div></div>` : ''}
+      <div class="dg-picks grid4">${(ch.dgPicks || []).concat(Array(8).fill('')).slice(0, 8).map((p, i) => `<select data-dgpick="${i}">${all.map(id => `<option value="${id}" ${id === p ? 'selected' : ''}>${esc(sk(id))}</option>`).join('')}</select>`).join('')}</div>
+      </details>`;
   }
 
   /** Blade Runner: Beförderungs-/Menschlichkeitspunkte, Steigern mit Menschlichkeitspunkten, kritische Verletzungen */

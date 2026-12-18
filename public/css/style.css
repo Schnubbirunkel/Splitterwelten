@@ -583,3 +583,8 @@ details.alloc.show-rare .alloc-t tr.rare { display: table-row; }
 .br-points input { width: 64px; }
 .br-buy { gap: 8px; margin: 6px 0 2px; }
 .br-buy select { flex: 1; min-width: 0; }
+
+.dg-make .chips { gap: 6px; }
+.dg-make .chip input { margin: 0 4px 0 0; }
+.dg-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 8px; }
+.dg-choice { margin: 6px 0; }

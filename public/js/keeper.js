@@ -148,6 +148,13 @@ Skills: ${skillNames('cp', lang)}.`;
   }
 
   // Cthulhu-Regelkern nach dem Grundregelwerk (in eigenen Worten)
+  const DG_RULES = `- Checks: roll ≤ the percentage succeeds. A roll of 01 or matching digits (11, 22 …) at or under the value is a CRITICAL success; 100 or matching digits above the value a FUMBLE. Modifiers: +20/+40 for help or good tools, −20/−40 for bad conditions. Stat tests use the stat ×5. A plain 50 % Luck roll decides pure chance. Failed skills improve by 1 % at session end – no pushing.
+- WILLPOWER (WP): 1–2 WP = emotional breakdown (−20 % to everything), 0 WP = collapse (no roll can succeed; you control the agent). Sleep restores 1D6 WP ({"cmd":"rest"}), playing up a personal motivation compellingly +1 ({"cmd":"wp","amount":1}). Long hours without sleep or rest after harm → {"cmd":"exhaust"} (−20 % to all, −1D6 WP; sleep cures it).
+- SANITY: every SAN threat belongs to a kind – "violence", "helplessness" or "unnatural" – give it as "kind" (examples: ambushed by gunfire 0/1 violence, finding a corpse 0/1 violence, being stabbed or shot 0/1D4 violence, reduced to 2 HP or fewer 0/1D6 violence, killing in self-defense 0/1D4 violence, killing in cold blood 0/1D6 violence, torture 0/1D8, getting fired 0/1 helplessness, a Bond killed 1/1D6 helplessness, a friend gruesomely killed 0/1D6 helplessness, a supernatural effect 0/1 to 0/1D6 unnatural, a corpse walking 0/1D6 unnatural, a violent supernatural assault 1/1D8 or more unnatural; for several victims add "victims":n). In combat, one roll per kind of trauma per fight. The engine handles adaptation (three losses in a row without insanity make the agent ADAPTED: automatic success, but violence costs CHA and all Bonds, helplessness costs POW), temporary insanity (loss of 5+ in one roll: the agent flees, struggles or submits – narrate it), the Breaking Point (a new disorder you define with the player's history) and acute episodes of existing disorders. The player may project a loss onto a Bond or repress insanity by spending WP – the engine reports it; later show how that Bond suffers.
+- COMBAT: the agent attacks with Firearms/Melee Weapons/Unarmed Combat (a critical hit does double damage). For enemy attacks use the attack command with the enemy's skill %; the player dodges (also to reach cover against gunfire), fights back in melee, or takes it. Armor is subtracted automatically. Weapons with a Lethality rating ("lethality": %, e.g. grenade 15, machine gun burst 10–15) either kill outright or deal the sum of both dice. At 2 HP or fewer the agent is unconscious (CON×5 test against permanent injury), at 0 HP dead.
+- HEALING: First Aid stabilises for 1D4 (heal), hospital treatment 1D4 per week (heal), resting days: {"cmd":"recovery","days":n} (CON×5 per day for +1 HP).
+- HOME: between operations, Bonds, family, job and therapy matter – give short home scenes when time passes.
+`;
   const COC_RULES = `- Checks: a regular success needs a roll ≤ the value, a HARD success ≤ half, an EXTREME success ≤ a fifth; 01 is a critical, 100 (96–100 when the value is below 50) a fumble. Choose the difficulty by the opposition: regular for ordinary obstacles, hard for a competent opponent or tough conditions, extreme for the near impossible. Circumstances give bonus or penalty dice (never more than 2, they cancel each other). Use the INT roll ("Idea") when the investigator is stuck and EDU ("Know") for general knowledge.
 - Opposed checks (opposed command) compare success levels; only use them against an actively resisting NPC (persuasion vs. psychology, stealth vs. listen, grappling, chases). A Luck roll decides pure chance (who is in the room, whether the car starts).
 - PUSHING: after a failed check the player may push it once by describing extra effort; you must state the risk beforehand when it is not obvious. A failed pushed roll ALWAYS brings a severe consequence. Combat rolls, sanity, luck and the like are never pushed.
@@ -182,7 +189,7 @@ THE RULES ENGINE (mandatory)
 - When an action's outcome is uncertain and failure would be interesting, request a check and STOP the narration right before the outcome. Do not narrate success or failure until the engine reports it.
 - No checks for trivial actions or things the character's profession makes obvious. At most 2 checks per turn.
 - Messages starting with [ENGINE] are results from the rules engine. Narrate their consequences faithfully: critical/extreme success = extra benefit; fumble = something goes badly wrong; failure = no progress or a cost.${dg ? '' : ' A failed PUSHED roll always brings a harsh consequence.'}
-- When the character witnesses something horrific, request a sanity roll with loss "success/failure": "0/1d2" unsettling, "0/1d3" a corpse, "1/1d4" a mutilated body, "1/1d6" gruesome death of a friend, "1/1d8" a lesser unnatural creature, "1d6/1d20" a greater horror. Wait for the result before describing the reaction.
+${dg ? DG_RULES : ''}- When the character witnesses something horrific, request a sanity roll with loss "success/failure": "0/1d2" unsettling, "0/1d3" a corpse, "1/1d4" a mutilated body, "1/1d6" gruesome death of a friend, "1/1d8" a lesser unnatural creature, "1d6/1d20" a greater horror. Wait for the result before describing the reaction.
 - Damage examples: fist 1d3, knife 1d4+2, club 1d6, handgun 1d10, rifle 2d6, shotgun at close range 4d6, falling per 3 m 1d6, claws of a creature 1d6–3d6. Decide whether an attack hits with a check (attacker = NPC: let the player dodge with a check or opposed roll), then apply damage.
 ${dg ? '' : COC_RULES}
 OUTPUT FORMAT
@@ -192,7 +199,7 @@ Commands:
 {"cmd":"check","skill":"<skill or characteristic>","difficulty":"regular",${dg ? '' : '"bonus":0,"penalty":0,'}"reason":"<what is at stake, one short sentence>"}
   difficulty: ${DIFF_HELP[sys]}
 {"cmd":"opposed","skill":"<player skill>","vs":"<NPC skill>","npc":"<NPC name>","npcValue":<1-99>,"reason":"..."}
-{"cmd":"sanity","loss":"<x/y>","source":"<what was witnessed>"}
+{"cmd":"sanity","loss":"<x/y>","source":"<what was witnessed>"${dg ? ',"kind":"violence|helplessness|unnatural"' : ''}}
 {"cmd":"damage","amount":"<dice, e.g. 1d6+1>","source":"<what>"}
 {"cmd":"heal","amount":"<dice>","source":"<treatment>"}
 {"cmd":"item_add","item":"<item>"}  {"cmd":"item_remove","item":"<item>"}
@@ -202,7 +209,9 @@ Commands:
 {"cmd":"mythos","amount":<1-10>}  (forbidden knowledge gained; raises ${dg ? 'Unnatural' : 'Cthulhu Mythos'})
 {"cmd":"condition","add":"<condition>"}  {"cmd":"condition","remove":"<condition>"}
 {"cmd":"note","text":"<private ${gm} note: plans, timers, what NPCs know>"}  (never shown to the player)
-${dg ? '{"cmd":"attack","npc":"<attacker>","damage":"<dice>","reason":"..."}  (an enemy attacks the character: the engine lets the character dodge and applies the damage on a hit)' : `{"cmd":"attack","npc":"<attacker>","skill":<attacker's fighting/firearms %>,"damage":"<dice incl. damage bonus>","ranged":false,"impale":false,"bonus":0,"penalty":0,"reason":"..."}  (an enemy attacks the character: the player chooses dodge or fight back – or dive for cover against firearms; the engine compares success levels and applies damage, extreme damage and counter-hits)
+${dg ? `{"cmd":"attack","npc":"<attacker>","skill":<attacker's %>,"damage":"<dice>","ranged":false,"lethality":0,"reason":"..."}  (an enemy attacks: the player dodges, fights back or takes it; the engine applies armor, critical double damage and counterattacks)
+{"cmd":"rest"}  (a full night's sleep: +1D6 WP)  {"cmd":"exhaust"}  {"cmd":"wp","amount":<±n>,"source":"<why>"}
+{"cmd":"recovery","days":<n>}  (days of rest: CON×5 per day for 1 HP)` : `{"cmd":"attack","npc":"<attacker>","skill":<attacker's fighting/firearms %>,"damage":"<dice incl. damage bonus>","ranged":false,"impale":false,"bonus":0,"penalty":0,"reason":"..."}  (an enemy attacks the character: the player chooses dodge or fight back – or dive for cover against firearms; the engine compares success levels and applies damage, extreme damage and counter-hits)
 {"cmd":"recovery","bonus":0,"penalty":0}  (one week of rest with a major wound: CON roll, bonus die for proper rest and for medical care; without a major wound add "days": n for natural healing of 1 HP per day)
 {"cmd":"spend","amount":<MP>,"source":"<spell>"}  (Magic Points for a spell or ritual)
 {"cmd":"san_gain","amount":"<dice>","source":"<why>"}  (sanity reward: defeating a threat 1d6–1d20 depending on its scale, psychotherapy 1d3 per month, successful self-help 1d6)`}
@@ -556,7 +565,7 @@ ${transcript}
     }
   }
 
-  const KNOWN = ['check', 'opposed', 'sanity', 'damage', 'heal', 'item_add', 'item_remove', 'item_update', 'equip', 'clue', 'npc', 'scene', 'mythos', 'condition', 'note', 'options', 'attack', 'spend', 'spell_add', 'rest', 'humanity', 'recovery', 'san_gain', 'stress', 'award'];
+  const KNOWN = ['wp', 'exhaust', 'check', 'opposed', 'sanity', 'damage', 'heal', 'item_add', 'item_remove', 'item_update', 'equip', 'clue', 'npc', 'scene', 'mythos', 'condition', 'note', 'options', 'attack', 'spend', 'spell_add', 'rest', 'humanity', 'recovery', 'san_gain', 'stress', 'award'];
   const ALIASES = { roll: 'check', skill_check: 'check', test: 'check', san: 'sanity', sanity_check: 'sanity', hurt: 'damage', add_item: 'item_add', remove_item: 'item_remove', additem: 'item_add', keeper_note: 'note', handler_note: 'note', location: 'scene', unnatural: 'mythos', choices: 'options', option: 'options', suggestions: 'options', enemy_attack: 'attack', improve_item: 'item_update', upgrade_item: 'item_update', item_improve: 'item_update', item_upgrade: 'item_update', modify_item: 'item_update', item_modify: 'item_update', item_change: 'item_update', update_item: 'item_update', repair_item: 'item_update', item_equip: 'equip', equip_item: 'equip', npc_attack: 'attack', asp: 'spend', kap: 'spend', learn_spell: 'spell_add', add_spell: 'spell_add', spell: 'spell_add', long_rest: 'rest', gain_sanity: 'san_gain', sanity_gain: 'san_gain', san_reward: 'san_gain', recover: 'recovery', weekly_recovery: 'recovery' };
 
   function parse(raw) {

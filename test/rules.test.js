@@ -426,3 +426,43 @@ test('Blade Runner nach Regelbuch: Erschaffung, Angriff, Stress, Ruhe, Punkte', 
   assert.equal(R.brBuySkill(c2, id), null);
   Dice.setRng(null);
 });
+
+test('Delta Green nach Agent\'s Handbook: Beruf, WP, Stabilität, Kampf', () => {
+  Dice.setRng(null);
+  const stats = { STR: 10, CON: 12, DEX: 11, INT: 14, POW: 12, CHA: 10 };
+  const ch = R.createCharacter('dg', { occupation: 'fbi', stats, picks: ['firearms', 'firearms', 'alertness', 'search', 'dodge', 'stealth', 'humint', 'unarmed'] });
+  assert.equal(ch.skills.criminology, 50);                 // fester Berufswert
+  assert.equal(ch.skills.firearms, 80);                    // 50 + 20 + 20, höchstens 80
+  assert.equal(ch.skills.humint, 80);
+  assert.equal(ch.bonds.length, 3);
+  assert.equal(ch.hp.max, 11); assert.equal(ch.wp.max, 12); assert.equal(ch.san.cur, 60); assert.equal(ch.san.bp, 48);
+  assert.equal(ch.dgChoice.length, 1);
+  // WP 2: −20 %, WP 0: keine Probe gelingt
+  ch.wp.cur = 2; Dice.setRng(() => 0.005);
+  const a = R.check(ch, { name: 'Firearms' }, 'de'); assert.equal(a.modifier, -20);
+  ch.wp.cur = 0; const b = R.check(ch, { name: 'Firearms' }, 'de'); assert.equal(b.success, false);
+  ch.wp.cur = 12;
+  // Gewalt: drei Verluste in Folge → angepasst, CHA und Bindungen sinken
+  Dice.setRng(() => 0.99);  // Wurf 100 → Patzer → Höchstverlust
+  for (let i = 0; i < 3; i++) R.sanityCheck(ch, '0/1', { kind: 'violence' });
+  assert.equal(ch.adapt.violence, 'adapted'); assert.ok(ch.stats.CHA < 10); assert.ok(ch.bonds[0].score < 10);
+  const s = R.sanityCheck(ch, '0/1d4', { kind: 'violence' }); assert.equal(s.success, true); assert.equal(s.loss, 0);
+  // Projektion auf eine Bindung
+  Dice.setRng(null);
+  const c2 = R.createCharacter('dg', { occupation: 'physician', stats });
+  Dice.setRng(() => 0.99);
+  const r = R.sanityCheck(c2, '1/1d6', { kind: 'unnatural' });
+  assert.equal(r.loss, 6); assert.ok(r.effects.includes('temporary'));
+  const bond0 = c2.bonds[0].score; const wp0 = c2.wp.cur;
+  const p = R.dgProject(c2, r, 0);                         // 1W4 bei 0.99 → 4
+  assert.equal(p.roll, 4); assert.equal(c2.wp.cur, wp0 - 4); assert.equal(r.loss, 2); assert.equal(c2.san.cur, 58);
+  assert.equal(c2.bonds[0].score, bond0 - 4); assert.ok(!r.effects.includes('temporary'));
+  // Angriff: Ausweichen, Rüstung, Tod bei 0
+  Dice.setRng(() => 0.15);                                 // alle W100 = 16
+  const at = R.npcAttack(c2, { npc: 'Kultist', skill: 50, reaction: 'dodge' }, 'de');
+  assert.equal(at.hit, true);                              // gleicher Grad, gleicher Wurf: Angreifer bleibt
+  R.addItem(c2, { name: 'Kevlarweste', type: 'armor', defense: 3, equipped: true });
+  const before = c2.hp.cur; const dm = R.damage(c2, 5, { armor: true, lang: 'de' });
+  assert.equal(c2.hp.cur, before - 2); assert.equal(dm.armor.absorbed, 3);
+  Dice.setRng(null);
+});
