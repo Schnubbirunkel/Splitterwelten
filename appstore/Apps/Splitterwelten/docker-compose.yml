@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "D&D now follows the Player's Basic Rules: races and backgrounds, fighter/rogue/cleric/wizard with all class features up to level 20, armor and weapon tables, full cleric and wizard spell lists with preparation and spellbook, spell attacks, save DCs, damage and healing, short and long rests with hit dice, death saves and conditions with advantage/disadvantage."
-    de_DE: "D&D folgt jetzt den Spieler-Grundregeln: Völker und Hintergründe, Kämpfer/Schurke/Kleriker/Magier mit allen Klassenmerkmalen bis Stufe 20, Rüstungs- und Waffentabelle, vollständige Kleriker- und Magierzauber mit Vorbereiten und Zauberbuch, Zauberangriffe, Rettungswurf-SG, Schaden und Heilung, kurze und lange Rast mit Trefferwürfeln, Todesrettungswürfe und Zustände mit Vorteil/Nachteil."
+    en_US: "Rule system selection: the background no longer tiles with a seam when scrolling; every system now has its own animated backdrop (torchlight and embers, golden dust, drifting fog, flashlight and film grain, rain and neon, neon grid)."
+    de_DE: "Regelwerk-Auswahl: Der Hintergrund kachelt beim Scrollen nicht mehr mit Naht; jedes System hat jetzt einen eigenen animierten Hintergrund (Fackelschein und Funken, Goldstaub, Nebel, Taschenlampe und Filmkorn, Regen und Neon, Neon-Raster)."
