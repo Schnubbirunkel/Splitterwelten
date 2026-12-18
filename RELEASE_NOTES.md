@@ -1,1 +1,1 @@
-- Delta Green: Die durchlaufende Bildstörung und das Zeilenraster liegen jetzt hinter der Schrift und den Papierblättern.
+- Alle Animationen und Dekorationen liegen jetzt bei allen Themes im Hintergrund, hinter Text, Papier, Karten und Optionen. Nichts läuft mehr über die Schrift.

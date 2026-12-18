@@ -199,11 +199,6 @@
 
   function setTheme(sys) {
     if (sys) document.body.dataset.theme = sys; else delete document.body.dataset.theme;
-    if (!document.getElementById('fx')) {
-      const fx = document.createElement('div'); fx.id = 'fx'; fx.setAttribute('aria-hidden', 'true');
-      fx.innerHTML = '<i class="fx1"></i><i class="fx2"></i><i class="fx3"></i><i class="fx4"></i><i class="fx5"></i><i class="fx6"></i><i class="fx7"></i><i class="fx8"></i>';
-      document.body.appendChild(fx);
-    }
   }
 
   function render() {
@@ -846,6 +841,7 @@
     app.innerHTML = `${topBar(`<span class="game-title" title="${esc(c.title)}">${esc(c.title)}</span><span id="sync" class="sync"></span>`, invBtn)}
     <main class="game sys-${c.system}" data-tab="${S.tab}">
       <section class="pane story-pane" id="storyPane" aria-label="${esc(t('tab.story'))}">
+        <div id="fx" aria-hidden="true"><i class="fx1"></i><i class="fx2"></i><i class="fx3"></i><i class="fx4"></i><i class="fx5"></i><i class="fx6"></i><i class="fx7"></i><i class="fx8"></i></div>
         <div class="scene-line" id="sceneLine"></div>
         <div class="party" id="party" hidden></div>
         <div class="log" id="log" aria-live="polite"></div>
