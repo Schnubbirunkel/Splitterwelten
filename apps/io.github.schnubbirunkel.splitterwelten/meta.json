@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "Delta Green: conditions on the character sheet are now readable dark red file stamps instead of light pink pills on pale paper.",
+  "release_note": "The floating music player now sits at the top left everywhere, right where the note icon that brings it back is.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.19.1",
+  "version": "1.19.2",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62784190,
-    "arm64": 62429427
+    "amd64": 62784183,
+    "arm64": 62429413
   }
 }
