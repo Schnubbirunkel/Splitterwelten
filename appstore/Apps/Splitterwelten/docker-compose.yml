@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "All six rule systems now follow their rulebooks: Delta Green, Blade Runner, Cyberpunk 2020 (replaces the RED style, old characters are converted), D&D monsters/encounters/XP and The Dark Eye 5. Plus a music player icon and scrolling to the start of new replies."
-    de_DE: "Alle sechs Regelsysteme folgen jetzt ihren Regelwerken: Delta Green, Blade Runner, Cyberpunk 2020 (ersetzt den RED-Stil, alte Figuren werden umgewandelt), D&D mit Monstern, Begegnungen und EP sowie DSA5. Dazu ein Symbol für den Musik-Player und Scrollen an den Anfang neuer Antworten."
+    en_US: "D&D now follows the Player's Basic Rules: races and backgrounds, fighter/rogue/cleric/wizard with all class features up to level 20, armor and weapon tables, full cleric and wizard spell lists with preparation and spellbook, spell attacks, save DCs, damage and healing, short and long rests with hit dice, death saves and conditions with advantage/disadvantage."
+    de_DE: "D&D folgt jetzt den Spieler-Grundregeln: Völker und Hintergründe, Kämpfer/Schurke/Kleriker/Magier mit allen Klassenmerkmalen bis Stufe 20, Rüstungs- und Waffentabelle, vollständige Kleriker- und Magierzauber mit Vorbereiten und Zauberbuch, Zauberangriffe, Rettungswurf-SG, Schaden und Heilung, kurze und lange Rast mit Trefferwürfeln, Todesrettungswürfe und Zustände mit Vorteil/Nachteil."

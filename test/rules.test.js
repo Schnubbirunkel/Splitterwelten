@@ -599,3 +599,90 @@ test('DSA5 nach Regelwerk: Erschaffung, Probe, Kampf, Wunden, Zauber, Steigern, 
   assert.equal(old.dsa5, true); assert.equal(old.skills.stealth, 5); assert.ok(old.kt.swords >= 12); assert.equal(old.hp.max, 5 + 28);
   Dice.setRng(null);
 });
+
+test('D&D nach den Basic Rules: Völker, Hintergründe, Klassen, Rüstung, Zauber, Rasten, Todesrettungswürfe', () => {
+  const raw = { STR: 15, DEX: 14, CON: 13, INT: 12, WIS: 10, CHA: 8 };
+  // Kämpfer, Bergzwerg, Soldat: STÄ +2, KO +2, Kettenpanzer 16 + Schild 2 + Verteidigung 1
+  const f = R.createCharacter('dnd', { occupation: 'fighter', rawStats: raw, race: 'mountain_dwarf', background: 'soldier', style: 'defense', skills: ['athletics', 'survival'] });
+  assert.equal(f.stats.STR, 17); assert.equal(f.stats.CON, 16);
+  assert.equal(f.ac, 19);
+  assert.equal(f.hp.max, 10 + 3);
+  assert.ok(f.prof.save_str && f.prof.save_con && f.prof.survival && f.prof.intimidation);
+  // Athletik kommt schon vom Hintergrund: die Klasse wählt stattdessen eine andere Fertigkeit
+  assert.equal(f.classSkills.length, 2); assert.ok(!f.classSkills.includes('athletics'));
+  assert.equal(f.speed, 25);
+  assert.ok(f.inventory.some(x => x.name === '10 Goldstücke' || (x.name === 'Goldstücke' && x.qty === 10)));
+  // Champion: kritisch ab 19 ab Stufe 3, zwei Angriffe ab Stufe 5, Attributserhöhung bei 4
+  f.xp = 6500; const up = R.dndAwardXp([f], 0)[0];
+  assert.equal(f.level, 5); assert.equal(R.dndCritRange(f), 19); assert.equal(R.dndAttacks(f), 2);
+  assert.deepEqual(up.asi, ['STR 17 → 19']);
+  // Rüstungsklasse ohne Rüstung: 10 + GE
+  const w = R.createCharacter('dnd', { occupation: 'wizard', rawStats: raw, race: 'high_elf', background: 'sage' });
+  assert.equal(w.ac, 10 + R.abilityMod(w.stats.DEX));
+  assert.equal(w.stats.INT, 16); assert.equal(w.stats.DEX, 15);
+  assert.ok(w.prof.perception && w.prof.arcana && w.prof.history);
+  // Zaubertricks 3 + Hochelfen-Zaubertrick, Zauberbuch 6, vorbereitet INT-Mod + Stufe
+  assert.equal(w.cantrips.length, 3); assert.ok(w.raceCantrip && !w.cantrips.includes(w.raceCantrip));
+  assert.equal(w.spellbook.length, 6); assert.equal(w.prepared.length, 3 + 1);
+  assert.equal(R.dndSpellDC(w), 8 + 2 + 3);
+  // Vorbereitung: voll → Fehler; Zauber nicht im Buch → Fehler
+  const notInBook = R.DND_SPELLS.find(s => s[3] === 1 && s[4].split(' ').includes('wizard') && !w.spellbook.includes(s[0]))[0];
+  assert.equal(R.dndToggleSpell(w, 'prep', notInBook).error, 'not_in_book');
+  const inBookUnprepared = w.spellbook.find(id => !w.prepared.includes(id));
+  assert.equal(R.dndToggleSpell(w, 'prep', inBookUnprepared).error, 'full');
+  // Magisches Geschoss: 3 Pfeile 1W4+1, auf Grad 2 vier Pfeile
+  Dice.setRng(() => 0.99);
+  if (!w.prepared.includes('magic_missile')) { R.dndToggleSpell(w, 'prep', w.prepared[0]); R.dndToggleSpell(w, 'prep', 'magic_missile'); }
+  const mm = R.castSpell(w, 'magic_missile', 'de', {});
+  assert.equal(mm.damage.total, 15); assert.equal(mm.slot, 1);
+  // Feuerpfeil: Zauberangriff gegen RK, Zaubertrick
+  const fb = R.castSpell(w, 'fire_bolt', 'de', { ac: 30 });
+  assert.equal(fb.attack.d20, 20); assert.ok(fb.attack.crit && fb.attack.hit); assert.equal(fb.damage.expr, '2d10');
+  Dice.setRng(null);
+  // Kleriker (Leben): Domänenzauber immer vorbereitet, Heilung + 2 + Grad
+  const c = R.createCharacter('dnd', { occupation: 'cleric', rawStats: raw, race: 'hill_dwarf', background: 'acolyte' });
+  assert.ok(R.spellsOf(c, 'de').some(s => s.id === 'bless' && s.domain));
+  assert.equal(c.hp.max, 8 + R.abilityMod(c.stats.CON) + 1);
+  Dice.setRng(() => 0); // jeder Würfel 1
+  const cw = R.castSpell(c, 'cure_wounds', 'de', {});
+  assert.equal(cw.heal.total, 1 + R.abilityMod(c.stats.WIS) + 3);
+  Dice.setRng(null);
+  // Schurke: Expertise, hinterhältiger Angriff bei Vorteil mit Finessewaffe
+  const r = R.createCharacter('dnd', { occupation: 'rogue', rawStats: raw, race: 'lightfoot', background: 'criminal' });
+  assert.equal(r.skills.stealth, R.abilityMod(r.stats.DEX) + 4);
+  const sa = R.weaponDamage(r, { name: 'Rapier', damage: '1d8' }, { id: 'attack_melee' }, 'regular', { mode: 'adv' });
+  assert.ok(sa.extra.includes('sneak')); assert.ok(/1d6/.test(sa.expr));
+  // Glückspilz: natürliche 1 wird neu gewürfelt
+  const q = [0, 0.5]; let i = 0; Dice.setRng(() => q[i++ % 2]);
+  const lc = R.check(r, { name: 'perception', dc: 10 }, 'de');
+  assert.equal(lc.lucky, true); assert.equal(lc.dice.d20, 11);
+  // Natürliche 20 bei Fertigkeitswürfen ist kein automatischer Erfolg
+  Dice.setRng(() => 0.99);
+  const hard = R.check(r, { name: 'history', dc: 30 }, 'de');
+  assert.equal(hard.success, false); assert.equal(hard.level, 'fail');
+  Dice.setRng(null);
+  // Zustände: vergiftet = Nachteil auf Angriffe
+  R.addCondition(f, 'poisoned');
+  assert.equal(R.check(f, { name: 'attack_melee', dc: 10 }, 'de').mode, 'dis');
+  R.removeCondition(f, 'poisoned');
+  // 0 TP: Todesrettungswürfe, Schaden bei 0 TP = Fehlschlag (kritisch: zwei), Heilung beendet das Sterben
+  f.hp.cur = 5; R.damage(f, 10, {});
+  assert.equal(f.hp.cur, 0); assert.ok(f.conditions.includes('dying'));
+  Dice.setRng(() => 0.6); const ds = R.dndDeathSave(f); Dice.setRng(null);
+  assert.equal(ds.outcome, 'success'); assert.equal(f.death.s, 1);
+  R.damage(f, 3, { crit: true }); assert.equal(f.death.f, 2);
+  R.heal(f, 4); assert.equal(f.hp.cur, 4); assert.deepEqual(f.death, { s: 0, f: 0 }); assert.ok(!f.conditions.includes('dying'));
+  // Schaden ≥ TP-Maximum bei 0 TP tötet sofort
+  f.hp.cur = 1; R.damage(f, 1 + f.hp.max, {}); assert.ok(f.conditions.includes('dead'));
+  // Kurze Rast: Trefferwürfel + KO; lange Rast: volle TP, halbe Trefferwürfel zurück
+  const f2 = R.createCharacter('dnd', { occupation: 'fighter', rawStats: raw, race: 'human' });
+  f2.level = 4; R.derive(f2); f2.hp.cur = 1;
+  R.dndUseFeature(f2, 'second_wind'); assert.equal(R.dndUseFeature(f2, 'second_wind').error, 'used');
+  const sr = R.dndShortRest(f2, 2); assert.equal(sr.rolls.length, 2); assert.equal(sr.hdLeft, 2);
+  assert.equal(R.dndResources(f2).find(x => x.id === 'second_wind').left, 1);
+  const lr = R.dndLongRest(f2); assert.equal(f2.hp.cur, f2.hp.max); assert.equal(lr.hdBack, 2);
+  // Alte Figur: Kettenhemd des Kämpfers wird zum Kettenpanzer
+  const old = { system: 'dnd', name: 'Alt', occupation: 'fighter', level: 3, stats: raw, skills: {}, prof: { attack_melee: true }, hp: { cur: 20, max: 20 }, marks: {}, conditions: [], inventory: ['Langschwert', 'Schild', 'Kettenhemd'], fate: { cur: 1, max: 1 } };
+  R.derive(old);
+  assert.ok(old.inventory.some(x => x.name === 'Kettenpanzer')); assert.equal(old.ac, 16 + 2 + 1);
+});

@@ -399,13 +399,13 @@
   /** Startausrüstung der Standardklassen (Fantasy) */
   const STARTER = {
     dnd: {
-      fighter: ['Langschwert', 'Schild', 'Kettenhemd', 'Leichte Armbrust', 'Rucksack mit Proviant', '10 Goldstücke'],
-      rogue: ['Kurzschwert', 'Dolch', 'Kurzbogen', 'Lederrüstung', 'Diebeswerkzeug', '15 Goldstücke'],
-      wizard: ['Kampfstab', 'Zauberbuch', 'Arkaner Fokus', 'Dolch', '10 Goldstücke'],
-      cleric: ['Streitkolben', 'Schild', 'Schuppenpanzer', 'Heiliges Symbol', '10 Goldstücke'],
+      fighter: ['Kettenpanzer', 'Langschwert', 'Schild', 'Leichte Armbrust', '20 Bolzen', 'Entdeckerausrüstung'],
+      rogue: ['Rapier', 'Kurzbogen', '20 Pfeile', 'Lederrüstung', '2 Dolche', 'Diebeswerkzeug', 'Einbrecherausrüstung'],
+      wizard: ['Kampfstab', 'Arkaner Fokus', 'Zauberbuch', 'Gelehrtenausrüstung'],
+      cleric: ['Streitkolben', 'Schuppenpanzer', 'Schild', 'Leichte Armbrust', '20 Bolzen', 'Heiliges Symbol', 'Priesterausrüstung'],
       ranger: ['Langbogen', 'Kurzschwert', 'Lederrüstung', '20 Pfeile', 'Rucksack mit Proviant', '10 Goldstücke'],
       bard: ['Rapier', 'Laute', 'Lederrüstung', 'Dolch', '15 Goldstücke'],
-      paladin: ['Langschwert', 'Schild', 'Kettenhemd', 'Heiliges Symbol', '10 Goldstücke'],
+      paladin: ['Langschwert', 'Schild', 'Kettenpanzer', 'Heiliges Symbol', '10 Goldstücke'],
       sorcerer: ['Dolch', 'Arkaner Fokus', 'Rucksack mit Proviant', '10 Goldstücke'],
     },
     dsa: {
@@ -418,14 +418,18 @@
     },
   };
   const DND_OCCUPATIONS = [
-    { id: 'fighter', en: 'Fighter', de: 'Kämpfer/in', hd: 10, ac: 16, cast: null, prio: ['STR', 'CON', 'DEX', 'WIS', 'CHA', 'INT'],
-      prof: ['save_str', 'save_con', 'athletics', 'perception', 'intimidation', 'attack_melee', 'attack_ranged'] },
-    { id: 'rogue', en: 'Rogue', de: 'Schurke/Schurkin', hd: 8, ac: 14, cast: null, prio: ['DEX', 'INT', 'CON', 'WIS', 'CHA', 'STR'],
-      prof: ['save_dex', 'save_int', 'stealth', 'sleight', 'acrobatics', 'deception', 'investigation', 'perception', 'attack_melee', 'attack_ranged'] },
-    { id: 'wizard', en: 'Wizard', de: 'Magier/in', hd: 6, ac: 12, cast: 'INT', prio: ['INT', 'CON', 'DEX', 'WIS', 'CHA', 'STR'],
-      prof: ['save_int', 'save_wis', 'arcana', 'history', 'investigation', 'spell_attack'] },
-    { id: 'cleric', en: 'Cleric', de: 'Kleriker/in', hd: 8, ac: 18, cast: 'WIS', prio: ['WIS', 'CON', 'STR', 'CHA', 'DEX', 'INT'],
-      prof: ['save_wis', 'save_cha', 'medicine', 'religion', 'insight', 'attack_melee', 'spell_attack'] },
+    { id: 'fighter', en: 'Fighter', de: 'Kämpfer/in', hd: 10, ac: 16, cast: null, prio: ['STR', 'CON', 'DEX', 'WIS', 'CHA', 'INT'], book: true, saves: ['STR', 'CON'], weapons: 'all', armor: 'heavy', bg: 'soldier',
+      skillChoice: { n: 2, from: ['acrobatics', 'animal', 'athletics', 'history', 'insight', 'intimidation', 'perception', 'survival'] }, picks: ['athletics', 'perception', 'intimidation', 'survival'],
+      prof: ['save_str', 'save_con', 'athletics', 'perception', 'attack_melee', 'attack_ranged'] },
+    { id: 'rogue', en: 'Rogue', de: 'Schurke/Schurkin', hd: 8, ac: 14, cast: null, prio: ['DEX', 'INT', 'CON', 'WIS', 'CHA', 'STR'], book: true, saves: ['DEX', 'INT'], weapons: ['simple', 'hand_crossbow', 'longsword', 'rapier', 'shortsword'], armor: 'light', bg: 'criminal',
+      skillChoice: { n: 4, from: ['acrobatics', 'athletics', 'deception', 'insight', 'intimidation', 'investigation', 'perception', 'performance', 'persuasion', 'sleight', 'stealth'] }, picks: ['stealth', 'sleight', 'acrobatics', 'perception', 'investigation', 'insight'],
+      prof: ['save_dex', 'save_int', 'stealth', 'sleight', 'acrobatics', 'perception', 'attack_melee', 'attack_ranged'] },
+    { id: 'wizard', en: 'Wizard', de: 'Magier/in', hd: 6, ac: 12, cast: 'INT', prio: ['INT', 'CON', 'DEX', 'WIS', 'CHA', 'STR'], book: true, saves: ['INT', 'WIS'], weapons: ['dagger', 'dart', 'sling', 'quarterstaff', 'light_crossbow'], armor: 'none', bg: 'sage',
+      skillChoice: { n: 2, from: ['arcana', 'history', 'insight', 'investigation', 'medicine', 'religion'] }, picks: ['arcana', 'investigation', 'insight', 'medicine'],
+      prof: ['save_int', 'save_wis', 'arcana', 'investigation', 'attack_melee', 'attack_ranged', 'spell_attack'] },
+    { id: 'cleric', en: 'Cleric', de: 'Kleriker/in', hd: 8, ac: 18, cast: 'WIS', prio: ['WIS', 'CON', 'STR', 'CHA', 'DEX', 'INT'], book: true, saves: ['WIS', 'CHA'], weapons: ['simple'], armor: 'heavy', bg: 'acolyte',
+      skillChoice: { n: 2, from: ['history', 'insight', 'medicine', 'persuasion', 'religion'] }, picks: ['medicine', 'persuasion', 'history', 'insight', 'religion'],
+      prof: ['save_wis', 'save_cha', 'medicine', 'persuasion', 'attack_melee', 'attack_ranged', 'spell_attack'] },
     { id: 'ranger', en: 'Ranger', de: 'Waldläufer/in', hd: 10, ac: 14, cast: 'WIS', prio: ['DEX', 'WIS', 'CON', 'STR', 'INT', 'CHA'],
       prof: ['save_str', 'save_dex', 'survival', 'nature', 'perception', 'stealth', 'attack_melee', 'attack_ranged'] },
     { id: 'bard', en: 'Bard', de: 'Barde/Bardin', hd: 8, ac: 13, cast: 'CHA', prio: ['CHA', 'DEX', 'CON', 'WIS', 'INT', 'STR'],
@@ -442,50 +446,702 @@
     [2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2],
     [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1],
     [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]];
-  // [id, en, de, Grad, Klassen, Beschreibung de, Beschreibung en]  (Namen aus dem SRD 5.1, Texte eigene Kurzfassungen)
+  // [id, en, de, Grad, Klassen, Beschreibung de, Beschreibung en, Mechanik, Schule]
+  // Mechanik: A:<Würfel>:<Art> Zauberangriff | S:<Attribut>:<Würfel>:<Art> Rettungswurf | H:<Würfel> Heilung (+ Attributmod.) | M magisches Geschoss | P:<Würfel> Trefferpunkte-Pool
+  //           Zusätze: |C Zaubertrick-Steigerung (Stufe 5/11/17) | |H halber Schaden bei gelungenem Rettungswurf | |U:<Würfel> je höherem Platz | |U2:<Würfel> je zwei höheren Plätzen
   const DND_SPELLS = [
-    ['fire_bolt', 'Fire Bolt', 'Feuerpfeil', 0, 'wizard sorcerer', 'Zauberangriff auf ein Ziel in Reichweite, 1W10 Feuerschaden.', 'Spell attack against one target, 1d10 fire damage.'],
-    ['ray_of_frost', 'Ray of Frost', 'Froststrahl', 0, 'wizard sorcerer', 'Zauberangriff, 1W8 Kälteschaden, das Ziel wird langsamer.', 'Spell attack, 1d8 cold damage, the target slows down.'],
-    ['light', 'Light', 'Licht', 0, 'wizard sorcerer cleric bard', 'Ein Gegenstand leuchtet eine Stunde lang wie eine Fackel.', 'An object sheds torchlight for an hour.'],
-    ['mage_hand', 'Mage Hand', 'Magierhand', 0, 'wizard sorcerer bard', 'Eine geisterhafte Hand bewegt kleine Dinge auf Entfernung.', 'A spectral hand moves small objects at range.'],
-    ['sacred_flame', 'Sacred Flame', 'Heilige Flamme', 0, 'cleric', 'Rettungswurf Geschicklichkeit des Ziels, sonst 1W8 gleißender Schaden.', 'Target makes a Dexterity save or takes 1d8 radiant damage.'],
-    ['guidance', 'Guidance', 'Führung', 0, 'cleric', 'Eine verbündete Figur erhält +1W4 auf eine Probe.', 'An ally adds 1d4 to one check.'],
-    ['vicious_mockery', 'Vicious Mockery', 'Gehässiger Spott', 0, 'bard', 'Verzauberte Beleidigung: Rettungswurf Weisheit, sonst 1W4 psychischer Schaden und Nachteil.', 'Enchanted insult: Wisdom save or 1d4 psychic damage and disadvantage.'],
-    ['magic_missile', 'Magic Missile', 'Magisches Geschoss', 1, 'wizard sorcerer', 'Drei Geschosse treffen automatisch, je 1W4+1 Energieschaden.', 'Three darts hit automatically, 1d4+1 force damage each.'],
-    ['shield', 'Shield', 'Schild', 1, 'wizard sorcerer', 'Als Reaktion: +5 auf die Rüstungsklasse bis zum nächsten Zug.', 'Reaction: +5 to AC until your next turn.'],
-    ['burning_hands', 'Burning Hands', 'Brennende Hände', 1, 'wizard sorcerer', 'Flammenkegel: Rettungswurf Geschicklichkeit, sonst 3W6 Feuerschaden.', 'Cone of flame: Dexterity save or 3d6 fire damage.'],
-    ['sleep', 'Sleep', 'Schlaf', 1, 'wizard sorcerer bard', 'Kreaturen mit zusammen bis zu 5W8 Trefferpunkten schlafen ein.', 'Creatures with up to 5d8 hit points in total fall asleep.'],
-    ['charm_person', 'Charm Person', 'Person bezaubern', 1, 'wizard sorcerer bard', 'Rettungswurf Weisheit, sonst sieht dich das Ziel als Freund.', 'Wisdom save or the target regards you as a friend.'],
-    ['detect_magic', 'Detect Magic', 'Magie entdecken', 1, 'wizard cleric bard paladin ranger', 'Du spürst Magie in deiner Nähe und ihre Schule.', 'You sense magic nearby and its school.'],
-    ['cure_wounds', 'Cure Wounds', 'Wunden heilen', 1, 'cleric bard paladin ranger', 'Berührung heilt 1W8 + Zaubermodifikator Trefferpunkte.', 'A touch heals 1d8 + spellcasting modifier hit points.'],
-    ['healing_word', 'Healing Word', 'Heilendes Wort', 1, 'cleric bard', 'Aus der Ferne: heilt 1W4 + Zaubermodifikator Trefferpunkte.', 'At range: heals 1d4 + spellcasting modifier hit points.'],
-    ['bless', 'Bless', 'Segnen', 1, 'cleric paladin', 'Bis zu drei Verbündete erhalten +1W4 auf Angriffe und Rettungswürfe.', 'Up to three allies add 1d4 to attacks and saves.'],
-    ['guiding_bolt', 'Guiding Bolt', 'Lenkendes Geschoss', 1, 'cleric', 'Zauberangriff, 4W6 gleißender Schaden, der nächste Angriff auf das Ziel hat Vorteil.', 'Spell attack, 4d6 radiant damage, next attack on the target has advantage.'],
-    ['shield_of_faith', 'Shield of Faith', 'Schild des Glaubens', 1, 'cleric paladin', 'Eine Kreatur erhält +2 auf die Rüstungsklasse.', 'A creature gains +2 AC.'],
-    ['divine_favor', 'Divine Favor', 'Göttliche Gunst', 1, 'paladin', 'Deine Waffenangriffe verursachen zusätzlich 1W4 gleißenden Schaden.', 'Your weapon attacks deal an extra 1d4 radiant damage.'],
-    ['thunderous_smite', 'Thunderous Smite', 'Donnernder Schlag', 1, 'paladin', 'Dein nächster Treffer verursacht zusätzlich 2W6 Schallschaden und stößt das Ziel zurück.', 'Your next hit deals an extra 2d6 thunder damage and pushes the target.'],
-    ['hunters_mark', "Hunter's Mark", 'Mal des Jägers', 1, 'ranger', 'Markiertes Ziel: deine Treffer verursachen +1W6 Schaden, du findest es leichter.', 'Marked target: your hits deal +1d6 damage and you track it more easily.'],
-    ['fog_cloud', 'Fog Cloud', 'Nebelwolke', 1, 'wizard sorcerer ranger', 'Dichter Nebel füllt eine Kugel und versperrt die Sicht.', 'Thick fog fills a sphere and blocks vision.'],
-    ['misty_step', 'Misty Step', 'Nebelschritt', 2, 'wizard sorcerer', 'Du teleportierst dich bis zu 9 m weit an einen sichtbaren Ort.', 'You teleport up to 30 feet to a place you can see.'],
-    ['scorching_ray', 'Scorching Ray', 'Sengender Strahl', 2, 'wizard sorcerer', 'Drei Feuerstrahlen, je ein Zauberangriff mit 2W6 Feuerschaden.', 'Three rays of fire, each a spell attack for 2d6 fire damage.'],
-    ['hold_person', 'Hold Person', 'Person festhalten', 2, 'wizard sorcerer cleric bard', 'Rettungswurf Weisheit, sonst ist ein Humanoider gelähmt.', 'Wisdom save or a humanoid is paralysed.'],
-    ['invisibility', 'Invisibility', 'Unsichtbarkeit', 2, 'wizard sorcerer bard', 'Eine Kreatur wird unsichtbar, bis sie angreift oder zaubert.', 'A creature turns invisible until it attacks or casts a spell.'],
-    ['spiritual_weapon', 'Spiritual Weapon', 'Spirituelle Waffe', 2, 'cleric', 'Eine schwebende Waffe greift für dich an, 1W8 + Zaubermodifikator.', 'A floating weapon attacks for you, 1d8 + modifier.'],
-    ['lesser_restoration', 'Lesser Restoration', 'Schwache Genesung', 2, 'cleric bard paladin ranger', 'Beendet eine Krankheit oder einen Zustand wie Vergiftung oder Blindheit.', 'Ends a disease or a condition like poisoned or blinded.'],
-    ['pass_without_trace', 'Pass without Trace', 'Spurloses Gehen', 2, 'ranger cleric', 'Die Gruppe bewegt sich fast unbemerkt und hinterlässt keine Spuren.', 'The group moves almost unseen and leaves no tracks.'],
-    ['fireball', 'Fireball', 'Feuerball', 3, 'wizard sorcerer', 'Explosion: Rettungswurf Geschicklichkeit, sonst 8W6 Feuerschaden.', 'Explosion: Dexterity save or 8d6 fire damage.'],
-    ['lightning_bolt', 'Lightning Bolt', 'Blitz', 3, 'wizard sorcerer', 'Blitzlinie: Rettungswurf Geschicklichkeit, sonst 8W6 Blitzschaden.', 'Line of lightning: Dexterity save or 8d6 lightning damage.'],
-    ['counterspell', 'Counterspell', 'Gegenzauber', 3, 'wizard sorcerer', 'Als Reaktion unterbrichst du einen Zauber.', 'Reaction: you interrupt a spell being cast.'],
-    ['hypnotic_pattern', 'Hypnotic Pattern', 'Hypnotisches Muster', 3, 'wizard sorcerer bard', 'Rettungswurf Weisheit, sonst sind Kreaturen gebannt.', 'Wisdom save or creatures are entranced.'],
-    ['spirit_guardians', 'Spirit Guardians', 'Geisterwächter', 3, 'cleric', 'Geister umkreisen dich und schaden Feinden in der Nähe, 3W8.', 'Spirits circle you and harm nearby foes, 3d8.'],
-    ['revivify', 'Revivify', 'Wiederbeleben', 3, 'cleric paladin ranger', 'Holt eine vor höchstens einer Minute gestorbene Kreatur zurück.', 'Returns a creature that died within the last minute.'],
+    // Zaubertricks
+    ['guidance', 'Guidance', 'Führung', 0, 'cleric', 'Berührtes Wesen darf 1W4 zu einem Attributswurf seiner Wahl addieren (Konzentration, 1 Minute).', 'A touched creature may add 1d4 to one ability check of its choice (concentration, 1 minute).', '', 'divination'],
+    ['light', 'Light', 'Licht', 0, 'cleric wizard sorcerer bard', 'Ein berührter Gegenstand leuchtet eine Stunde lang wie eine Fackel.', 'A touched object sheds torchlight for an hour.', '', 'evocation'],
+    ['resistance', 'Resistance', 'Widerstand', 0, 'cleric', 'Berührtes Wesen darf 1W4 zu einem Rettungswurf addieren (Konzentration, 1 Minute).', 'A touched creature may add 1d4 to one saving throw (concentration, 1 minute).', '', 'abjuration'],
+    ['sacred_flame', 'Sacred Flame', 'Heilige Flamme', 0, 'cleric', 'Gleißendes Licht fällt auf ein Ziel: Rettungswurf Geschicklichkeit, sonst 1W8 gleißender Schaden; Deckung hilft nicht.', 'Radiant light strikes a target: Dexterity save or 1d8 radiant damage; cover does not help.', 'S:DEX:1d8:radiant|C', 'evocation'],
+    ['spare_the_dying', 'Spare the Dying', 'Verschonung der Sterbenden', 0, 'cleric', 'Ein sterbendes Wesen mit 0 TP, das du berührst, ist sofort stabil.', 'A dying creature at 0 HP that you touch becomes stable.', '', 'necromancy'],
+    ['thaumaturgy', 'Thaumaturgy', 'Thaumaturgie', 0, 'cleric', 'Kleine göttliche Zeichen: donnernde Stimme, flackernde Flammen, Beben, zuschlagende Türen.', 'Minor divine signs: booming voice, flickering flames, tremors, slamming doors.', '', 'transmutation'],
+    ['acid_splash', 'Acid Splash', 'Säurespritzer', 0, 'wizard sorcerer', 'Eine Säureblase trifft ein oder zwei nahe beieinander stehende Ziele: Rettungswurf Geschicklichkeit, sonst 1W6 Säureschaden.', 'An acid bubble hits one or two adjacent targets: Dexterity save or 1d6 acid damage.', 'S:DEX:1d6:acid|C', 'conjuration'],
+    ['dancing_lights', 'Dancing Lights', 'Tanzende Lichter', 0, 'wizard', 'Bis zu vier schwebende Lichter, die du lenkst (Konzentration, 1 Minute).', 'Up to four floating lights you steer (concentration, 1 minute).', '', 'evocation'],
+    ['fire_bolt', 'Fire Bolt', 'Feuerpfeil', 0, 'wizard sorcerer', 'Zauberangriff auf ein Ziel in Reichweite, 1W10 Feuerschaden; brennbare Dinge fangen Feuer.', 'Spell attack against one target, 1d10 fire damage; flammable objects ignite.', 'A:1d10:fire|C', 'evocation'],
+    ['mage_hand', 'Mage Hand', 'Magierhand', 0, 'wizard sorcerer bard', 'Eine geisterhafte Hand bewegt oder öffnet kleine Dinge auf Entfernung.', 'A spectral hand moves or opens small things at range.', '', 'conjuration'],
+    ['minor_illusion', 'Minor Illusion', 'Kleine Illusion', 0, 'wizard', 'Ein kurzes Geräusch oder ein kleines unbewegtes Bild; Nachforschungen durchschauen es.', 'A brief sound or a small still image; an Investigation check sees through it.', '', 'illusion'],
+    ['poison_spray', 'Poison Spray', 'Giftspritzer', 0, 'wizard', 'Giftige Wolke gegen ein nahes Ziel: Rettungswurf Konstitution, sonst 1W12 Giftschaden.', 'A puff of poison at a close target: Constitution save or 1d12 poison damage.', 'S:CON:1d12:poison|C', 'conjuration'],
+    ['prestidigitation', 'Prestidigitation', 'Taschenspielerei', 0, 'wizard', 'Kleine magische Tricks: Funken, säubern, wärmen, würzen, kleine Zeichen.', 'Small magic tricks: sparks, cleaning, warming, flavouring, little marks.', '', 'transmutation'],
+    ['ray_of_frost', 'Ray of Frost', 'Froststrahl', 0, 'wizard sorcerer', 'Zauberangriff, 1W8 Kälteschaden, das Ziel wird bis zu deinem nächsten Zug um 3 m langsamer.', 'Spell attack, 1d8 cold damage, the target is 10 ft slower until your next turn.', 'A:1d8:cold|C', 'evocation'],
+    ['shocking_grasp', 'Shocking Grasp', 'Schockgriff', 0, 'wizard', 'Nahkampf-Zauberangriff mit Vorteil gegen Metallrüstung, 1W8 Blitzschaden, das Ziel verliert seine Reaktion.', 'Melee spell attack with advantage against metal armour, 1d8 lightning damage, the target loses its reaction.', 'A:1d8:lightning|C', 'evocation'],
+    // Grad 1
+    ['bless', 'Bless', 'Segnen', 1, 'cleric paladin', 'Bis zu drei Wesen addieren 1W4 zu Angriffs- und Rettungswürfen (Konzentration, 1 Minute).', 'Up to three creatures add 1d4 to attack rolls and saves (concentration, 1 minute).', '', 'enchantment'],
+    ['command', 'Command', 'Befehl', 1, 'cleric', 'Ein Wort als Befehl: Rettungswurf Weisheit, sonst gehorcht das Ziel in seinem nächsten Zug.', 'A one-word command: Wisdom save or the target obeys on its next turn.', '', 'enchantment'],
+    ['cure_wounds', 'Cure Wounds', 'Wunden heilen', 1, 'cleric bard paladin ranger', 'Berührung heilt 1W8 + Attributsmodifikator TP.', 'A touch heals 1d8 + your ability modifier HP.', 'H:1d8|U:1d8', 'evocation'],
+    ['detect_magic', 'Detect Magic', 'Magie entdecken', 1, 'cleric wizard bard paladin ranger', 'Du spürst Magie in 9 m Umkreis und erkennst ihre Schule (Konzentration, 10 Minuten, Ritual).', 'You sense magic within 30 ft and its school (concentration, 10 minutes, ritual).', '', 'divination'],
+    ['guiding_bolt', 'Guiding Bolt', 'Lenkendes Geschoss', 1, 'cleric', 'Zauberangriff, 4W6 gleißender Schaden; der nächste Angriff gegen das Ziel hat Vorteil.', 'Spell attack, 4d6 radiant damage; the next attack against the target has advantage.', 'A:4d6:radiant|U:1d6', 'evocation'],
+    ['healing_word', 'Healing Word', 'Heilendes Wort', 1, 'cleric bard', 'Als Bonusaktion auf Entfernung: heilt 1W4 + Attributsmodifikator TP.', 'Bonus action at range: heals 1d4 + your ability modifier HP.', 'H:1d4|U:1d4', 'evocation'],
+    ['inflict_wounds', 'Inflict Wounds', 'Wunden verursachen', 1, 'cleric', 'Nahkampf-Zauberangriff, 3W10 nekrotischer Schaden.', 'Melee spell attack, 3d10 necrotic damage.', 'A:3d10:necrotic|U:1d10', 'necromancy'],
+    ['sanctuary', 'Sanctuary', 'Heiligtum', 1, 'cleric', 'Wer das geschützte Wesen angreifen will, braucht einen gelungenen Rettungswurf Weisheit (1 Minute).', 'Anyone who wants to attack the warded creature must pass a Wisdom save (1 minute).', '', 'abjuration'],
+    ['shield_of_faith', 'Shield of Faith', 'Schild des Glaubens', 1, 'cleric paladin', 'Ein Wesen erhält +2 RK (Konzentration, 10 Minuten).', 'A creature gains +2 AC (concentration, 10 minutes).', '', 'abjuration'],
+    ['burning_hands', 'Burning Hands', 'Brennende Hände', 1, 'wizard sorcerer', 'Flammenfächer (4,5-m-Kegel): Rettungswurf Geschicklichkeit, sonst 3W6 Feuerschaden, halb bei Erfolg.', 'Fan of flame (15-ft cone): Dexterity save, 3d6 fire damage, half on a success.', 'S:DEX:3d6:fire|H|U:1d6', 'evocation'],
+    ['charm_person', 'Charm Person', 'Person bezaubern', 1, 'wizard sorcerer bard', 'Ein Humanoider hält dich für einen Freund: Rettungswurf Weisheit (mit Vorteil im Kampf), 1 Stunde.', 'A humanoid regards you as a friend: Wisdom save (advantage if fighting), 1 hour.', '', 'enchantment'],
+    ['comprehend_languages', 'Comprehend Languages', 'Sprachen verstehen', 1, 'wizard', 'Du verstehst eine Stunde lang jede gesprochene und geschriebene Sprache (Ritual).', 'For an hour you understand any spoken and written language (ritual).', '', 'divination'],
+    ['disguise_self', 'Disguise Self', 'Selbstverkleidung', 1, 'wizard', 'Du siehst eine Stunde lang anders aus; Nachforschungen gegen deinen SG durchschauen es.', 'You look different for an hour; an Investigation check against your DC sees through it.', '', 'illusion'],
+    ['identify', 'Identify', 'Identifizieren', 1, 'wizard', 'Du erfährst die Eigenschaften eines magischen Gegenstands (Ritual).', 'You learn the properties of a magic item (ritual).', '', 'divination'],
+    ['mage_armor', 'Mage Armor', 'Magierrüstung', 1, 'wizard sorcerer', 'Ein Wesen ohne Rüstung hat 8 Stunden lang RK 13 + Geschicklichkeitsmodifikator.', 'A creature without armour has AC 13 + Dexterity modifier for 8 hours.', '', 'abjuration'],
+    ['magic_missile', 'Magic Missile', 'Magisches Geschoss', 1, 'wizard sorcerer', 'Drei Kraftpfeile treffen garantiert, je 1W4 + 1 Energieschaden.', 'Three darts of force hit automatically, 1d4 + 1 force damage each.', 'M', 'evocation'],
+    ['shield', 'Shield', 'Schild', 1, 'wizard sorcerer', 'Reaktion: +5 RK bis zu deinem nächsten Zug, auch gegen den auslösenden Angriff.', 'Reaction: +5 AC until your next turn, including against the triggering attack.', '', 'abjuration'],
+    ['silent_image', 'Silent Image', 'Lautloses Trugbild', 1, 'wizard', 'Ein lautloses Trugbild bis 4,5 m Größe, das du bewegen kannst (Konzentration, 10 Minuten).', 'A silent illusion up to 15 ft that you can move (concentration, 10 minutes).', '', 'illusion'],
+    ['sleep', 'Sleep', 'Schlaf', 1, 'wizard sorcerer bard', 'Wesen mit insgesamt 5W8 TP (schwächste zuerst) fallen in magischen Schlaf.', 'Creatures totalling 5d8 HP (weakest first) fall into magical sleep.', 'P:5d8|U:2d8', 'enchantment'],
+    ['thunderwave', 'Thunderwave', 'Donnerwoge', 1, 'wizard', 'Donnerstoß im 4,5-m-Würfel: Rettungswurf Konstitution, sonst 2W8 Schallschaden und 3 m zurückgestoßen; halb bei Erfolg.', 'Thunder in a 15-ft cube: Constitution save, 2d8 thunder damage and pushed 10 ft; half on a success.', 'S:CON:2d8:thunder|H|U:1d8', 'evocation'],
+    // Grad 2
+    ['aid', 'Aid', 'Beistand', 2, 'cleric', 'Bis zu drei Wesen erhalten 8 Stunden lang +5 TP-Maximum und aktuelle TP.', 'Up to three creatures gain +5 maximum and current HP for 8 hours.', '', 'abjuration'],
+    ['augury', 'Augury', 'Vorahnung', 2, 'cleric', 'Ein Omen zur nächsten halben Stunde: Glück, Unheil, beides oder nichts (Ritual).', 'An omen about the next half hour: weal, woe, both or nothing (ritual).', '', 'divination'],
+    ['hold_person', 'Hold Person', 'Person festhalten', 2, 'cleric wizard sorcerer bard', 'Ein Humanoider ist gelähmt: Rettungswurf Weisheit, am Ende jedes Zuges neu (Konzentration, 1 Minute).', 'A humanoid is paralyzed: Wisdom save, repeated each turn (concentration, 1 minute).', '', 'enchantment'],
+    ['lesser_restoration', 'Lesser Restoration', 'Schwache Genesung', 2, 'cleric bard paladin ranger', 'Beendet eine Krankheit oder Blindheit, Taubheit, Lähmung oder Vergiftung.', 'Ends one disease or blinded, deafened, paralyzed or poisoned.', '', 'abjuration'],
+    ['prayer_of_healing', 'Prayer of Healing', 'Gebet der Heilung', 2, 'cleric', 'Zehn Minuten Gebet: bis zu sechs Wesen heilen je 2W8 + Attributsmodifikator TP.', 'Ten minutes of prayer: up to six creatures heal 2d8 + your ability modifier HP each.', 'H:2d8|U:1d8', 'evocation'],
+    ['silence', 'Silence', 'Stille', 2, 'cleric', 'In einer 6-m-Kugel ist kein Laut möglich, Zauber mit Worten scheitern (Konzentration, 10 Minuten, Ritual).', 'No sound within a 20-ft sphere, verbal spells fail (concentration, 10 minutes, ritual).', '', 'illusion'],
+    ['spiritual_weapon', 'Spiritual Weapon', 'Spirituelle Waffe', 2, 'cleric', 'Eine schwebende Geisterwaffe greift als Bonusaktion an: Nahkampf-Zauberangriff, 1W8 + Attributsmodifikator Energieschaden (1 Minute).', 'A floating spectral weapon attacks as a bonus action: melee spell attack, 1d8 + ability modifier force damage (1 minute).', 'A:1d8:force|MOD|U2:1d8', 'evocation'],
+    ['warding_bond', 'Warding Bond', 'Schutzbund', 2, 'cleric', 'Ein Verbündeter erhält +1 RK, +1 auf Rettungswürfe und Resistenz gegen Schaden; du erleidest denselben Schaden.', 'An ally gains +1 AC, +1 to saves and resistance to damage; you take the same damage.', '', 'abjuration'],
+    ['arcane_lock', 'Arcane Lock', 'Arkanes Schloss', 2, 'wizard', 'Eine Tür oder Truhe bleibt magisch verschlossen; nur du und Bestimmte öffnen sie.', 'A door or chest is magically locked; only you and chosen ones can open it.', '', 'abjuration'],
+    ['blur', 'Blur', 'Verschwimmen', 2, 'wizard', 'Angriffe gegen dich haben Nachteil (Konzentration, 1 Minute).', 'Attacks against you have disadvantage (concentration, 1 minute).', '', 'illusion'],
+    ['darkness', 'Darkness', 'Dunkelheit', 2, 'wizard', 'Magische Finsternis in einer 4,5-m-Kugel, die auch Dunkelsicht nicht durchdringt (Konzentration, 10 Minuten).', 'Magical darkness in a 15-ft sphere that even darkvision cannot pierce (concentration, 10 minutes).', '', 'evocation'],
+    ['flaming_sphere', 'Flaming Sphere', 'Flammenkugel', 2, 'wizard', 'Eine rollende Feuerkugel: Rettungswurf Geschicklichkeit, sonst 2W6 Feuerschaden, halb bei Erfolg (Konzentration).', 'A rolling ball of fire: Dexterity save, 2d6 fire damage, half on a success (concentration).', 'S:DEX:2d6:fire|H|U:1d6', 'conjuration'],
+    ['invisibility', 'Invisibility', 'Unsichtbarkeit', 2, 'wizard sorcerer bard', 'Ein Wesen wird unsichtbar, bis es angreift oder zaubert (Konzentration, 1 Stunde).', 'A creature turns invisible until it attacks or casts (concentration, 1 hour).', '', 'illusion'],
+    ['knock', 'Knock', 'Klopfen', 2, 'wizard', 'Ein Schloss, Riegel oder eine Fessel springt laut hörbar auf.', 'A lock, bolt or shackle springs open with a loud knock.', '', 'transmutation'],
+    ['levitate', 'Levitate', 'Schweben', 2, 'wizard', 'Ein Wesen oder Gegenstand schwebt bis zu 6 m hoch (Konzentration, 10 Minuten).', 'A creature or object floats up to 20 ft (concentration, 10 minutes).', '', 'transmutation'],
+    ['magic_weapon', 'Magic Weapon', 'Magische Waffe', 2, 'wizard', 'Eine Waffe wird zur +1-Waffe (Konzentration, 1 Stunde).', 'A weapon becomes a +1 weapon (concentration, 1 hour).', '', 'transmutation'],
+    ['misty_step', 'Misty Step', 'Nebelschritt', 2, 'wizard sorcerer', 'Als Bonusaktion teleportierst du dich bis zu 9 m weit an einen sichtbaren Ort.', 'As a bonus action you teleport up to 30 ft to a place you can see.', '', 'conjuration'],
+    ['shatter', 'Shatter', 'Zersplittern', 2, 'wizard', 'Ohrenbetäubender Klang in 3-m-Kugel: Rettungswurf Konstitution, sonst 3W8 Schallschaden, halb bei Erfolg.', 'A deafening ring in a 10-ft sphere: Constitution save, 3d8 thunder damage, half on a success.', 'S:CON:3d8:thunder|H|U:1d8', 'evocation'],
+    ['spider_climb', 'Spider Climb', 'Spinnenklettern', 2, 'wizard', 'Ein Wesen klettert an Wänden und Decken (Konzentration, 1 Stunde).', 'A creature climbs walls and ceilings (concentration, 1 hour).', '', 'transmutation'],
+    ['suggestion', 'Suggestion', 'Einflüsterung', 2, 'wizard', 'Ein vernünftig klingender Vorschlag wird befolgt: Rettungswurf Weisheit (Konzentration, bis 8 Stunden).', 'A reasonable-sounding suggestion is followed: Wisdom save (concentration, up to 8 hours).', '', 'enchantment'],
+    ['web', 'Web', 'Netz', 2, 'wizard', 'Klebrige Netze füllen einen 6-m-Würfel: Rettungswurf Geschicklichkeit, sonst festgesetzt (Konzentration, 1 Stunde).', 'Sticky webs fill a 20-ft cube: Dexterity save or restrained (concentration, 1 hour).', '', 'conjuration'],
+    // Grad 3
+    ['beacon_of_hope', 'Beacon of Hope', 'Leuchtfeuer der Hoffnung', 3, 'cleric', 'Verbündete haben Vorteil auf Weisheits- und Todesrettungswürfe und erhalten maximale Heilung (Konzentration, 1 Minute).', 'Allies have advantage on Wisdom and death saves and receive maximum healing (concentration, 1 minute).', '', 'abjuration'],
+    ['dispel_magic', 'Dispel Magic', 'Magie bannen', 3, 'cleric wizard', 'Beendet Zauber bis Grad 3 auf einem Ziel; höhere brauchen einen Attributswurf.', 'Ends spells up to 3rd level on a target; higher ones need an ability check.', '', 'abjuration'],
+    ['mass_healing_word', 'Mass Healing Word', 'Massen-Heilendes Wort', 3, 'cleric', 'Als Bonusaktion heilen bis zu sechs Wesen je 1W4 + Attributsmodifikator TP.', 'As a bonus action up to six creatures heal 1d4 + ability modifier HP each.', 'H:1d4|U:1d4', 'evocation'],
+    ['protection_from_energy', 'Protection from Energy', 'Schutz vor Energie', 3, 'cleric wizard', 'Ein Wesen ist gegen eine Schadensart (Säure, Kälte, Feuer, Blitz, Schall) resistent (Konzentration, 1 Stunde).', 'A creature resists one damage type (acid, cold, fire, lightning, thunder) (concentration, 1 hour).', '', 'abjuration'],
+    ['remove_curse', 'Remove Curse', 'Fluch brechen', 3, 'cleric', 'Beendet alle Flüche auf einem Wesen oder Gegenstand.', 'Ends all curses on a creature or object.', '', 'abjuration'],
+    ['revivify', 'Revivify', 'Wiederbeleben', 3, 'cleric paladin ranger', 'Holt ein Wesen zurück, das vor höchstens einer Minute starb (Diamant für 300 GM).', 'Returns a creature that died within the last minute (300 gp diamond).', '', 'conjuration'],
+    ['speak_with_dead', 'Speak with Dead', 'Mit Toten sprechen', 3, 'cleric', 'Ein Leichnam beantwortet bis zu fünf Fragen nach seinem Wissen zu Lebzeiten.', 'A corpse answers up to five questions from what it knew in life.', '', 'necromancy'],
+    ['spirit_guardians', 'Spirit Guardians', 'Geisterwächter', 3, 'cleric', 'Geister umkreisen dich (4,5 m): Feinde dort machen einen Rettungswurf Weisheit, sonst 3W8 gleißend, halb bei Erfolg (Konzentration).', 'Spirits circle you (15 ft): foes there make a Wisdom save, 3d8 radiant, half on a success (concentration).', 'S:WIS:3d8:radiant|H|U:1d8', 'conjuration'],
+    ['counterspell', 'Counterspell', 'Gegenzauber', 3, 'wizard sorcerer', 'Reaktion: unterbricht einen Zauber bis Grad 3; höhere brauchen einen Attributswurf.', 'Reaction: interrupts a spell up to 3rd level; higher ones need an ability check.', '', 'abjuration'],
+    ['fireball', 'Fireball', 'Feuerball', 3, 'wizard sorcerer', 'Explosion in 6-m-Kugel: Rettungswurf Geschicklichkeit, sonst 8W6 Feuerschaden, halb bei Erfolg.', 'Explosion in a 20-ft sphere: Dexterity save, 8d6 fire damage, half on a success.', 'S:DEX:8d6:fire|H|U:1d6', 'evocation'],
+    ['fly', 'Fly', 'Fliegen', 3, 'wizard', 'Ein Wesen fliegt mit 18 m Bewegung (Konzentration, 10 Minuten).', 'A creature flies at 60 ft speed (concentration, 10 minutes).', '', 'transmutation'],
+    ['haste', 'Haste', 'Hast', 3, 'wizard', 'Ein Wesen erhält doppelte Bewegung, +2 RK, Vorteil auf GE-Rettungswürfe und eine Zusatzaktion; danach ist es eine Runde erschöpft (Konzentration).', 'A creature gets double speed, +2 AC, advantage on Dex saves and an extra action; afterwards it is sluggish for a round (concentration).', '', 'transmutation'],
+    ['lightning_bolt', 'Lightning Bolt', 'Blitz', 3, 'wizard sorcerer', 'Blitzlinie (30 m): Rettungswurf Geschicklichkeit, sonst 8W6 Blitzschaden, halb bei Erfolg.', 'Line of lightning (100 ft): Dexterity save, 8d6 lightning damage, half on a success.', 'S:DEX:8d6:lightning|H|U:1d6', 'evocation'],
+    ['major_image', 'Major Image', 'Mächtiges Trugbild', 3, 'wizard', 'Ein Trugbild mit Ton, Geruch und Temperatur bis 6 m Größe (Konzentration, 10 Minuten).', 'An illusion with sound, smell and temperature up to 20 ft (concentration, 10 minutes).', '', 'illusion'],
+    // Grad 4
+    ['death_ward', 'Death Ward', 'Todesschutz', 4, 'cleric', 'Fällt das Wesen das nächste Mal auf 0 TP, bleibt es mit 1 TP stehen (8 Stunden).', 'The next time the creature drops to 0 HP it stays at 1 HP instead (8 hours).', '', 'abjuration'],
+    ['divination', 'Divination', 'Weissagung', 4, 'cleric', 'Eine Gottheit beantwortet eine Frage zu einem Ereignis der nächsten 7 Tage (Ritual).', 'A deity answers one question about an event within the next 7 days (ritual).', '', 'divination'],
+    ['freedom_of_movement', 'Freedom of Movement', 'Bewegungsfreiheit', 4, 'cleric', 'Ein Wesen ist eine Stunde lang nicht zu bremsen, lähmen oder festzusetzen.', 'For an hour a creature cannot be slowed, paralyzed or restrained.', '', 'abjuration'],
+    ['guardian_of_faith', 'Guardian of Faith', 'Wächter des Glaubens', 4, 'cleric', 'Ein geisterhafter Wächter: Feinde in der Nähe machen einen Rettungswurf Geschicklichkeit, sonst 20 gleißender Schaden, halb bei Erfolg.', 'A spectral guardian: nearby foes make a Dexterity save, 20 radiant damage, half on a success.', 'S:DEX:20:radiant|H', 'conjuration'],
+    ['locate_creature', 'Locate Creature', 'Kreatur aufspüren', 4, 'cleric', 'Du spürst die Richtung zu einem bekannten Wesen in 300 m (Konzentration, 1 Stunde).', 'You sense the direction of a known creature within 1,000 ft (concentration, 1 hour).', '', 'divination'],
+    ['arcane_eye', 'Arcane Eye', 'Arkanes Auge', 4, 'wizard', 'Ein unsichtbares, schwebendes Auge späht für dich (Konzentration, 1 Stunde).', 'An invisible floating eye scouts for you (concentration, 1 hour).', '', 'divination'],
+    ['dimension_door', 'Dimension Door', 'Dimensionstür', 4, 'wizard', 'Du teleportierst dich (mit einem Begleiter) bis zu 150 m weit.', 'You teleport (with one companion) up to 500 ft.', '', 'conjuration'],
+    ['greater_invisibility', 'Greater Invisibility', 'Mächtige Unsichtbarkeit', 4, 'wizard', 'Ein Wesen bleibt auch beim Angreifen und Zaubern unsichtbar (Konzentration, 1 Minute).', 'A creature stays invisible even when attacking or casting (concentration, 1 minute).', '', 'illusion'],
+    ['ice_storm', 'Ice Storm', 'Eissturm', 4, 'wizard', 'Hagel in einem 6-m-Zylinder: Rettungswurf Geschicklichkeit, sonst 2W8 Wucht- und 4W6 Kälteschaden, halb bei Erfolg.', 'Hail in a 20-ft cylinder: Dexterity save, 2d8 bludgeoning plus 4d6 cold, half on a success.', 'S:DEX:2d8+4d6:cold|H|U:1d8', 'evocation'],
+    ['stoneskin', 'Stoneskin', 'Steinhaut', 4, 'wizard', 'Ein Wesen ist gegen nichtmagische Hieb-, Stich- und Wuchtwaffen resistent (Konzentration, 1 Stunde).', 'A creature resists nonmagical weapon damage (concentration, 1 hour).', '', 'abjuration'],
+    ['wall_of_fire', 'Wall of Fire', 'Feuerwand', 4, 'wizard', 'Eine Feuerwand: Rettungswurf Geschicklichkeit, sonst 5W8 Feuerschaden, halb bei Erfolg (Konzentration).', 'A wall of fire: Dexterity save, 5d8 fire damage, half on a success (concentration).', 'S:DEX:5d8:fire|H|U:1d8', 'evocation'],
+    // Grad 5
+    ['commune', 'Commune', 'Kommunion', 5, 'cleric', 'Deine Gottheit beantwortet drei Ja-Nein-Fragen (Ritual).', 'Your deity answers three yes-or-no questions (ritual).', '', 'divination'],
+    ['flame_strike', 'Flame Strike', 'Flammenschlag', 5, 'cleric', 'Göttliches Feuer in einer 3-m-Säule: Rettungswurf Geschicklichkeit, sonst 4W6 Feuer- und 4W6 gleißender Schaden, halb bei Erfolg.', 'Divine fire in a 10-ft column: Dexterity save, 4d6 fire plus 4d6 radiant, half on a success.', 'S:DEX:8d6:fire|H|U:1d6', 'evocation'],
+    ['greater_restoration', 'Greater Restoration', 'Vollständige Genesung', 5, 'cleric', 'Beendet Erschöpfung (1 Stufe), Bezauberung, Versteinerung, einen Fluch oder eine Attributsminderung.', 'Ends one level of exhaustion, a charm, petrification, a curse or an ability reduction.', '', 'abjuration'],
+    ['mass_cure_wounds', 'Mass Cure Wounds', 'Massen-Wunden heilen', 5, 'cleric', 'Bis zu sechs Wesen heilen je 3W8 + Attributsmodifikator TP.', 'Up to six creatures heal 3d8 + ability modifier HP each.', 'H:3d8|U:1d8', 'conjuration'],
+    ['raise_dead', 'Raise Dead', 'Tote erwecken', 5, 'cleric', 'Holt ein bis zu 10 Tage totes Wesen mit 1 TP zurück; −4 auf alle Würfe, schwindet mit Rasten (Diamant für 500 GM).', 'Returns a creature dead up to 10 days with 1 HP; −4 to all rolls, fading with rests (500 gp diamond).', '', 'necromancy'],
+    ['cone_of_cold', 'Cone of Cold', 'Kältekegel', 5, 'wizard', 'Eiseskälte im 18-m-Kegel: Rettungswurf Konstitution, sonst 8W8 Kälteschaden, halb bei Erfolg.', 'Freezing cold in a 60-ft cone: Constitution save, 8d8 cold damage, half on a success.', 'S:CON:8d8:cold|H|U:1d8', 'evocation'],
+    ['dominate_person', 'Dominate Person', 'Person beherrschen', 5, 'wizard', 'Ein Humanoider gehorcht dir: Rettungswurf Weisheit, bei Schaden neu (Konzentration, 1 Minute).', 'A humanoid obeys you: Wisdom save, repeated when it takes damage (concentration, 1 minute).', '', 'enchantment'],
+    ['dream', 'Dream', 'Traum', 5, 'wizard', 'Du sprichst im Traum zu einem Wesen oder quälst es mit einem Albtraum.', 'You speak to a creature in its dreams or torment it with a nightmare.', '', 'illusion'],
+    ['passwall', 'Passwall', 'Passwand', 5, 'wizard', 'Ein Durchgang öffnet sich eine Stunde lang durch Holz, Stein oder Putz.', 'A passage opens through wood, stone or plaster for an hour.', '', 'transmutation'],
+    ['wall_of_stone', 'Wall of Stone', 'Steinwand', 5, 'wizard', 'Eine Steinwand aus zehn Platten entsteht (Konzentration, 10 Minuten, danach dauerhaft).', 'A stone wall of ten panels appears (concentration, 10 minutes, then permanent).', '', 'evocation'],
+    // Grad 6
+    ['blade_barrier', 'Blade Barrier', 'Klingenbarriere', 6, 'cleric', 'Eine Wand wirbelnder Klingen: Rettungswurf Geschicklichkeit, sonst 6W10 Hiebschaden, halb bei Erfolg (Konzentration).', 'A wall of whirling blades: Dexterity save, 6d10 slashing damage, half on a success (concentration).', 'S:DEX:6d10:slashing|H', 'evocation'],
+    ['find_the_path', 'Find the Path', 'Den Weg finden', 6, 'cleric', 'Du kennst einen Tag lang den kürzesten Weg zu einem bekannten Ort (Konzentration).', 'For a day you know the shortest route to a known place (concentration).', '', 'divination'],
+    ['harm', 'Harm', 'Leid', 6, 'cleric', 'Eine Seuche befällt ein Ziel: Rettungswurf Konstitution, sonst 14W6 nekrotischer Schaden (halb bei Erfolg) und das TP-Maximum sinkt entsprechend.', 'A virulent disease strikes a target: Constitution save, 14d6 necrotic damage (half on a success) and its HP maximum drops accordingly.', 'S:CON:14d6:necrotic|H', 'necromancy'],
+    ['heal', 'Heal', 'Heilung', 6, 'cleric', 'Heilt ein Wesen um 70 TP und beendet Blindheit, Taubheit und Krankheiten.', 'Heals a creature for 70 HP and ends blindness, deafness and diseases.', 'H:70|U:10|NOMOD', 'evocation'],
+    ['heroes_feast', 'Heroes’ Feast', 'Heldenmahl', 6, 'cleric', 'Ein Festmahl für zwölf: einen Tag lang +2W10 TP-Maximum, immun gegen Gift und Furcht.', 'A feast for twelve: for a day +2d10 HP maximum, immune to poison and fear.', '', 'conjuration'],
+    ['true_seeing', 'True Seeing', 'Wahrer Blick', 6, 'cleric wizard', 'Eine Stunde lang siehst du durch Illusionen, Unsichtbares und Verwandlungen.', 'For an hour you see through illusions, invisibility and shapechanges.', '', 'divination'],
+    ['chain_lightning', 'Chain Lightning', 'Kettenblitz', 6, 'wizard', 'Ein Blitz springt auf bis zu vier Ziele: Rettungswurf Geschicklichkeit, sonst 10W8 Blitzschaden, halb bei Erfolg.', 'Lightning arcs to up to four targets: Dexterity save, 10d8 lightning damage, half on a success.', 'S:DEX:10d8:lightning|H', 'evocation'],
+    ['disintegrate', 'Disintegrate', 'Auflösung', 6, 'wizard', 'Ein grüner Strahl: Rettungswurf Geschicklichkeit, sonst 10W6 + 40 Energieschaden; bei 0 TP zerfällt das Ziel zu Staub.', 'A green ray: Dexterity save or 10d6 + 40 force damage; at 0 HP the target turns to dust.', 'S:DEX:10d6+40:force|U:3d6', 'transmutation'],
+    ['globe_of_invulnerability', 'Globe of Invulnerability', 'Kugel der Unverwundbarkeit', 6, 'wizard', 'Zauber bis Grad 5 dringen nicht in eine 3-m-Kugel um dich ein (Konzentration, 1 Minute).', 'Spells up to 5th level cannot enter a 10-ft sphere around you (concentration, 1 minute).', '', 'abjuration'],
+    ['mass_suggestion', 'Mass Suggestion', 'Massen-Einflüsterung', 6, 'wizard', 'Bis zu zwölf Wesen folgen einem Vorschlag: Rettungswurf Weisheit (24 Stunden).', 'Up to twelve creatures follow a suggestion: Wisdom save (24 hours).', '', 'enchantment'],
+    ['ottos_irresistible_dance', 'Otto’s Irresistible Dance', 'Ottos unwiderstehlicher Tanz', 6, 'wizard', 'Ein Wesen muss tanzen: Nachteil auf Angriffe und GE-Rettungswürfe, Angriffe gegen es mit Vorteil (Konzentration).', 'A creature must dance: disadvantage on attacks and Dex saves, attacks against it have advantage (concentration).', '', 'enchantment'],
+    // Grad 7
+    ['etherealness', 'Etherealness', 'Körperlosigkeit', 7, 'cleric', 'Du wechselst bis zu 8 Stunden in die Grenzregion der Ätherebene.', 'You step into the border of the Ethereal Plane for up to 8 hours.', '', 'transmutation'],
+    ['fire_storm', 'Fire Storm', 'Feuersturm', 7, 'cleric', 'Flammen in zehn 3-m-Würfeln: Rettungswurf Geschicklichkeit, sonst 7W10 Feuerschaden, halb bei Erfolg.', 'Flames in ten 10-ft cubes: Dexterity save, 7d10 fire damage, half on a success.', 'S:DEX:7d10:fire|H', 'evocation'],
+    ['regenerate', 'Regenerate', 'Regeneration', 7, 'cleric', 'Heilt 4W8 + 15 TP, eine Stunde lang 1 TP pro Runde, verlorene Gliedmaßen wachsen nach.', 'Heals 4d8 + 15 HP, 1 HP per round for an hour, lost limbs regrow.', 'H:4d8+15|NOMOD', 'transmutation'],
+    ['resurrection', 'Resurrection', 'Auferstehung', 7, 'cleric', 'Holt ein bis zu 100 Jahre totes Wesen vollständig geheilt zurück (Diamant für 1.000 GM).', 'Returns a creature dead up to 100 years at full health (1,000 gp diamond).', '', 'necromancy'],
+    ['delayed_blast_fireball', 'Delayed Blast Fireball', 'Verzögerter Feuerball', 7, 'wizard', 'Ein glühender Funke explodiert später und stärker: Rettungswurf Geschicklichkeit, sonst 12W6 Feuerschaden, halb bei Erfolg.', 'A glowing bead explodes later and stronger: Dexterity save, 12d6 fire damage, half on a success.', 'S:DEX:12d6:fire|H|U:1d6', 'evocation'],
+    ['finger_of_death', 'Finger of Death', 'Finger des Todes', 7, 'wizard', 'Negative Energie: Rettungswurf Konstitution, sonst 7W8 + 30 nekrotischer Schaden, halb bei Erfolg.', 'Negative energy: Constitution save, 7d8 + 30 necrotic damage, half on a success.', 'S:CON:7d8+30:necrotic|H', 'necromancy'],
+    ['mordenkainens_sword', 'Mordenkainen’s Sword', 'Mordenkainens Schwert', 7, 'wizard', 'Ein schwebendes Kraftschwert: Nahkampf-Zauberangriff, 3W10 Energieschaden (Konzentration, 1 Minute).', 'A floating sword of force: melee spell attack, 3d10 force damage (concentration, 1 minute).', 'A:3d10:force', 'evocation'],
+    ['teleport', 'Teleport', 'Teleportieren', 7, 'wizard', 'Du und bis zu acht Begleiter reisen sofort an einen bekannten Ort.', 'You and up to eight companions instantly travel to a known place.', '', 'conjuration'],
+    // Grad 8
+    ['antimagic_field', 'Antimagic Field', 'Antimagisches Feld', 8, 'cleric', 'In einer 3-m-Kugel um dich ruht jede Magie (Konzentration, 1 Stunde).', 'All magic is suppressed in a 10-ft sphere around you (concentration, 1 hour).', '', 'abjuration'],
+    ['earthquake', 'Earthquake', 'Erdbeben', 8, 'cleric', 'Ein Beben erschüttert eine große Fläche, reißt Spalten auf und bringt Bauten zum Einsturz (Konzentration).', 'A quake shakes a large area, opens fissures and topples buildings (concentration).', '', 'evocation'],
+    ['holy_aura', 'Holy Aura', 'Heilige Aura', 8, 'cleric', 'Verbündete haben Vorteil auf Rettungswürfe, Angriffe gegen sie Nachteil (Konzentration, 1 Minute).', 'Allies have advantage on saves, attacks against them have disadvantage (concentration, 1 minute).', '', 'abjuration'],
+    ['dominate_monster', 'Dominate Monster', 'Monster beherrschen', 8, 'wizard', 'Ein beliebiges Wesen gehorcht dir: Rettungswurf Weisheit (Konzentration, 1 Stunde).', 'Any creature obeys you: Wisdom save (concentration, 1 hour).', '', 'enchantment'],
+    ['maze', 'Maze', 'Irrgarten', 8, 'wizard', 'Ein Wesen verschwindet in einem Labyrinth auf einer Halbebene (Konzentration, 10 Minuten).', 'A creature vanishes into a demiplane labyrinth (concentration, 10 minutes).', '', 'conjuration'],
+    ['power_word_stun', 'Power Word Stun', 'Machtwort Betäubung', 8, 'wizard', 'Ein Wesen mit höchstens 150 TP ist betäubt, bis ihm ein Rettungswurf Konstitution gelingt.', 'A creature with 150 HP or fewer is stunned until it passes a Constitution save.', '', 'enchantment'],
+    ['sunburst', 'Sunburst', 'Sonnenexplosion', 8, 'wizard', 'Sonnenlicht in 18-m-Kugel: Rettungswurf Konstitution, sonst 12W6 gleißender Schaden und geblendet, halb bei Erfolg.', 'Sunlight in a 60-ft sphere: Constitution save, 12d6 radiant and blinded, half on a success.', 'S:CON:12d6:radiant|H', 'evocation'],
+    // Grad 9
+    ['astral_projection', 'Astral Projection', 'Astralprojektion', 9, 'cleric', 'Du und bis zu acht Begleiter reisen als Astralgestalt in die Astralebene.', 'You and up to eight companions project into the Astral Plane.', '', 'necromancy'],
+    ['gate', 'Gate', 'Portal', 9, 'cleric', 'Ein Portal zu einer anderen Ebene öffnet sich (Konzentration, 1 Minute).', 'A portal to another plane opens (concentration, 1 minute).', '', 'conjuration'],
+    ['mass_heal', 'Mass Heal', 'Massenheilung', 9, 'cleric', 'Verteilt bis zu 700 TP Heilung auf Wesen in Sichtweite.', 'Distributes up to 700 HP of healing among creatures in sight.', 'H:700|NOMOD', 'evocation'],
+    ['true_resurrection', 'True Resurrection', 'Wahre Auferstehung', 9, 'cleric', 'Holt ein bis zu 200 Jahre totes Wesen zurück, auch ohne Körper (Diamanten für 25.000 GM).', 'Returns a creature dead up to 200 years, even without a body (25,000 gp diamonds).', '', 'necromancy'],
+    ['foresight', 'Foresight', 'Voraussicht', 9, 'wizard', 'Acht Stunden lang Vorteil auf alle Würfe, Angriffe gegen das Wesen haben Nachteil.', 'For eight hours advantage on all rolls, attacks against the creature have disadvantage.', '', 'divination'],
+    ['imprisonment', 'Imprisonment', 'Einkerkerung', 9, 'wizard', 'Ein Wesen wird magisch gefangen gesetzt: Rettungswurf Weisheit.', 'A creature is magically imprisoned: Wisdom save.', '', 'abjuration'],
+    ['meteor_swarm', 'Meteor Swarm', 'Meteoritenschwarm', 9, 'wizard', 'Vier Feuerkugeln: Rettungswurf Geschicklichkeit, sonst 20W6 Feuer- und 20W6 Wuchtschaden, halb bei Erfolg.', 'Four fiery orbs: Dexterity save, 20d6 fire plus 20d6 bludgeoning, half on a success.', 'S:DEX:40d6:fire|H', 'evocation'],
+    ['power_word_kill', 'Power Word Kill', 'Machtwort Tod', 9, 'wizard', 'Ein Wesen mit höchstens 100 TP stirbt sofort.', 'A creature with 100 HP or fewer dies instantly.', '', 'enchantment'],
+    ['time_stop', 'Time Stop', 'Zeitstopp', 9, 'wizard', 'Die Zeit steht für alle anderen still: du hast 1W4 + 1 Züge.', 'Time stops for everyone else: you get 1d4 + 1 turns.', '', 'transmutation'],
+    // Zauber der übrigen (nicht im Grundregelwerk enthaltenen) Klassen
+    ['vicious_mockery', 'Vicious Mockery', 'Gehässiger Spott', 0, 'bard', 'Beleidigung mit Magie: Rettungswurf Weisheit, sonst 1W4 psychischer Schaden und Nachteil beim nächsten Angriff.', 'A magical insult: Wisdom save or 1d4 psychic damage and disadvantage on its next attack.', 'S:WIS:1d4:psychic|C', 'enchantment'],
+    ['divine_favor', 'Divine Favor', 'Göttliche Gunst', 1, 'paladin', 'Deine Waffenangriffe verursachen 1 Minute lang +1W4 gleißenden Schaden.', 'Your weapon attacks deal +1d4 radiant damage for 1 minute.', '', 'evocation'],
+    ['thunderous_smite', 'Thunderous Smite', 'Donnernder Schlag', 1, 'paladin', 'Der nächste Treffer verursacht +2W6 Schallschaden und kann das Ziel umstoßen.', 'Your next hit deals +2d6 thunder damage and may knock the target prone.', '', 'evocation'],
+    ['hunters_mark', 'Hunter\u2019s Mark', 'Mal des Jägers', 1, 'ranger', 'Markiertes Ziel: deine Treffer verursachen +1W6 Schaden, du findest es leichter.', 'Marked target: your hits deal +1d6 damage and you track it more easily.', '', 'divination'],
+    ['fog_cloud', 'Fog Cloud', 'Nebelwolke', 1, 'sorcerer ranger', 'Dichter Nebel in 6 m Umkreis versperrt jede Sicht.', 'Thick fog in a 20-ft radius blocks all sight.', '', 'conjuration'],
+    ['scorching_ray', 'Scorching Ray', 'Sengender Strahl', 2, 'sorcerer', 'Drei Feuerstrahlen, je Zauberangriff 2W6 Feuerschaden.', 'Three rays of fire, each a spell attack for 2d6 fire damage.', 'A:2d6:fire', 'evocation'],
+    ['pass_without_trace', 'Pass without Trace', 'Spurloses Gehen', 2, 'ranger', 'Die Gruppe hinterlässt keine Spuren und erhält +10 auf Heimlichkeit.', 'The group leaves no tracks and gains +10 to Stealth.', '', 'abjuration'],
+    ['hypnotic_pattern', 'Hypnotic Pattern', 'Hypnotisches Muster', 3, 'sorcerer bard', 'Rettungswurf Weisheit, sonst sind Wesen gebannt und handlungsunfähig.', 'Wisdom save or creatures are entranced and incapacitated.', '', 'illusion'],
   ];
+  // Spezialisierung Leben (Kleriker): Domänenzauber, immer vorbereitet
+  const DND_LIFE_SPELLS = { 1: ['bless', 'cure_wounds'], 3: ['lesser_restoration', 'spiritual_weapon'], 5: ['beacon_of_hope', 'revivify'], 7: ['death_ward', 'guardian_of_faith'], 9: ['mass_cure_wounds', 'raise_dead'] };
+
+  // ================================================================ D&D nach den Basic Rules (Spielerteil)
+  // Völker: Attributsboni, Bewegung, Merkmale (Texte in eigenen Worten)
+  const DND_RACES = {
+    human: { de: 'Mensch', en: 'Human', asi: { STR: 1, DEX: 1, CON: 1, INT: 1, WIS: 1, CHA: 1 }, speed: 30,
+      traits: { de: 'Alle Attribute +1.', en: 'All abilities +1.' } },
+    hill_dwarf: { de: 'Hügelzwerg', en: 'Hill Dwarf', asi: { CON: 2, WIS: 1 }, speed: 25, dark: true, poison: true, hpLevel: 1,
+      traits: { de: 'Dunkelsicht 18 m; Vorteil bei Rettungswürfen gegen Gift und Resistenz gegen Giftschaden; schwere Rüstung bremst nicht; +1 TP je Stufe (Zwergische Zähigkeit).', en: 'Darkvision 60 ft; advantage on saves against poison and resistance to poison damage; heavy armor does not slow you; +1 HP per level (Dwarven Toughness).' } },
+    mountain_dwarf: { de: 'Bergzwerg', en: 'Mountain Dwarf', asi: { CON: 2, STR: 2 }, speed: 25, dark: true, poison: true, armor: 'medium',
+      traits: { de: 'Dunkelsicht 18 m; Vorteil bei Rettungswürfen gegen Gift und Resistenz gegen Giftschaden; schwere Rüstung bremst nicht; geübt mit leichter und mittlerer Rüstung.', en: 'Darkvision 60 ft; advantage on saves against poison and resistance to poison damage; heavy armor does not slow you; trained in light and medium armor.' } },
+    high_elf: { de: 'Hochelf', en: 'High Elf', asi: { DEX: 2, INT: 1 }, speed: 30, dark: true, fey: true, skills: ['perception'], cantrip: true,
+      traits: { de: 'Dunkelsicht 18 m; geübt in Wahrnehmung; Vorteil gegen Bezauberung, magischer Schlaf wirkt nicht; 4 Stunden Trance statt Schlaf; ein Zaubertrick der Magier (mit INT).', en: 'Darkvision 60 ft; proficient in Perception; advantage against being charmed, magic cannot put you to sleep; 4 hours of trance instead of sleep; one wizard cantrip (INT).' } },
+    wood_elf: { de: 'Waldelf', en: 'Wood Elf', asi: { DEX: 2, WIS: 1 }, speed: 35, dark: true, fey: true, skills: ['perception'],
+      traits: { de: 'Dunkelsicht 18 m; geübt in Wahrnehmung; Vorteil gegen Bezauberung, magischer Schlaf wirkt nicht; 4 Stunden Trance; kann sich schon in leichtem Bewuchs, Regen oder Nebel verstecken.', en: 'Darkvision 60 ft; proficient in Perception; advantage against being charmed, magic cannot put you to sleep; 4 hours of trance; can hide in light foliage, rain or mist.' } },
+    lightfoot: { de: 'Leichtfuß-Halbling', en: 'Lightfoot Halfling', asi: { DEX: 2, CHA: 1 }, speed: 25, lucky: true, brave: true,
+      traits: { de: 'Glückspilz: eine natürliche 1 bei Angriff, Attributs- oder Rettungswurf wird neu gewürfelt; Vorteil gegen Furcht; kann sich durch den Platz größerer Wesen bewegen und sich hinter ihnen verstecken.', en: 'Lucky: a natural 1 on an attack, ability check or save is rerolled; advantage against being frightened; can move through the space of larger creatures and hide behind them.' } },
+    stout: { de: 'Stämmiger Halbling', en: 'Stout Halfling', asi: { DEX: 2, CON: 1 }, speed: 25, lucky: true, brave: true, poison: true,
+      traits: { de: 'Glückspilz: eine natürliche 1 bei Angriff, Attributs- oder Rettungswurf wird neu gewürfelt; Vorteil gegen Furcht; Vorteil bei Rettungswürfen gegen Gift und Resistenz gegen Giftschaden.', en: 'Lucky: a natural 1 on an attack, ability check or save is rerolled; advantage against being frightened; advantage on saves against poison and resistance to poison damage.' } },
+  };
+  // Hintergründe: zwei Fertigkeiten, Startgold, Merkmal
+  const DND_BACKGROUNDS = {
+    acolyte: { de: 'Tempeldiener/in', en: 'Acolyte', skills: ['insight', 'religion'], gold: 15, items: ['Heiliges Symbol', 'Gebetbuch', 'Weihrauch', 'Gewänder'],
+      feature: { de: 'Obdach der Gläubigen: Tempel deines Glaubens gewähren dir und deinen Gefährten Unterkunft, Pflege und Hilfe.', en: 'Shelter of the Faithful: temples of your faith give you and your companions lodging, care and help.' } },
+    criminal: { de: 'Krimineller/Kriminelle', en: 'Criminal', skills: ['deception', 'stealth'], gold: 15, items: ['Brecheisen', 'Dunkle Kleidung mit Kapuze'],
+      feature: { de: 'Kontakt in der Unterwelt: du kennst jemanden, über den du Botschaften ins Verbrechernetz schicken kannst.', en: 'Criminal Contact: you know someone who passes your messages into the criminal network.' } },
+    folk_hero: { de: 'Volksheld/in', en: 'Folk Hero', skills: ['animal', 'survival'], gold: 10, items: ['Handwerkszeug', 'Schaufel', 'Eisentopf', 'Einfache Kleidung'],
+      feature: { de: 'Gastfreundschaft der Leute: einfache Menschen verstecken und versorgen dich, solange du sie nicht gefährdest.', en: 'Rustic Hospitality: common folk hide and shelter you as long as you do not endanger them.' } },
+    noble: { de: 'Adlige/r', en: 'Noble', skills: ['history', 'persuasion'], gold: 25, items: ['Feine Kleidung', 'Siegelring', 'Adelsbrief'],
+      feature: { de: 'Vorrecht des Standes: man behandelt dich als Person von Rang; Zutritt zur besseren Gesellschaft fällt dir leicht.', en: 'Position of Privilege: people treat you as someone of rank; high society opens its doors to you.' } },
+    sage: { de: 'Gelehrte/r', en: 'Sage', skills: ['arcana', 'history'], gold: 10, items: ['Tinte und Feder', 'Brieföffner', 'Einfache Kleidung'],
+      feature: { de: 'Forscher: weißt du etwas nicht, weißt du meist, wo oder bei wem man es erfährt.', en: 'Researcher: when you do not know something, you usually know where or from whom to learn it.' } },
+    soldier: { de: 'Soldat/in', en: 'Soldier', skills: ['athletics', 'intimidation'], gold: 10, items: ['Rangabzeichen', 'Kriegstrophäe', 'Würfelspiel', 'Einfache Kleidung'],
+      feature: { de: 'Militärischer Rang: Soldaten deiner früheren Armee erkennen deine Autorität an; du kannst einfache Ausrüstung requirieren.', en: 'Military Rank: soldiers of your former army recognise your authority; you can requisition simple equipment.' } },
+  };
+  // Kampfstile der Kämpfer
+  const DND_STYLES = {
+    archery: { de: 'Bogenschießen', en: 'Archery', text: { de: '+2 auf Fernkampfangriffe.', en: '+2 to ranged attack rolls.' } },
+    defense: { de: 'Verteidigung', en: 'Defense', text: { de: '+1 RK, solange du Rüstung trägst.', en: '+1 AC while wearing armor.' } },
+    dueling: { de: 'Duellieren', en: 'Dueling', text: { de: '+2 Schaden, wenn deine einzige Waffe eine einhändige Nahkampfwaffe ist (Schild erlaubt).', en: '+2 damage when your only weapon is a one-handed melee weapon (a shield is fine).' } },
+    great: { de: 'Kampf mit großen Waffen', en: 'Great Weapon Fighting', text: { de: 'Mit zweihändig geführten Nahkampfwaffen werden Schadenswürfel mit 1 oder 2 einmal neu gewürfelt.', en: 'With two-handed melee weapons, damage dice showing 1 or 2 are rerolled once.' } },
+    protection: { de: 'Schutz', en: 'Protection', text: { de: 'Mit Schild: Reaktion, um einem Angreifer Nachteil gegen einen Verbündeten neben dir zu geben.', en: 'With a shield: use your reaction to impose disadvantage on an attack against an ally next to you.' } },
+    twoweapon: { de: 'Kampf mit zwei Waffen', en: 'Two-Weapon Fighting', text: { de: 'Beim Angriff mit der zweiten Waffe zählt der Attributsmodifikator zum Schaden.', en: 'Your ability modifier counts for the damage of the off-hand attack.' } },
+  };
+  // Rüstungen: [id, Muster, Grundwert, max. GE-Bonus (null = voll, 0 = keiner), Art, Nachteil auf Heimlichkeit, STÄ-Mindestwert]
+  const DND_ARMOR = [
+    ['padded', /gepolstert|padded|gambeson/i, 11, null, 'light', true, 0],
+    ['studded', /beschlagen|studded/i, 12, null, 'light', false, 0],
+    ['leather', /lederr[üu]stung|lederwams|leather/i, 11, null, 'light', false, 0],
+    ['hide', /fellr[üu]stung|hide armou?r/i, 12, 2, 'medium', false, 0],
+    ['chain_shirt', /kettenhemd|chain ?shirt/i, 13, 2, 'medium', false, 0],
+    ['scale', /schuppen|scale/i, 14, 2, 'medium', true, 0],
+    ['breastplate', /brustplatte|brustpanzer|k[üu]rass|breastplate/i, 14, 2, 'medium', false, 0],
+    ['half_plate', /halbplatte|halber plattenpanzer|half ?plate/i, 15, 2, 'medium', true, 0],
+    ['ring', /ringpanzer|ring ?mail/i, 14, 0, 'heavy', true, 0],
+    ['chain_mail', /kettenpanzer|kettenr[üu]stung|chain ?mail/i, 16, 0, 'heavy', true, 13],
+    ['splint', /schienenpanzer|splint/i, 17, 0, 'heavy', true, 15],
+    ['plate', /plattenpanzer|plattenr[üu]stung|ritterr[üu]stung|plate/i, 18, 0, 'heavy', true, 15],
+    ['shield', /schild|shield/i, 2, 0, 'shield', false, 0],
+  ];
+  // Waffen: [id, Muster, Schaden, Eigenschaften (F Finesse, R Fernkampf, T Wurfwaffe, H zweihändig, L leicht, V vielseitig), Art]
+  const DND_WEAPONS = [
+    ['hand_crossbow', /handarmbrust|hand ?crossbow/i, '1d6', 'R L', 'martial'],
+    ['heavy_crossbow', /schwere armbrust|heavy ?crossbow/i, '1d10', 'R H', 'martial'],
+    ['light_crossbow', /armbrust|crossbow/i, '1d8', 'R H', 'simple'],
+    ['longbow', /langbogen|longbow/i, '1d8', 'R H', 'martial'],
+    ['shortbow', /bogen|bow/i, '1d6', 'R H', 'simple'],
+    ['blowgun', /blasrohr|blowgun/i, '1', 'R', 'martial'],
+    ['sling', /schleuder|sling/i, '1d4', 'R', 'simple'],
+    ['dart', /wurfpfeil|dart/i, '1d4', 'F R T', 'simple'],
+    ['javelin', /wurfspeer|javelin/i, '1d6', 'T', 'simple'],
+    ['greatclub', /zweihandkn[üu]ppel|gro(?:ß|ss)keule|greatclub/i, '1d8', 'H', 'simple'],
+    ['club', /kn[üu]ppel|keule|club/i, '1d4', 'L', 'simple'],
+    ['dagger', /dolch|messer|dagger|knife/i, '1d4', 'F L T', 'simple'],
+    ['handaxe', /handbeil|hand ?axe|beil/i, '1d6', 'L T', 'simple'],
+    ['greataxe', /zweihandaxt|gro(?:ß|ss)axt|great ?axe/i, '1d12', 'H', 'martial'],
+    ['battleaxe', /streitaxt|battle ?axe|axt|axe/i, '1d8', 'V', 'martial'],
+    ['light_hammer', /leichter hammer|light hammer/i, '1d4', 'L T', 'simple'],
+    ['maul', /zweihandhammer|schl[äa]gel|maul/i, '2d6', 'H', 'martial'],
+    ['warhammer', /kriegshammer|war ?hammer|hammer/i, '1d8', 'V', 'martial'],
+    ['mace', /streitkolben|kolben|mace/i, '1d6', '', 'simple'],
+    ['quarterstaff', /kampfstab|quarterstaff|\bstab\b|\bstaff\b/i, '1d6', 'V', 'simple'],
+    ['sickle', /sichel|sickle/i, '1d4', 'L', 'simple'],
+    ['spear', /speer|spear/i, '1d6', 'T V', 'simple'],
+    ['flail', /flegel|flail/i, '1d8', '', 'martial'],
+    ['glaive', /glefe|glaive/i, '1d10', 'H', 'martial'],
+    ['greatsword', /zweih[äa]nder|gro(?:ß|ss)schwert|great ?sword/i, '2d6', 'H', 'martial'],
+    ['halberd', /hellebarde|halberd/i, '1d10', 'H', 'martial'],
+    ['lance', /lanze|lance/i, '1d12', '', 'martial'],
+    ['shortsword', /kurzschwert|short ?sword/i, '1d6', 'F L', 'martial'],
+    ['rapier', /rapier|degen/i, '1d8', 'F', 'martial'],
+    ['scimitar', /krumms[äa]bel|scimitar|s[äa]bel|sabre|saber/i, '1d6', 'F L', 'martial'],
+    ['longsword', /schwert|sword/i, '1d8', 'V', 'martial'],
+    ['morningstar', /morgenstern|morning ?star/i, '1d8', '', 'martial'],
+    ['pike', /\bpike\b/i, '1d10', 'H', 'martial'],
+    ['trident', /dreizack|trident/i, '1d6', 'T V', 'martial'],
+    ['war_pick', /kriegspicke|war ?pick|spitzhacke/i, '1d8', '', 'martial'],
+    ['whip', /peitsche|whip/i, '1d4', 'F', 'martial'],
+  ];
+  const DND_VERSATILE = { quarterstaff: '1d8', spear: '1d8', battleaxe: '1d10', warhammer: '1d10', longsword: '1d10', trident: '1d8' };
+  function dndWeapon(name) {
+    const n = String(name || '');
+    if (/fokus|focus|zauberstab|\bwand\b|symbol|schild|shield/i.test(n)) return null;
+    const w = DND_WEAPONS.find(x => x[1].test(n));
+    if (!w) return null;
+    const f = w[3].split(' ');
+    return { id: w[0], damage: w[2], finesse: f.includes('F'), ranged: f.includes('R'), thrown: f.includes('T'), heavy: f.includes('H'), light: f.includes('L'), versatile: f.includes('V'), cat: w[4] };
+  }
+  function dndArmorOf(name) {
+    const n = String(name || '');
+    const a = DND_ARMOR.find(x => x[1].test(n));
+    return a ? { id: a[0], base: a[2], cap: a[3], kind: a[4], stealthDis: a[5], str: a[6] } : null;
+  }
+  /** Getragene Rüstung und Schild */
+  function dndWorn(ch) {
+    let armor = null, shield = null;
+    for (const it of Array.isArray(ch.inventory) ? ch.inventory : []) {
+      if (!it || typeof it !== 'object' || !it.equipped || it.qty < 1 || it.type !== 'armor') continue;
+      const a = dndArmorOf(it.name); if (!a) continue;
+      if (a.kind === 'shield') shield = shield || Object.assign({ name: it.name }, a);
+      else if (!armor || a.base > armor.base) armor = Object.assign({ name: it.name }, a);
+    }
+    return { armor, shield };
+  }
+  /** Rüstungsklasse nach Rüstungstabelle */
+  function dndAC(ch) {
+    if (ch.acOverride) return ch.acOverride;
+    const occ = occOf(ch);
+    const dex = abilityMod(ch.stats.DEX);
+    if (occ && occ.custom) return occ.ac + (occ.dexAc ? Math.min(dex, 3) : 0);
+    const { armor, shield } = dndWorn(ch);
+    let ac = armor ? armor.base + (armor.cap === null ? dex : Math.min(dex, armor.cap)) : (hasCondition(ch, 'mage_armor') ? 13 + dex : 10 + dex);
+    if (shield) ac += 2;
+    if (armor && ch.style === 'defense') ac += 1;
+    return ac;
+  }
+  /** Ist die Figur mit der Waffe geübt? */
+  function dndWeaponProf(ch, w) {
+    const occ = occOf(ch);
+    if (!w || !occ || occ.custom || !occ.weapons) return true;
+    if (occ.weapons === 'all') return true;
+    if (occ.weapons.includes(w.id)) return true;
+    return occ.weapons.includes('simple') && w.cat === 'simple';
+  }
+  /** Angriffswert mit einer bestimmten Waffe (Finesse: bessere aus STÄ/GE; Fernkampf: GE; sonst STÄ) */
+  function dndAttackValue(ch, refId, item) {
+    const w = item ? dndWeapon(item.name) : null;
+    const str = abilityMod(ch.stats.STR), dex = abilityMod(ch.stats.DEX);
+    let ab;
+    if (refId === 'attack_ranged') ab = w && w.thrown && !w.ranged ? (w.finesse ? Math.max(str, dex) : str) : dex;
+    else ab = w ? (w.finesse ? Math.max(str, dex) : str) : (occOf(ch) && occOf(ch).custom ? Math.max(str, dex) : str);
+    const prof = (ch.prof || {})[refId] && dndWeaponProf(ch, w) ? profBonus(ch.level) : 0;
+    const style = refId === 'attack_ranged' && ch.style === 'archery' ? 2 : 0;
+    return ab + prof + style;
+  }
+  const DND_ASI_LEVELS = { fighter: [4, 6, 8, 12, 14, 16, 19], rogue: [4, 8, 10, 12, 16, 19] };
+  function dndAsiDue(ch) {
+    const occ = occOf(ch); if (!occ || occ.custom) return 0;
+    return (DND_ASI_LEVELS[occ.id] || [4, 8, 12, 16, 19]).filter(l => l <= (ch.level || 1)).length;
+  }
+  /** Attributswerterhöhung beim Stufenaufstieg: +2 auf das wichtigste Attribut der Klasse (max. 20) */
+  function dndApplyAsi(ch) {
+    const occ = occOf(ch); if (!occ || occ.custom) return [];
+    const due = dndAsiDue(ch); const out = [];
+    if (ch.asi === undefined) { ch.asi = due; return out; }
+    while (ch.asi < due) {
+      let pts = 2;
+      for (const k of occ.prio) { while (pts > 0 && ch.stats[k] < 20) { ch.stats[k]++; pts--; out.push(k); } if (!pts) break; }
+      ch.asi++;
+    }
+    return out;
+  }
+  const dndCantripTier = lvl => (lvl >= 17 ? 4 : lvl >= 11 ? 3 : lvl >= 5 ? 2 : 1);
+  /** Hinterhältiger Angriff des Schurken */
+  const dndSneakDice = ch => (occOf(ch) || {}).id === 'rogue' ? Math.ceil((ch.level || 1) / 2) : 0;
+  function dndCritRange(ch) {
+    const occ = occOf(ch);
+    if (!occ || occ.id !== 'fighter') return 20;
+    return ch.level >= 15 ? 18 : ch.level >= 3 ? 19 : 20;
+  }
+  function dndAttacks(ch) {
+    const id = (occOf(ch) || {}).id;
+    if (id === 'fighter') return ch.level >= 20 ? 4 : ch.level >= 11 ? 3 : ch.level >= 5 ? 2 : 1;
+    if ((id === 'paladin' || id === 'ranger') && ch.level >= 5) return 2;
+    return 1;
+  }
+  /** Begrenzte Klassenmerkmale: [id, Klasse, ab Stufe, Anzahl(ch), 'short'|'long'] */
+  const DND_RES = [
+    ['second_wind', 'fighter', 1, () => 1, 'short'],
+    ['action_surge', 'fighter', 2, ch => (ch.level >= 17 ? 2 : 1), 'short'],
+    ['indomitable', 'fighter', 9, ch => (ch.level >= 17 ? 3 : ch.level >= 13 ? 2 : 1), 'long'],
+    ['channel', 'cleric', 2, ch => (ch.level >= 18 ? 3 : ch.level >= 6 ? 2 : 1), 'short'],
+    ['divine_intervention', 'cleric', 10, () => 1, 'long'],
+    ['arcane_recovery', 'wizard', 1, () => 1, 'long'],
+    ['stroke_of_luck', 'rogue', 20, () => 1, 'short'],
+  ];
+  const DND_RES_NAMES = {
+    second_wind: { de: 'Durchatmen', en: 'Second Wind' }, action_surge: { de: 'Tatendrang', en: 'Action Surge' }, indomitable: { de: 'Unbeugsam', en: 'Indomitable' },
+    channel: { de: 'Göttliche Macht fokussieren', en: 'Channel Divinity' }, divine_intervention: { de: 'Göttliches Eingreifen', en: 'Divine Intervention' },
+    arcane_recovery: { de: 'Arkane Erholung', en: 'Arcane Recovery' }, stroke_of_luck: { de: 'Glückstreffer', en: 'Stroke of Luck' },
+  };
+  function dndResources(ch) {
+    const occ = occOf(ch); ch.res = ch.res && typeof ch.res === 'object' ? ch.res : {};
+    const out = [];
+    for (const [id, cls, lvl, n, rest] of DND_RES) {
+      if (!occ || occ.id !== cls || (ch.level || 1) < lvl) continue;
+      const max = n(ch); const used = Math.min(max, ch.res[id] | 0);
+      out.push({ id, max, used, left: max - used, rest, name: DND_RES_NAMES[id] });
+    }
+    return out;
+  }
+  /** Klassenmerkmale als Liste [Name, Text] für Bogen und Prompt */
+  function dndFeatures(ch, lang) {
+    const de = lang !== 'en'; const occ = occOf(ch); const L = (a, b) => (de ? a : b);
+    const lvl = ch.level || 1; const out = [];
+    const add = (min, n, t) => { if (lvl >= min) out.push([n, t]); };
+    if (!occ || occ.custom) return out;
+    if (occ.id === 'fighter') {
+      if (ch.style && DND_STYLES[ch.style]) out.push([L('Kampfstil: ', 'Fighting Style: ') + DND_STYLES[ch.style][de ? 'de' : 'en'], DND_STYLES[ch.style].text[de ? 'de' : 'en']]);
+      add(1, L('Durchatmen', 'Second Wind'), L(`Bonusaktion: 1W10+${lvl} TP zurück, einmal pro kurzer Rast.`, `Bonus action: regain 1d10+${lvl} HP, once per short rest.`));
+      add(2, L('Tatendrang', 'Action Surge'), L(`Eine zusätzliche Aktion im Zug, ${lvl >= 17 ? 2 : 1}× pro kurzer Rast.`, `One extra action on your turn, ${lvl >= 17 ? 2 : 1}× per short rest.`));
+      add(3, L('Verbesserter kritischer Treffer', 'Improved Critical'), L(`Kritisch ab ${dndCritRange(ch)} auf dem W20.`, `Critical hit on ${dndCritRange(ch)}–20.`));
+      add(5, L('Zusätzlicher Angriff', 'Extra Attack'), L(`${dndAttacks(ch)} Angriffe pro Angriffsaktion.`, `${dndAttacks(ch)} attacks per Attack action.`));
+      add(7, L('Bemerkenswerter Athlet', 'Remarkable Athlete'), L('Halber Übungsbonus (aufgerundet) auf ungeübte STÄ-, GE- und KO-Würfe; weiter springen.', 'Half proficiency (rounded up) on untrained STR, DEX and CON checks; longer jumps.'));
+      add(9, L('Unbeugsam', 'Indomitable'), L('Einen misslungenen Rettungswurf wiederholen (pro lange Rast).', 'Reroll a failed saving throw (per long rest).'));
+      add(10, L('Zweiter Kampfstil', 'Additional Fighting Style'), L('Ein weiterer Kampfstil.', 'A second fighting style.'));
+      add(18, L('Überlebender', 'Survivor'), L(`Zu Beginn deines Zuges ${5 + abilityMod(ch.stats.CON)} TP zurück, solange du höchstens die Hälfte deiner TP hast (aber mehr als 0).`, `At the start of your turn regain ${5 + abilityMod(ch.stats.CON)} HP while at half HP or less (but above 0).`));
+    } else if (occ.id === 'rogue') {
+      add(1, L('Expertise', 'Expertise'), L('Doppelter Übungsbonus auf: ', 'Double proficiency on: ') + (ch.expertise || []).map(id => skillLabel('dnd', id, lang)).join(', '));
+      add(1, L('Hinterhältiger Angriff', 'Sneak Attack'), L(`Einmal pro Zug +${dndSneakDice(ch)}W6 Schaden mit Finesse- oder Fernkampfwaffe, wenn du Vorteil hast oder ein Verbündeter neben dem Ziel steht.`, `Once per turn +${dndSneakDice(ch)}d6 damage with a finesse or ranged weapon when you have advantage or an ally is next to the target.`));
+      add(1, L('Diebessprache', "Thieves' Cant"), L('Geheimsprache und Zeichen der Unterwelt.', 'Secret language and signs of the underworld.'));
+      add(2, L('Raffinierte Aktion', 'Cunning Action'), L('Spurt, Rückzug oder Verstecken als Bonusaktion.', 'Dash, Disengage or Hide as a bonus action.'));
+      add(3, L('Flinke Finger, Fassadenkletterer', 'Fast Hands, Second-Story Work'), L('Fingerfertigkeit, Diebeswerkzeug oder Gegenstand benutzen als Bonusaktion; Klettern kostet keine zusätzliche Bewegung.', 'Sleight of Hand, thieves\' tools or use an object as a bonus action; climbing costs no extra movement.'));
+      add(5, L('Unglaubliches Ausweichen', 'Uncanny Dodge'), L('Reaktion: Schaden eines sichtbaren Angriffs halbieren.', 'Reaction: halve the damage of an attack you can see.'));
+      add(7, L('Entrinnen', 'Evasion'), L('Bei GE-Rettungswürfen für halben Schaden: kein Schaden bei Erfolg, halber bei Misserfolg.', 'On DEX saves for half damage: none on a success, half on a failure.'));
+      add(9, L('Meisterhaftes Schleichen', 'Supreme Sneak'), L('Vorteil auf Heimlichkeit, wenn du dich höchstens mit halber Geschwindigkeit bewegst.', 'Advantage on Stealth if you move no more than half your speed.'));
+      add(11, L('Verlässliches Talent', 'Reliable Talent'), L('Bei geübten Attributswürfen zählt eine 9 oder weniger auf dem W20 als 10.', 'On proficient ability checks a d20 roll of 9 or lower counts as 10.'));
+      add(13, L('Magische Gegenstände nutzen', 'Use Magic Device'), L('Ignoriert Klassen-, Volks- und Stufenvoraussetzungen magischer Gegenstände.', 'Ignore class, race and level requirements of magic items.'));
+      add(14, L('Blindgespür', 'Blindsense'), L('Spürt verborgene und unsichtbare Wesen in 3 m.', 'Sense hidden and invisible creatures within 10 ft.'));
+      add(15, L('Schlüpfriger Geist', 'Slippery Mind'), L('Geübt in Rettungswürfen auf Weisheit.', 'Proficient in Wisdom saving throws.'));
+      add(17, L('Diebesreflexe', "Thief's Reflexes"), L('In der ersten Runde eines Kampfes zwei Züge.', 'Two turns in the first round of combat.'));
+      add(18, L('Schwer zu fassen', 'Elusive'), L('Angriffe gegen dich haben keinen Vorteil, solange du handlungsfähig bist.', 'No attack roll has advantage against you while you are not incapacitated.'));
+      add(20, L('Glückstreffer', 'Stroke of Luck'), L('Einen verfehlten Angriff in einen Treffer oder einen misslungenen Attributswurf in eine 20 verwandeln (pro kurzer Rast).', 'Turn a miss into a hit or a failed ability check into a 20 (per short rest).'));
+    } else if (occ.id === 'cleric') {
+      add(1, L('Jünger des Lebens', 'Disciple of Life'), L('Heilzauber ab Grad 1 heilen zusätzlich 2 + Grad des Zauberplatzes.', 'Healing spells of 1st level or higher heal an extra 2 + the slot level.'));
+      add(1, L('Domänenzauber Leben', 'Life Domain Spells'), L('Immer vorbereitet, zählen nicht zur Anzahl; geübt mit schwerer Rüstung.', 'Always prepared, do not count against the number; proficient with heavy armor.'));
+      add(2, L('Göttliche Macht fokussieren', 'Channel Divinity'), L(`${lvl >= 18 ? 3 : lvl >= 6 ? 2 : 1}× pro kurzer Rast: Untote vertreiben (WEI-Rettungswurf gegen deinen Zauber-SG) oder Leben bewahren (${5 * lvl} TP auf Wesen in 9 m verteilen, je höchstens bis zur Hälfte ihrer TP).`, `${lvl >= 18 ? 3 : lvl >= 6 ? 2 : 1}× per short rest: Turn Undead (WIS save against your spell DC) or Preserve Life (split ${5 * lvl} HP among creatures within 30 ft, each up to half its HP).`));
+      add(5, L('Untote zerstören', 'Destroy Undead'), L(`Vertriebene Untote bis HG ${lvl >= 17 ? 4 : lvl >= 14 ? 3 : lvl >= 11 ? 2 : lvl >= 8 ? 1 : '1/2'} werden vernichtet.`, `Turned undead of CR ${lvl >= 17 ? 4 : lvl >= 14 ? 3 : lvl >= 11 ? 2 : lvl >= 8 ? 1 : '1/2'} or lower are destroyed.`));
+      add(6, L('Gesegneter Heiler', 'Blessed Healer'), L('Heilst du andere mit einem Zauberplatz, heilst du selbst 2 + Grad TP.', 'When you heal others with a spell slot, you regain 2 + slot level HP.'));
+      add(8, L('Göttlicher Schlag', 'Divine Strike'), L(`Einmal pro Zug +${lvl >= 14 ? 2 : 1}W8 gleißender Schaden bei einem Waffentreffer.`, `Once per turn +${lvl >= 14 ? 2 : 1}d8 radiant damage on a weapon hit.`));
+      add(10, L('Göttliches Eingreifen', 'Divine Intervention'), L(`W100 ≤ ${lvl}: deine Gottheit greift ein${lvl >= 20 ? ' (gelingt automatisch)' : ''}; danach 7 Tage Pause, sonst nach einer langen Rast erneut.`, `d100 ≤ ${lvl}: your deity intervenes${lvl >= 20 ? ' (automatic success)' : ''}; then 7 days of waiting, otherwise again after a long rest.`));
+      add(17, L('Höchste Heilung', 'Supreme Healing'), L('Heilwürfel zählen immer ihren Höchstwert.', 'Healing dice always count as their maximum.'));
+    } else if (occ.id === 'wizard') {
+      add(1, L('Arkane Erholung', 'Arcane Recovery'), L(`Einmal am Tag nach einer kurzen Rast Zauberplätze bis zur Gesamtsumme ${Math.ceil(lvl / 2)} zurückholen (keiner ab Grad 6).`, `Once a day after a short rest recover spell slots totalling up to ${Math.ceil(lvl / 2)} levels (none of 6th level or higher).`));
+      add(2, L('Hervorrufung: Zauber formen', 'Sculpt Spells'), L('Verbündete im Wirkungsbereich eigener Hervorrufungen bestehen ihren Rettungswurf automatisch und nehmen keinen Schaden.', 'Allies in the area of your evocations succeed on the save automatically and take no damage.'));
+      add(6, L('Mächtiger Zaubertrick', 'Potent Cantrip'), L('Schadens-Zaubertricks mit Rettungswurf richten bei Erfolg noch halben Schaden an.', 'Damage cantrips with a saving throw still deal half damage on a success.'));
+      add(10, L('Verstärkte Hervorrufung', 'Empowered Evocation'), L(`+${abilityMod(ch.stats.INT)} (INT) auf einen Schadenswurf deiner Hervorrufungen.`, `+${abilityMod(ch.stats.INT)} (INT) to one damage roll of your evocations.`));
+      add(14, L('Überladen', 'Overchannel'), L('Grad 1–5: Höchstschaden; jede weitere Nutzung vor einer langen Rast verletzt dich.', 'Levels 1–5: maximum damage; each further use before a long rest hurts you.'));
+      add(18, L('Zaubermeisterschaft', 'Spell Mastery'), L('Je ein Zauber des 1. und 2. Grades ohne Zauberplatz wirkbar.', 'One 1st- and one 2nd-level spell can be cast without a slot.'));
+      add(20, L('Signaturzauber', 'Signature Spells'), L('Zwei Zauber des 3. Grades immer vorbereitet, je einmal pro kurzer Rast ohne Platz.', 'Two 3rd-level spells always prepared, each once per short rest without a slot.'));
+    }
+    return out;
+  }
+  /** Volk, Hintergrund und Klassendaten auf eine neue Figur anwenden */
+  function dndBuild(ch, occ, opts) {
+    const race = DND_RACES[opts.race] ? opts.race : 'human';
+    const bg = DND_BACKGROUNDS[opts.background] ? opts.background : (occ.bg || 'soldier');
+    ch.race = race; ch.background = bg;
+    const r = DND_RACES[race];
+    for (const [k, v] of Object.entries(r.asi)) ch.stats[k] = Math.min(20, (ch.stats[k] || 10) + v);
+    ch.prof = {};
+    const sk = occ.skillChoice;
+    // doppelte Fertigkeiten aus dem Hintergrund werden durch andere Klassenfertigkeiten ersetzt
+    const bgSk = DND_BACKGROUNDS[bg].skills.concat(r.skills || []);
+    let picks = Array.isArray(opts.skills) ? opts.skills.filter(id => (!sk || sk.from.includes(id)) && !bgSk.includes(id)) : [];
+    if (sk) { picks = [...new Set(picks)].slice(0, sk.n); for (const id of (occ.picks || []).concat(sk.from)) if (picks.length < sk.n && !picks.includes(id) && !bgSk.includes(id)) picks.push(id); }
+    (occ.saves ? occ.saves.map(s => 'save_' + s.toLowerCase()) : []).concat(sk ? picks : occ.prof, ['attack_melee', 'attack_ranged'], occ.cast ? ['spell_attack'] : [], DND_BACKGROUNDS[bg].skills, r.skills || []).forEach(p => (ch.prof[p] = true));
+    if (sk) ch.classSkills = picks;
+    if (occ.id === 'fighter') ch.style = DND_STYLES[opts.style] ? opts.style : 'defense';
+    if (occ.id === 'rogue') { const ex = (Array.isArray(opts.expertise) ? opts.expertise : []).filter(id => ch.prof[id] && !id.startsWith('save_') && !id.includes('attack')); ch.expertise = [...new Set(ex.concat(['stealth', 'sleight', 'perception', 'acrobatics']).filter(id => ch.prof[id]))].slice(0, 2); }
+    if (r.cantrip) ch.raceCantrip = DND_SPELLS.some(s => s[0] === opts.raceCantrip && s[3] === 0 && s[4].split(' ').includes('wizard')) ? opts.raceCantrip : 'fire_bolt';
+    const b = DND_BACKGROUNDS[bg];
+    // Startgold kommt aus dem Hintergrund
+    ch.inventory = ch.inventory.filter(x => !/goldst/i.test(String(x))).concat(b.items.filter(x => !ch.inventory.includes(x)), [b.gold + ' Goldstücke']);
+    ch.asi = 0;
+    ch.hd = { used: 0 };
+    ch.res = {};
+    ch.death = { s: 0, f: 0 };
+  }
+  /** Alte D&D-Figuren an die neuen Regeln anpassen */
+  function dndMigrate(ch) {
+    if (ch.dnd5 === 2) return;
+    const occ = occOf(ch);
+    if (occ && (occ.id === 'fighter' || occ.id === 'paladin') && Array.isArray(ch.inventory)) {
+      ch.inventory = ch.inventory.map(x => (x === 'Kettenhemd' ? 'Kettenpanzer' : x && typeof x === 'object' && x.name === 'Kettenhemd' ? Object.assign(x, { name: 'Kettenpanzer' }) : x));
+    }
+    if (ch.asi === undefined) ch.asi = dndAsiDue(ch);
+    ch.hd = ch.hd || { used: 0 };
+    ch.res = ch.res || {};
+    ch.death = ch.death || { s: 0, f: 0 };
+    if (occ && occ.id === 'fighter' && !ch.style) ch.style = 'defense';
+    if (occ && occ.id === 'rogue' && !ch.expertise) ch.expertise = ['stealth', 'sleight', 'perception'].filter(id => (ch.prof || {})[id]).slice(0, 2);
+    ch.dnd5 = 2;
+  }
+  /** Trefferwürfel: Anzahl = Stufe */
+  function dndHitDice(ch) {
+    const occ = occOf(ch) || DND_OCCUPATIONS[0];
+    ch.hd = ch.hd || { used: 0 };
+    const max = ch.level || 1;
+    ch.hd.used = Math.max(0, Math.min(max, ch.hd.used | 0));
+    return { die: occ.hd || 8, max, left: max - ch.hd.used };
+  }
+  /** Kurze Rast: Trefferwürfel ausgeben, Kurzrast-Merkmale auffrischen */
+  function dndShortRest(ch, n) {
+    if (hasCondition(ch, 'dead')) return { kind: 'short', error: 'dead' };
+    const hd = dndHitDice(ch); const con = abilityMod(ch.stats.CON);
+    const want = Math.max(0, Math.min(hd.left, n === undefined ? (ch.hp.cur < ch.hp.max ? 1 : 0) : n | 0));
+    const rolls = []; let healed = 0; const before = ch.hp.cur;
+    for (let i = 0; i < want && ch.hp.cur < ch.hp.max; i++) {
+      const d = Dice.die(hd.die); rolls.push(d); ch.hd.used++;
+      const h = Math.max(0, d + con); ch.hp.cur = Math.min(ch.hp.max, ch.hp.cur + h); healed += h;
+    }
+    if (ch.hp.cur > 0) { removeCondition(ch, 'dying'); removeCondition(ch, 'unconscious'); removeCondition(ch, 'stabilized'); ch.death = { s: 0, f: 0 }; }
+    const reset = [];
+    for (const r of dndResources(ch)) if (r.rest === 'short' && r.used) { ch.res[r.id] = 0; reset.push(r.id); }
+    return { kind: 'short', rolls, con, healed: ch.hp.cur - before, before, after: ch.hp.cur, hdLeft: dndHitDice(ch).left, hdMax: hd.max, reset };
+  }
+  /** Lange Rast: volle TP, halbe Trefferwürfel zurück, Zauberplätze und Merkmale */
+  function dndLongRest(ch) {
+    const before = ch.hp.cur;
+    if (hasCondition(ch, 'dead')) return { kind: 'long', error: 'dead' };
+    ch.hp.cur = ch.hp.max;
+    const hd = dndHitDice(ch); const back = Math.min(ch.hd.used, Math.max(1, Math.floor(hd.max / 2)));
+    ch.hd.used -= back;
+    ch.slotsUsed = []; ch.spellUses = {}; ch.res = {};
+    ch.death = { s: 0, f: 0 };
+    ['dying', 'unconscious', 'stabilized'].forEach(c => removeCondition(ch, c));
+    // eine lange Rast senkt die Erschöpfung um eine Stufe
+    const ex = ch.conditions.find(c => /^exhaustion\d$/.test(c));
+    if (ex) { removeCondition(ch, ex); const n = +ex.slice(-1) - 1; if (n > 0) addCondition(ch, 'exhaustion' + n); }
+    return { kind: 'long', slots: true, before, after: ch.hp.cur, hdBack: back, hdLeft: dndHitDice(ch).left, hdMax: hd.max };
+  }
+  /** Todesrettungswurf bei 0 TP */
+  function dndDeathSave(ch) {
+    if (ch.hp.cur > 0 || hasCondition(ch, 'dead') || hasCondition(ch, 'stabilized')) return null;
+    ch.death = ch.death || { s: 0, f: 0 };
+    let d = Dice.die(20); const rolls = [d];
+    if (d === 1 && (DND_RACES[ch.race] || {}).lucky) { d = Dice.die(20); rolls.push(d); }
+    let outcome;
+    if (d === 20) { ch.hp.cur = 1; ch.death = { s: 0, f: 0 }; removeCondition(ch, 'dying'); removeCondition(ch, 'unconscious'); outcome = 'revive'; }
+    else {
+      if (d === 1) ch.death.f += 2; else if (d >= 10) ch.death.s += 1; else ch.death.f += 1;
+      if (ch.death.f >= 3) { outcome = 'dead'; addCondition(ch, 'dead'); removeCondition(ch, 'dying'); }
+      else if (ch.death.s >= 3) { outcome = 'stable'; addCondition(ch, 'stabilized'); removeCondition(ch, 'dying'); ch.death = { s: 0, f: 0 }; }
+      else outcome = d >= 10 ? 'success' : 'fail';
+    }
+    return { roll: d, rolls, outcome, s: ch.death.s, f: Math.min(3, ch.death.f) };
+  }
+  /** Klassenmerkmal einsetzen */
+  function dndUseFeature(ch, id, opts) {
+    opts = opts || {};
+    const r = dndResources(ch).find(x => x.id === id);
+    if (!r) return { ok: false, error: 'unknown' };
+    if (r.left < 1) return { ok: false, error: 'used' };
+    const out = { ok: true, id, name: r.name };
+    if (id === 'second_wind') { const h = heal(ch, '1d10+' + ch.level); out.heal = h; }
+    if (id === 'divine_intervention') { const d = Dice.d100(0).value; out.roll = d; out.success = ch.level >= 20 || d <= ch.level; if (!out.success) { ch.res[id] = 0; return out; } }
+    if (id === 'arcane_recovery') {
+      // höchste verbrauchte Plätze zuerst, Summe der Grade ≤ halbe Stufe (aufgerundet), keine Plätze ab Grad 6
+      let budget = Math.ceil(ch.level / 2); const got = [];
+      ch.slotsUsed = Array.isArray(ch.slotsUsed) ? ch.slotsUsed : [];
+      for (let l = Math.min(5, budget); l >= 1; l--) while (budget >= l && (ch.slotsUsed[l] | 0) > 0) { ch.slotsUsed[l]--; budget -= l; got.push(l); }
+      if (!got.length) return { ok: false, error: 'nothing' };
+      out.slots = got;
+    }
+    if (id === 'channel') { out.mode = opts.mode === 'turn' ? 'turn' : 'preserve'; out.pool = 5 * ch.level; out.dc = dndSpellDC(ch); }
+    ch.res[id] = (ch.res[id] | 0) + 1;
+    out.left = r.left - 1;
+    return out;
+  }
+  function dndSpellAbility(ch, sp) { const occ = occOf(ch); return (sp && sp.ability) || (occ && occ.cast) || 'INT'; }
+  function dndSpellDC(ch, sp) { return 8 + profBonus(ch.level) + abilityMod(ch.stats[dndSpellAbility(ch, sp)]); }
+  function dndSpellAtk(ch, sp) { return profBonus(ch.level) + abilityMod(ch.stats[dndSpellAbility(ch, sp)]); }
+
+  // ---- Zauber vorbereiten, Zauberbuch
+  const DND_PREF = {
+    cleric: ['sacred_flame', 'guidance', 'spare_the_dying', 'light', 'thaumaturgy', 'resistance', 'cure_wounds', 'guiding_bolt', 'healing_word', 'shield_of_faith', 'inflict_wounds', 'command', 'sanctuary', 'aid', 'hold_person', 'prayer_of_healing', 'spirit_guardians', 'mass_healing_word', 'dispel_magic', 'banishment', 'freedom_of_movement', 'flame_strike', 'greater_restoration', 'heal', 'harm', 'fire_storm', 'holy_aura', 'mass_heal'],
+    wizard: ['fire_bolt', 'mage_hand', 'light', 'ray_of_frost', 'prestidigitation', 'shocking_grasp', 'magic_missile', 'shield', 'mage_armor', 'sleep', 'burning_hands', 'detect_magic', 'thunderwave', 'misty_step', 'scorching_ray', 'invisibility', 'shatter', 'web', 'fireball', 'counterspell', 'lightning_bolt', 'fly', 'greater_invisibility', 'ice_storm', 'cone_of_cold', 'wall_of_force', 'chain_lightning', 'disintegrate', 'finger_of_death', 'sunburst', 'meteor_swarm'],
+  };
+  function dndPool(occ, maxL) {
+    const pref = DND_PREF[occ.id] || [];
+    return DND_SPELLS.filter(s => s[4].split(' ').includes(occ.id) && s[3] <= maxL).sort((a, b) => {
+      const ia = pref.indexOf(a[0]), ib = pref.indexOf(b[0]);
+      return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+    });
+  }
+  /** Aus jedem Grad abwechselnd wählen (höchster zuerst), bis n erreicht ist */
+  function dndRoundRobin(rows, have, n) {
+    const out = have.slice(); const byL = {};
+    for (const s of rows) if (!out.includes(s[0])) (byL[s[3]] = byL[s[3]] || []).push(s[0]);
+    const levels = Object.keys(byL).map(Number).sort((a, b) => b - a);
+    while (out.length < n && levels.some(l => byL[l].length)) for (const l of levels) { if (out.length >= n) break; const x = byL[l].shift(); if (x) out.push(x); }
+    return out;
+  }
+  function dndDomain(ch) {
+    const occ = occOf(ch); if (!occ || occ.id !== 'cleric') return [];
+    return Object.entries(DND_LIFE_SPELLS).filter(([l]) => (ch.level || 1) >= +l).flatMap(([, a]) => a);
+  }
+  /** Stand der Zaubervorbereitung (nur Buch-Klassen Kleriker/Magier) */
+  function dndSpellPrep(ch) {
+    const occ = occOf(ch); if (!occ || !occ.book || !occ.cast) return null;
+    const lvl = ch.level || 1; const maxL = slotMax(ch).length - 1;
+    const pool = dndPool(occ, maxL);
+    const cantrips = pool.filter(s => s[3] === 0); const leveled = pool.filter(s => s[3] > 0);
+    const domain = dndDomain(ch);
+    const prepMax = Math.max(1, abilityMod(ch.stats[occ.cast]) + lvl);
+    const cantripMax = lvl >= 10 ? 5 : lvl >= 4 ? 4 : 3;
+    const bookMax = occ.id === 'wizard' ? 6 + 2 * (lvl - 1) + (ch.bookBonus | 0) : 0;
+    return { occ, pool, cantrips, leveled, domain, prepMax, cantripMax, bookMax, maxL };
+  }
+  /** Bekannte Zaubertricks, Zauberbuch und vorbereitete Zauber auffüllen/kürzen */
+  function dndSyncSpells(ch) {
+    const p = dndSpellPrep(ch); if (!p) return;
+    const ids = rows => rows.map(s => s[0]);
+    ch.cantrips = (Array.isArray(ch.cantrips) ? ch.cantrips : []).filter(id => ids(p.cantrips).includes(id));
+    if (ch.cantrips.length < p.cantripMax) ch.cantrips = dndRoundRobin(p.cantrips, ch.cantrips, p.cantripMax);
+    ch.cantrips = ch.cantrips.slice(0, p.cantripMax);
+    if (ch.raceCantrip && ch.cantrips.includes(ch.raceCantrip)) { const alt = dndPool({ id: 'wizard' }, 0).find(s => !ch.cantrips.includes(s[0])); if (alt) ch.raceCantrip = alt[0]; }
+    const fresh = ch.prepLevel !== ch.level;
+    if (p.occ.id === 'wizard') {
+      ch.spellbook = (Array.isArray(ch.spellbook) ? ch.spellbook : []).filter(id => DND_SPELLS.some(s => s[0] === id && s[3] > 0));
+      if (ch.spellbook.length < p.bookMax) ch.spellbook = dndRoundRobin(p.leveled.filter(s => s[3] <= p.maxL), ch.spellbook, p.bookMax);
+    }
+    const avail = p.occ.id === 'wizard' ? p.leveled.filter(s => ch.spellbook.includes(s[0])) : p.leveled.filter(s => !p.domain.includes(s[0]));
+    ch.prepared = (Array.isArray(ch.prepared) ? ch.prepared : []).filter(id => avail.some(s => s[0] === id)).slice(0, p.prepMax);
+    if (fresh || !Array.isArray(ch.prepared)) ch.prepared = dndRoundRobin(avail, ch.prepared, p.prepMax);
+    ch.prepLevel = ch.level;
+  }
+  /** Zauber umschalten: kind = 'cantrip' | 'prep' | 'book' */
+  function dndToggleSpell(ch, kind, id) {
+    const p = dndSpellPrep(ch); if (!p) return { ok: false, error: 'not_caster' };
+    const list = kind === 'cantrip' ? 'cantrips' : kind === 'book' ? 'spellbook' : 'prepared';
+    if (kind === 'book' && p.occ.id !== 'wizard') return { ok: false, error: 'no_book' };
+    const arr = ch[list] = Array.isArray(ch[list]) ? ch[list] : [];
+    const i = arr.indexOf(id);
+    if (i >= 0) { arr.splice(i, 1); if (kind === 'book') ch.prepared = (ch.prepared || []).filter(x => x !== id); return { ok: true, on: false }; }
+    const row = (kind === 'cantrip' ? p.cantrips : p.leveled).find(s => s[0] === id);
+    if (!row) return { ok: false, error: 'unknown' };
+    if (kind === 'prep' && p.domain.includes(id)) return { ok: false, error: 'domain' };
+    if (kind === 'prep' && p.occ.id === 'wizard' && !(ch.spellbook || []).includes(id)) return { ok: false, error: 'not_in_book' };
+    const max = kind === 'cantrip' ? p.cantripMax : kind === 'book' ? p.bookMax : p.prepMax;
+    if (arr.length >= max) return { ok: false, error: 'full', max };
+    arr.push(id);
+    return { ok: true, on: true };
+  }
+  /** Mechanik eines Zaubers auswerten: Angriff, Rettungswurf, Schaden, Heilung */
+  function dndSpellEffect(ch, sp, slot, opts) {
+    opts = opts || {};
+    const row = DND_SPELLS.find(s => s[0] === sp.id);
+    const mech = row && row[7]; if (!mech) return {};
+    const parts = mech.split('|'); const head = parts[0].split(':');
+    const flag = f => parts.find(x => x === f || x.startsWith(f + ':'));
+    const lvl = sp.level || 0; const up = Math.max(0, (slot || lvl) - lvl);
+    const ab = dndSpellAbility(ch, sp); const mod = abilityMod(ch.stats[ab]);
+    const occ = occOf(ch) || {};
+    let mult = lvl === 0 && flag('C') ? dndCantripTier(ch.level || 1) : 1;
+    const scale = (expr, k) => String(expr).replace(/(\d*)d(\d+)/gi, (m, n, d) => `${(parseInt(n || '1', 10)) * k}d${d}`);
+    const addUp = base => {
+      let e = base;
+      const u = parts.find(x => x.startsWith('U:')), u2 = parts.find(x => x.startsWith('U2:'));
+      if (u && up) e += '+' + scale(u.slice(2), up);
+      if (u2 && up >= 2) e += '+' + scale(u2.slice(3), Math.floor(up / 2));
+      return e;
+    };
+    const out = { mech: head[0], ability: ab };
+    const empowered = occ.id === 'wizard' && (ch.level || 1) >= 10 && row[8] === 'evocation' ? mod : 0;
+    const rollDmg = (expr, crit) => {
+      let e = crit ? scale(expr, 2) : expr;
+      if (flag('MOD')) e += (mod >= 0 ? '+' : '') + mod;
+      if (empowered) e += '+' + empowered;
+      e = e.replace(/\+-/g, '-');
+      const r = Dice.roll(e);
+      return { expr: e, total: Math.max(0, r.total), text: Dice.describe(r), empowered: empowered || 0 };
+    };
+    if (head[0] === 'A') {
+      const atk = dndSpellAtk(ch, sp);
+      const st = dndCondMode(ch, 'attack', opts);
+      const a = Dice.die(20), b = st ? Dice.die(20) : null;
+      const d = st === 'adv' ? Math.max(a, b) : st === 'dis' ? Math.min(a, b) : a;
+      const crit = d === 20;
+      const ac = opts.ac ? opts.ac | 0 : null;
+      out.attack = { rolls: b === null ? [a] : [a, b], d20: d, bonus: atk, total: d + atk, crit, fumble: d === 1, mode: st, ac, hit: crit || (d !== 1 && (ac === null || d + atk >= ac)) };
+      out.damage = Object.assign(rollDmg(addUp(scale(head[1], mult)), crit), { type: head[2] || '' });
+    } else if (head[0] === 'S') {
+      out.save = { ability: head[1], dc: dndSpellDC(ch, sp), half: !!flag('H') || (lvl === 0 && occ.id === 'wizard' && (ch.level || 1) >= 6) };
+      out.damage = Object.assign(rollDmg(addUp(scale(head[2], mult))), { type: head[3] || '' });
+    } else if (head[0] === 'H') {
+      let e = addUp(head[1]);
+      const nomod = !!flag('NOMOD');
+      if (!nomod) e += (mod >= 0 ? '+' : '') + mod;
+      // Jünger des Lebens: +2 + Grad des Platzes; Höchste Heilung: Höchstwert
+      const life = occ.id === 'cleric' && lvl >= 1 ? 2 + (slot || lvl) : 0;
+      if (life) e += '+' + life;
+      e = e.replace(/\+-/g, '-');
+      let total, text;
+      if (occ.id === 'cleric' && (ch.level || 1) >= 17) { total = Dice.maxOf(e); text = e + ' (max)'; }
+      else { const r = Dice.roll(e); total = r.total; text = Dice.describe(r); }
+      out.heal = { expr: e, total: Math.max(0, total), text, life };
+    } else if (head[0] === 'M') {
+      const darts = 3 + Math.max(0, (slot || 1) - 1);
+      const e = `${darts}d4+${darts}` + (empowered ? '+' + empowered : '');
+      const r = Dice.roll(e);
+      out.damage = { expr: e, total: r.total, text: Dice.describe(r), type: 'force', darts };
+    } else if (head[0] === 'P') {
+      const r = Dice.roll(addUp(head[1]));
+      out.pool = { total: r.total, text: Dice.describe(r) };
+    }
+    return out;
+  }
+  /** Vorteil/Nachteil durch Zustände: kind = 'attack' | 'check' | 'save' (+ abil) */
+  function dndCondMode(ch, kind, spec) {
+    spec = spec || {};
+    const c = id => hasCondition(ch, id);
+    const ex = (ch.conditions || []).reduce((m, x) => { const k = /^exhaustion(\d)$/.exec(x); return k ? Math.max(m, +k[1]) : x === 'exhausted' ? Math.max(m, 1) : m; }, 0);
+    let adv = !!(spec.advantage || (spec.bonus | 0) > 0), dis = !!(spec.disadvantage || (spec.penalty | 0) > 0);
+    const why = [];
+    if (kind === 'attack') {
+      if (c('poisoned') || c('frightened') || c('blinded') || c('prone') || c('restrained')) { dis = true; why.push('cond'); }
+      if (ex >= 3) { dis = true; why.push('exhaustion'); }
+      if (c('invisible')) adv = true;
+    } else if (kind === 'check') {
+      if (c('poisoned') || c('frightened') || ex >= 1) { dis = true; why.push('cond'); }
+      if (spec.ref && spec.ref.id === 'stealth') { const w = dndWorn(ch); if (w.armor && w.armor.stealthDis) { dis = true; why.push('armor'); } }
+    } else if (kind === 'save') {
+      if (ex >= 3) { dis = true; why.push('exhaustion'); }
+      if (spec.abil === 'DEX' && c('restrained')) { dis = true; why.push('cond'); }
+    }
+    return adv && !dis ? 'adv' : dis && !adv ? 'dis' : '';
+  }
 
   /** Kann die Figur zaubern? D&D: Zauberklasse, DSA: AsP oder KaP */
   function isCaster(ch) {
     if (!ch) return false;
     if (ch.system === 'dsa') return !!ch.ap || !!(ch.extraSpells && ch.extraSpells.length) || !!(ch.spellFw && Object.keys(ch.spellFw).length);
-    if (ch.system === 'dnd') { const occ = occOf(ch); return !!(occ && occ.cast) || !!(ch.extraSpells && ch.extraSpells.length); }
+    if (ch.system === 'dnd') { const occ = occOf(ch); return !!(occ && occ.cast) || !!ch.raceCantrip || !!(ch.extraSpells && ch.extraSpells.length); }
     return false;
   }
   /** Maximale Zauberplätze je Grad (Index 1–9) */
@@ -509,7 +1165,14 @@
     const occ = occOf(ch);
     if (ch.system === 'dnd') {
       const maxLvl = slotMax(ch).length - 1;
-      if (occ && !occ.custom) for (const [id, en, dn, lvl, cls, dd, ed] of DND_SPELLS) if (cls.split(' ').includes(occ.id) && lvl <= maxLvl && !(occ.half && lvl === 0)) out.push({ id, name: { de: dn, en }, level: lvl, desc: de ? dd : ed });
+      const mk = (row, extra) => Object.assign({ id: row[0], name: { de: row[2], en: row[1] }, level: row[3], desc: de ? row[5] : row[6], school: row[8] || '', mech: row[7] || '' }, extra || {});
+      const prep = dndSpellPrep(ch);
+      if (prep) {
+        if (!Array.isArray(ch.prepared) || !Array.isArray(ch.cantrips)) dndSyncSpells(ch);
+        for (const row of prep.cantrips) if (ch.cantrips.includes(row[0])) out.push(mk(row));
+        for (const row of prep.leveled) if (prep.domain.includes(row[0])) out.push(mk(row, { domain: true })); else if (ch.prepared.includes(row[0])) out.push(mk(row, { prepared: true }));
+      } else if (occ && !occ.custom) for (const row of DND_SPELLS) if (row[4].split(' ').includes(occ.id) && row[3] <= maxLvl && !(occ.half && row[3] === 0)) out.push(mk(row));
+      if (ch.raceCantrip && !out.some(o => o.id === ch.raceCantrip)) { const row = DND_SPELLS.find(x => x[0] === ch.raceCantrip); if (row) out.push(mk(row, { ability: 'INT', race: true })); }
     } else if (ch.system === 'dsa') {
       for (const [id, dn, en, probe, cost, kind, skt, resist, dmg, dd, ed] of DSA_SPELLS) if (ch.spellFw && ch.spellFw[id] !== undefined) out.push({ id, name: { de: dn, en }, cost, kind, fw: ch.spellFw[id], probe, resist, dmg, desc: de ? dd : ed });
     }
@@ -523,6 +1186,17 @@
     ch.extraSpells = ch.extraSpells || [];
     if (spellsOf(ch, 'de').concat(spellsOf(ch, 'en')).some(o => norm(spellName(o, 'de')) === norm(name) || norm(spellName(o, 'en')) === norm(name))) return null;
     const sp = { id: 'x' + Math.random().toString(36).slice(2, 8), name, desc: String(raw.description || raw.desc || '').slice(0, 240) };
+    if (ch.system === 'dnd') {
+      // Magier: Zauber aus dem Regelwerk kommen ins Zauberbuch (gefundene Schriftrolle, Lehrmeister)
+      const occ = occOf(ch); const n = norm(name);
+      const known = DND_SPELLS.find(x => norm(x[1]) === n || norm(x[2]) === n || norm(x[0]) === n);
+      if (known && occ && occ.id === 'wizard' && known[4].split(' ').includes('wizard') && known[3] > 0) {
+        ch.spellbook = Array.isArray(ch.spellbook) ? ch.spellbook : [];
+        if (ch.spellbook.includes(known[0])) return null;
+        ch.spellbook.push(known[0]); ch.bookBonus = (ch.bookBonus | 0) + 1;
+        return { id: known[0], name: { de: known[2], en: known[1] }, level: known[3], book: true };
+      }
+    }
     if (ch.system === 'dsa') {
       // bekannter Zauber aus dem Regelwerk: wird mit FW 0 aktiviert
       const known = DSA_SPELLS.find(x => norm(x[1]) === norm(name) || norm(x[2]) === norm(name) || x[0] === norm(name));
@@ -540,7 +1214,8 @@
     const sp = spellsOf(ch, lang).find(x => x.id === spellId);
     if (!sp) return { ok: false, error: 'unknown' };
     if (ch.system === 'dsa') return dsaCast(ch, spellId, opts, lang);
-    if (!sp.level) return { ok: true, spell: sp, slot: 0 };
+    opts = opts || {};
+    if (!sp.level) return Object.assign({ ok: true, spell: sp, slot: 0 }, ch.system === 'dnd' ? dndSpellEffect(ch, sp, 0, opts) : {});
     if (sp.extra && !slotMax(ch).length) {
       // Nicht-Zauberer mit gelerntem Zauber: einmal pro Rast
       ch.spellUses = ch.spellUses || {};
@@ -548,14 +1223,15 @@
       ch.spellUses[sp.id] = 1;
       return { ok: true, spell: sp, slot: 0, once: true };
     }
-    const st = slotState(ch).find(x => x.level >= sp.level && x.left > 0);
+    const states = slotState(ch);
+    const st = (opts.slot ? states.find(x => x.level === (opts.slot | 0) && x.level >= sp.level && x.left > 0) : null) || states.find(x => x.level >= sp.level && x.left > 0);
     if (!st) return { ok: false, error: 'no_slot', spell: sp };
     ch.slotsUsed[st.level] = (ch.slotsUsed[st.level] || 0) + 1;
-    return { ok: true, spell: sp, slot: st.level, left: st.left - 1 };
+    return Object.assign({ ok: true, spell: sp, slot: st.level, left: st.left - 1 }, ch.system === 'dnd' ? dndSpellEffect(ch, sp, st.level, opts) : {});
   }
   /** Lange Rast: D&D alle Zauberplätze, DSA 1W6 + 2 AsP/KaP */
   function restSpells(ch) {
-    if (ch.system === 'dnd') { ch.slotsUsed = []; ch.spellUses = {}; return { slots: true }; }
+    if (ch.system === 'dnd') return dndLongRest(ch);
     if (ch.system === 'dsa') return dsaRegen(ch, {});
     return {};
   }
@@ -1133,17 +1809,27 @@
       ch.xp += each;
       const from = ch.level || 1; const to = Math.max(from, dndXpLevel(ch.xp));
       let hp = 0;
-      if (to > from) { const b = ch.hp.max; ch.level = to; fantasyDerive(ch); hp = ch.hp.max - b; ch.hp.cur = Math.min(ch.hp.max, ch.hp.cur + hp); }
-      return { name: ch.name, each, xp: ch.xp, next: ch.level < 20 ? DND_LEVEL_XP[ch.level] : null, from, to, hp };
+      const st = Object.assign({}, ch.stats); let asi = [];
+      if (to > from) { const b = ch.hp.max; ch.level = to; fantasyDerive(ch); hp = ch.hp.max - b; ch.hp.cur = Math.min(ch.hp.max, ch.hp.cur + hp); asi = Object.keys(st).filter(k => ch.stats[k] !== st[k]).map(k => `${k} ${st[k]} → ${ch.stats[k]}`); }
+      return { name: ch.name, each, xp: ch.xp, next: ch.level < 20 ? DND_LEVEL_XP[ch.level] : null, from, to, hp, asi };
     });
   }
 
   function dndSkillValue(ch, id) {
     const s = DND_SKILLS.find(x => x[0] === id); if (!s) return 0;
     const occ = occOf(ch) || DND_OCCUPATIONS[0];
-    const prof = (ch.prof || {})[id] ? profBonus(ch.level) : 0;
-    // Nahkampf mit Finesse-Waffen: der bessere Wert aus STR und DEX zählt
-    if (id === 'attack_melee') return Math.max(abilityMod(ch.stats.STR), abilityMod(ch.stats.DEX)) + prof;
+    if (id === 'attack_melee' || id === 'attack_ranged') {
+      const it = (Array.isArray(ch.inventory) ? ch.inventory : []).find(x => x && typeof x === 'object' && x.equipped && x.type === 'weapon' && x.qty > 0 && x.skill === id);
+      return dndAttackValue(ch, id, it);
+    }
+    const pb = profBonus(ch.level);
+    let prof = (ch.prof || {})[id] ? pb : 0;
+    // Expertise (Schurke): doppelter Übungsbonus
+    if (prof && (ch.expertise || []).includes(id)) prof = 2 * pb;
+    // Schlüpfriger Geist (Schurke 15): Rettungswürfe auf Weisheit
+    if (!prof && id === 'save_wis' && occ.id === 'rogue' && ch.level >= 15) prof = pb;
+    // Bemerkenswerter Athlet (Kämpfer 7): halber Übungsbonus auf ungeübte STÄ/GE/KO-Würfe
+    if (!prof && occ.id === 'fighter' && ch.level >= 7 && !id.startsWith('save_') && ['STR', 'DEX', 'CON'].includes(s[3])) prof = Math.ceil(pb / 2);
     const ab = s[3] === 'CAST' ? (occ.cast || 'INT') : s[3];
     return abilityMod(ch.stats[ab]) + prof;
   }
@@ -1157,13 +1843,17 @@
     } else {
       const occ = occOf(ch) || DND_OCCUPATIONS[0];
       ch.level = ch.level || 1;
+      dndMigrate(ch); migrateInventory(ch);
       if (!(ch.xp >= DND_LEVEL_XP[ch.level - 1])) ch.xp = DND_LEVEL_XP[ch.level - 1];
+      dndApplyAsi(ch);
       const con = abilityMod(s.CON);
-      ch.hp.max = Math.max(1, occ.hd + con + (ch.level - 1) * (Math.floor(occ.hd / 2) + 1 + con));
-      const dexAc = occ.custom ? occ.dexAc : (occ.id === 'rogue' || occ.id === 'ranger' || occ.id === 'wizard' || occ.id === 'bard' || occ.id === 'sorcerer');
-      ch.ac = ch.acOverride || (occ.ac + (dexAc ? Math.min(abilityMod(s.DEX), 3) : 0));
+      const race = DND_RACES[ch.race] || {};
+      ch.hp.max = Math.max(1, occ.hd + con + (ch.level - 1) * (Math.floor(occ.hd / 2) + 1 + con) + (race.hpLevel || 0) * ch.level);
+      ch.ac = dndAC(ch);
+      ch.speed = race.speed || 30;
       ch.fate = ch.fate || { cur: 1, max: 1 };
       for (const [id] of DND_SKILLS) ch.skills[id] = dndSkillValue(ch, id);
+      dndSyncSpells(ch);
     }
     ch.hp.cur = Math.min(ch.hp.cur, ch.hp.max);
     return ch;
@@ -1274,6 +1964,7 @@
       ch.level = 1;
       ch.prof = {}; occ.prof.forEach(p => (ch.prof[p] = true));
       ch.fate = { cur: 1, max: 1 };
+      if (sysId === 'dnd') dndBuild(ch, occ, opts);
     }
     fantasyDerive(ch);
     ch.hp.cur = ch.hp.max;
@@ -1396,15 +2087,26 @@
   function dndCheck(ch, ref, spec) {
     const diff = spec.difficulty in DND_DC ? spec.difficulty : 'regular';
     const dc = spec.dc ? Math.max(1, Math.min(40, spec.dc | 0)) : DND_DC[diff];
-    const adv = !!(spec.advantage || (spec.bonus | 0) > 0), dis = !!(spec.disadvantage || (spec.penalty | 0) > 0);
-    const mode = adv && !dis ? 'adv' : dis && !adv ? 'dis' : '';
-    const a = Dice.die(20), b = mode ? Dice.die(20) : null;
-    const d = mode === 'adv' ? Math.max(a, b) : mode === 'dis' ? Math.min(a, b) : a;
+    const isAtk = /^(attack_melee|attack_ranged|spell_attack)$/.test(ref.id);
+    const isSave = /^save_/.test(ref.id);
+    const mode = dndCondMode(ch, isAtk ? 'attack' : isSave ? 'save' : 'check', Object.assign({}, spec, { ref, abil: isSave ? ref.id.slice(5).toUpperCase() : null }));
+    // Glückspilz (Halblinge): eine natürliche 1 wird neu gewürfelt
+    const lucky = !!(DND_RACES[ch.race] || {}).lucky; let luckyUsed = false;
+    const roll1 = () => { const d = Dice.die(20); if (d === 1 && lucky) { luckyUsed = true; return Dice.die(20); } return d; };
+    const a = roll1(), b = mode ? roll1() : null;
+    let d = mode === 'adv' ? Math.max(a, b) : mode === 'dis' ? Math.min(a, b) : a;
+    const occ = occOf(ch) || {};
+    // Verlässliches Talent (Schurke 11): geübte Attributswürfe mindestens 10
+    let reliable = false;
+    if (!isAtk && !isSave && ref.kind === 'skill' && (ch.prof || {})[ref.id] && occ.id === 'rogue' && ch.level >= 11 && d < 10) { d = 10; reliable = true; }
     const total = d + ref.value;
-    const level = d === 20 ? 'crit' : d === 1 ? 'fumble' : total >= dc ? 'regular' : 'fail';
+    // Natürliche 20/1 zählen nur bei Angriffswürfen; Champion: kritisch ab 19 bzw. 18
+    const critAt = ref.id === 'spell_attack' ? 20 : isAtk ? dndCritRange(ch) : 99;
+    const level = isAtk ? (d >= critAt ? 'crit' : d === 1 ? 'fumble' : total >= dc ? 'regular' : 'fail') : (total >= dc ? 'regular' : 'fail');
     const success = level === 'crit' || level === 'regular';
     return {
       system: 'dnd', ref, base: ref.value, difficulty: diff, dc, mode, dice: { rolls: b === null ? [a] : [a, b], d20: d }, roll: total, total, target: dc, level, success,
+      lucky: luckyUsed, reliable, critAt: isAtk && critAt < 20 ? critAt : undefined,
       canPush: false, canLuck: false, luckCost: 0, pushed: false,
       canReroll: !success && !spec.rerolled && ch.fate && ch.fate.cur > 0,
     };
@@ -1453,10 +2155,18 @@
     if (ch.system === 'dnd') {
       const mon = (spec.bonus === undefined || spec.bonus === null || spec.bonus === '') ? dndMonster(spec.monster || spec.npc) : null;
       const bonus = Math.max(-5, Math.min(20, mon ? mon.atk : spec.bonus | 0));
-      const d = Dice.die(20); const total = d + bonus;
+      // Zustände der Figur: Angreifer hat Vorteil gegen Liegende (Nahkampf), Blinde, Festgesetzte, Betäubte, Gelähmte, Bewusstlose
+      const c = x => hasCondition(ch, x); const ranged = !!spec.ranged;
+      const adv = !!spec.advantage || c('blinded') || c('restrained') || c('stunned') || c('paralyzed') || c('unconscious') || (c('prone') && !ranged);
+      const dis = !!spec.disadvantage || c('invisible') || (c('prone') && ranged);
+      const mode = adv && !dis ? 'adv' : dis && !adv ? 'dis' : '';
+      const a = Dice.die(20), b = mode ? Dice.die(20) : null;
+      const d = mode === 'adv' ? Math.max(a, b) : mode === 'dis' ? Math.min(a, b) : a; const total = d + bonus;
       const ac = ch.ac + defenseBonus(ch);
       const hit = d === 20 || (d !== 1 && total >= ac);
-      return { system: 'dnd', kind: 'npcattack', npc: spec.npc || 'NSC', d20: d, roll: total, target: ac, hit, crit: d === 20, level: hit ? 'fail' : 'regular', success: !hit, monsterDmg: mon ? mon.dmg : null };
+      // Treffer aus nächster Nähe gegen Bewusstlose oder Gelähmte sind kritisch
+      const crit = hit && (d === 20 || (!ranged && (c('unconscious') || c('paralyzed'))));
+      return { system: 'dnd', kind: 'npcattack', npc: spec.npc || 'NSC', d20: d, rolls: b === null ? [a] : [a, b], mode, roll: total, target: ac, hit, crit, level: hit ? 'fail' : 'regular', success: !hit, monsterDmg: mon ? mon.dmg : null };
     }
     if (ch.system === 'cp') return cpNpcAttack(ch, spec, lang);
     if (ch.system === 'coc') return cocNpcAttack(ch, spec, lang);
@@ -1591,7 +2301,7 @@
     return r;
   }
 
-  function fantasyDamageEffects(ch, amt, before) {
+  function fantasyDamageEffects(ch, amt, before, opts) {
     if (ch.system === 'cp') return cpDamageEffects(ch, amt, before);
     const effects = [];
     if (ch.system === 'br') {
@@ -1609,8 +2319,18 @@
       if (pain && amt > 0) effects.push('pain' + pain);
       if (pain >= 4 && ch.hp.cur > 0) { effects.push('incapacitated'); addCondition(ch, 'incapacitated'); } else removeCondition(ch, 'incapacitated');
     } else {
+      if (ch.system === 'dnd' && before <= 0 && amt > 0 && !hasCondition(ch, 'dead')) {
+        // Schaden bei 0 TP: ein misslungener Todesrettungswurf (kritischer Treffer: zwei); Schaden ≥ TP-Maximum tötet
+        ch.hp.cur = 0; ch.death = ch.death || { s: 0, f: 0 };
+        removeCondition(ch, 'stabilized');
+        if (amt >= ch.hp.max) ch.death.f = 3; else ch.death.f += opts && opts.crit ? 2 : 1;
+        if (ch.death.f >= 3) { effects.push('dead'); addCondition(ch, 'dead'); removeCondition(ch, 'dying'); }
+        else { effects.push('death_fail'); addCondition(ch, 'dying'); addCondition(ch, 'unconscious'); }
+        return effects;
+      }
       const over = amt - before;
       ch.hp.cur = Math.max(0, before - amt);
+      if (ch.system === 'dnd' && ch.hp.cur === 0 && before > 0) ch.death = { s: 0, f: 0 };
       if (ch.hp.cur === 0 && over >= ch.hp.max) { effects.push('dead'); addCondition(ch, 'dead'); }
       else if (ch.hp.cur === 0) { effects.push('dying'); addCondition(ch, 'dying'); addCondition(ch, 'unconscious'); }
     }
@@ -1647,8 +2367,9 @@
     if (res.system === 'br') return brReport(res, lang);
     if (res.system === 'cp') return cpReport(res, lang);
     if (res.kind === 'npcattack') {
-      return de ? `${res.npc} greift an: W20 ${res.d20} → ${res.roll} gegen RK ${res.target} ⇒ ${res.hit ? (res.crit ? 'KRITISCHER TREFFER' : 'TREFFER') : 'VERFEHLT'}`
-        : `${res.npc} attacks: d20 ${res.d20} → ${res.roll} vs AC ${res.target} ⇒ ${res.hit ? (res.crit ? 'CRITICAL HIT' : 'HIT') : 'MISS'}`;
+      const md = res.mode === 'adv' ? (de ? ' (Vorteil ' : ' (advantage ') + res.rolls.join('/') + ')' : res.mode === 'dis' ? (de ? ' (Nachteil ' : ' (disadvantage ') + res.rolls.join('/') + ')' : '';
+      return de ? `${res.npc} greift an: W20 ${res.d20}${md} → ${res.roll} gegen RK ${res.target} ⇒ ${res.hit ? (res.crit ? 'KRITISCHER TREFFER' : 'TREFFER') : 'VERFEHLT'}`
+        : `${res.npc} attacks: d20 ${res.d20}${md} → ${res.roll} vs AC ${res.target} ⇒ ${res.hit ? (res.crit ? 'CRITICAL HIT' : 'HIT') : 'MISS'}`;
     }
     let s;
     if (res.system === 'dsa' && res.kind === 'defense') return dsaDefenseReport(res, lang);
@@ -1663,6 +2384,9 @@
       s = res.opposed ? `${res.ref.label} (${signed(res.base)}${adv}): W20 ${res.dice.rolls.join('/')} → ${res.total}`
         : `${res.ref.label} (${signed(res.base)} ${de ? 'gegen SG' : 'vs DC'} ${res.dc}${adv}): W20 ${res.dice.rolls.join('/')} → ${res.total} → ${levelText(res.level, lang).toUpperCase()}`;
     }
+    if (res.lucky) s += de ? ' (Glückspilz: natürliche 1 neu gewürfelt)' : ' (Lucky: natural 1 rerolled)';
+    if (res.reliable) s += de ? ' (Verlässliches Talent: mindestens 10)' : ' (Reliable Talent: at least 10)';
+    if (res.critAt && res.level === 'crit' && res.dice && res.dice.d20 < 20) s += de ? ` (kritisch ab ${res.critAt})` : ` (critical on ${res.critAt}+)`;
     if (res.qualitySpent) s += de ? ' (Schicksalspunkt: QS +1)' : ' (fate point: QL +1)';
     if (res.rerollSpent) s += res.system === 'dsa' ? (de ? ' (Schicksalspunkt eingesetzt)' : ' (fate point spent)') : (de ? ' (Inspiration eingesetzt)' : ' (inspiration spent)');
     if (res.kind === 'defense') s = (de ? `${res.npc} greift an – Abwehr: ` : `${res.npc} attacks – defense: `) + s + (de ? ` ⇒ ${res.hit ? 'GETROFFEN' : 'abgewehrt'}` : ` ⇒ ${res.hit ? 'HIT' : 'defended'}`);
@@ -1674,6 +2398,18 @@
     return s;
   }
 
+  function dndSummaryLines(ch, lang) {
+    const de = lang !== 'en'; const out = [];
+    const race = DND_RACES[ch.race]; const bg = DND_BACKGROUNDS[ch.background];
+    const hd = dndHitDice(ch);
+    const head = [race ? `${de ? 'Volk' : 'Race'}: ${race[de ? 'de' : 'en']} (${race.traits[de ? 'de' : 'en']})` : '', bg ? `${de ? 'Hintergrund' : 'Background'}: ${bg[de ? 'de' : 'en']} – ${bg.feature[de ? 'de' : 'en']}` : ''].filter(Boolean).join(' | ');
+    if (head) out.push(head);
+    out.push(`${de ? 'Bewegung' : 'Speed'} ${de ? String((ch.speed || 30) * 3 / 10).replace('.', ',') + ' m' : (ch.speed || 30) + ' ft'}, ${de ? 'Trefferwürfel' : 'hit dice'} ${hd.left}/${hd.max} (d${hd.die}), ${de ? 'Angriffe pro Angriffsaktion' : 'attacks per Attack action'}: ${dndAttacks(ch)}${isCaster(ch) && occOf(ch) && occOf(ch).cast ? `, ${de ? 'Zauber-SG' : 'spell save DC'} ${dndSpellDC(ch)}, ${de ? 'Zauberangriff' : 'spell attack'} ${signed(dndSpellAtk(ch))}` : ''}`);
+    const feats = dndFeatures(ch, lang); if (feats.length) out.push(`${de ? 'Klassenmerkmale' : 'Class features'}: ` + feats.map(([n, t]) => `${n} (${t})`).join(' '));
+    const res = dndResources(ch); if (res.length) out.push(`${de ? 'Begrenzte Merkmale' : 'Limited features'}: ` + res.map(r => `${r.name[de ? 'de' : 'en']} ${r.left}/${r.max}`).join(', '));
+    if (ch.hp.cur === 0 && !hasCondition(ch, 'dead')) out.push(`${de ? 'Todesrettungswürfe' : 'Death saves'}: ${(ch.death || {}).s | 0} ${de ? 'Erfolge' : 'successes'}, ${(ch.death || {}).f | 0} ${de ? 'Fehlschläge' : 'failures'}${hasCondition(ch, 'stabilized') ? (de ? ' (stabil)' : ' (stable)') : ''}`);
+    return out;
+  }
   function fantasySummary(ch, lang) {
     if (ch.system === 'br') return brSummary(ch, lang);
     if (ch.system === 'cp') return cpSummary(ch, lang);
@@ -1696,6 +2432,7 @@
       lines.push(`${de ? 'Attribute' : 'Abilities'}: ${sys.stats.map(k => `${k} ${ch.stats[k]} (${signed(abilityMod(ch.stats[k]))})`).join(', ')}`);
       lines.push(`HP ${ch.hp.cur}/${ch.hp.max}, ${de ? 'RK' : 'AC'} ${ch.ac}, ${de ? 'Übungsbonus' : 'proficiency'} +${profBonus(ch.level)}, ${de ? 'Inspiration' : 'inspiration'} ${ch.fate.cur}`);
       lines.push(`${de ? 'Geübt' : 'Proficient'}: ` + Object.keys(ch.prof || {}).map(id => `${skillLabel('dnd', id, lang)} ${signed(ch.skills[id])}`).join(', '));
+      if (ch.system === 'dnd') lines.push(...dndSummaryLines(ch, lang));
     }
     const spl = spellSummary(ch, lang); if (spl) lines.push(spl);
     if (ch.conditions.length) lines.push(`${de ? 'Zustände' : 'Conditions'}: ${ch.conditions.join(', ')}`);
@@ -3391,7 +4128,8 @@
       const rs = dsaArmor(ch).rs;
       if (rs && opts.armor) { out2.armor = { sp: rs, absorbed: Math.min(rs, amt) }; amt = Math.max(0, amt - rs); }
     }
-    if (isFantasy(ch.system)) { const effects = fantasyDamageEffects(ch, amt, before); if (out2.armor) return { roll: r, amount: amt, before, effects, after: ch.hp.cur, armor: out2.armor, source: opts.source || '', hpLabel: 'LeP' }; return { roll: r, amount: amt, before, effects, after: ch.hp.cur, source: opts.source || '', hpLabel: ch.system === 'dsa' ? 'LeP' : ch.system === 'br' ? (opts.lang === 'en' ? 'Health' : 'Gesundheit') : 'HP' }; }
+    if (ch.system === 'dnd' && (DND_RACES[ch.race] || {}).poison && /poison|gift/i.test(String(opts.dmgType || opts.type || opts.source || ''))) { out2.resist = true; amt = Math.floor(amt / 2); }
+    if (isFantasy(ch.system)) { const effects = fantasyDamageEffects(ch, amt, before, opts); if (out2.armor) return { roll: r, amount: amt, before, effects, after: ch.hp.cur, armor: out2.armor, source: opts.source || '', hpLabel: 'LeP' }; return { roll: r, amount: amt, before, effects, after: ch.hp.cur, source: opts.source || '', hpLabel: ch.system === 'dsa' ? 'LeP' : ch.system === 'br' ? (opts.lang === 'en' ? 'Health' : 'Gesundheit') : 'HP' }; }
     ch.hp.cur = Math.max(0, before - amt);
     const effects = [];
     if (ch.system === 'coc') {
@@ -3438,6 +4176,7 @@
     if (ch.system === 'coc' && ch.hp.cur >= Math.ceil(ch.hp.max / 2)) removeCondition(ch, 'major_wound');
     if (ch.hp.cur > 0) { removeCondition(ch, 'dying'); if (isFantasy(ch.system)) { removeCondition(ch, 'unconscious'); fantasyDamageEffects(ch, 0, ch.hp.cur); } }
     if (ch.system === 'dg' && ch.hp.cur > 2) removeCondition(ch, 'unconscious');
+    if (ch.system === 'dnd' && ch.hp.cur > 0) { ch.death = { s: 0, f: 0 }; removeCondition(ch, 'stabilized'); }
     return { roll: r, amount: ch.hp.cur - before, before, after: ch.hp.cur };
   }
 
@@ -3568,12 +4307,12 @@
     de: {
       pain1: 'Schmerz I', pain2: 'Schmerz II', pain3: 'Schmerz III', pain4: 'Schmerz IV', incapacitated: 'handlungsunfähig', broken: 'gebrochen (kampfunfähig)', broken_mind: 'seelisch gebrochen', shakes: 'Zittern', acute: 'akute Episode', adapted_violence: 'an Gewalt gewöhnt', adapted_helplessness: 'an Hilflosigkeit gewöhnt', stunned: 'betäubt', permanent_injury: 'bleibende Verletzung', exhausted: 'erschöpft',
       temporary: 'geistige Umnachtung', indefinite: 'Geistesgestörtheit', permanent: 'völliger Wahnsinn (Stabilität 0)', repressed: 'verdrängt (bleibt bei klarem Verstand)',
-      breaking_point: 'Breaking Point erreicht – neue Störung', major_wound: 'schwere Wunde', prone: 'geht zu Boden', bout: 'neuer Anfall von Wahnsinn', unconscious: 'bewusstlos', dying: 'im Sterben', dead: 'tot', seriously_wounded: 'schwer verwundet (−2)', emp_down: 'Empathie sinkt', cyberpsychosis: 'Cyberpsychose', limb_lost: 'Gliedmaße verloren', mortal: 'tödlich verwundet (Todeswürfe)', stabilized: 'stabilisiert',
+      breaking_point: 'Breaking Point erreicht – neue Störung', major_wound: 'schwere Wunde', prone: 'geht zu Boden', bout: 'neuer Anfall von Wahnsinn', unconscious: 'bewusstlos', dying: 'im Sterben', death_fail: 'misslungener Todesrettungswurf', dead: 'tot', seriously_wounded: 'schwer verwundet (−2)', emp_down: 'Empathie sinkt', cyberpsychosis: 'Cyberpsychose', limb_lost: 'Gliedmaße verloren', mortal: 'tödlich verwundet (Todeswürfe)', stabilized: 'stabilisiert',
     },
     en: {
       pain1: 'pain I', pain2: 'pain II', pain3: 'pain III', pain4: 'pain IV', incapacitated: 'incapacitated', broken: 'broken', broken_mind: 'mentally broken', shakes: 'the shakes', acute: 'acute episode', adapted_violence: 'adapted to violence', adapted_helplessness: 'adapted to helplessness', stunned: 'stunned', permanent_injury: 'permanent injury', exhausted: 'exhausted',
       temporary: 'temporary insanity', indefinite: 'indefinite insanity', permanent: 'permanent insanity (SAN 0)', repressed: 'repressed (no episode)',
-      breaking_point: 'breaking point reached – new disorder', major_wound: 'major wound', prone: 'falls prone', bout: 'new bout of madness', unconscious: 'unconscious', dying: 'dying', dead: 'dead', seriously_wounded: 'seriously wounded (−2)', emp_down: 'empathy drops', cyberpsychosis: 'cyberpsychosis', limb_lost: 'limb lost', mortal: 'mortally wounded (death saves)', stabilized: 'stabilized',
+      breaking_point: 'breaking point reached – new disorder', major_wound: 'major wound', prone: 'falls prone', bout: 'new bout of madness', unconscious: 'unconscious', dying: 'dying', death_fail: 'failed death save', dead: 'dead', seriously_wounded: 'seriously wounded (−2)', emp_down: 'empathy drops', cyberpsychosis: 'cyberpsychosis', limb_lost: 'limb lost', mortal: 'mortally wounded (death saves)', stabilized: 'stabilized',
     },
   };
 
@@ -3693,6 +4432,12 @@
   const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+v || 0)));
   function guessItem(name, sys) {
     const n = String(name || '');
+    if (sys === 'dnd') {
+      if (/ausr[üu]stung|werkzeug|pack\b|kit\b|tools/i.test(n)) return { type: 'gear' };
+      const w = dndWeapon(n);
+      if (w && !/pfeile|bolzen|arrows|bolts|munition/i.test(n)) return { type: 'weapon', skill: w.ranged ? 'attack_ranged' : 'attack_melee', damage: w.damage };
+      if (dndArmorOf(n)) return { type: 'armor' };
+    }
     if (WEAPON_RE.test(n) && !/schild|shield/i.test(n)) {
       const ranged = RANGED_RE.test(n);
       const row = DMG_TABLE.find(([re]) => re.test(n));
@@ -3824,11 +4569,13 @@
     const gear = { id: it.id, name: it.name, bonus: it.bonus, damage: it.damage, dmgBonus: it.dmgBonus };
     const label = `${ref.label} (${it.name}${it.bonus ? ' ' + signed(it.bonus * gearScale(ch.system)) : ''})`;
     if (ch.system === 'br') return { ref: Object.assign({}, ref, { label: `${ref.label} (${it.name})` }), spec, gear }; // Waffen geben Schaden, keinen Würfelbonus
+    if (ch.system === 'dnd' && /^attack_(melee|ranged)$/.test(ref.id)) return { ref: Object.assign({}, ref, { value: dndAttackValue(ch, ref.id, it) + it.bonus, gearBonus: it.bonus, label }), spec, gear };
     if (ch.system === 'cp' || !it.bonus) return { ref: Object.assign({}, ref, { label, gearBonus: 0 }), spec: it.bonus ? Object.assign({}, spec, { modifier: (spec.modifier | 0) + it.bonus }) : spec, gear };
     return { ref: Object.assign({}, ref, { value: ref.value + it.bonus * gearScale(ch.system), gearBonus: it.bonus, label }), spec, gear };
   }
   /** Schaden der Waffe nach einem Treffer würfeln */
-  function weaponDamage(ch, gear, ref, level) {
+  function weaponDamage(ch, gear, ref, level, opts) {
+    opts = opts || {};
     if (!gear || !gear.damage) return null;
     let expr = gear.damage;
     let mod = gear.dmgBonus | 0;
@@ -3846,12 +4593,7 @@
       const r = Dice.roll(e);
       return { expr: `2×(${e})`, total: Math.max(0, r.total) * 2, text: `2×(${Dice.describe(r)})`, crit: true };
     }
-    if (ch.system === 'dnd') {
-      const ab = ref && ref.id === 'attack_ranged' ? abilityMod(ch.stats.DEX) : Math.max(abilityMod(ch.stats.STR), abilityMod(ch.stats.DEX));
-      mod += ab;
-      // Kritischer Treffer: alle Schadenswürfel doppelt würfeln
-      if (level === 'crit') expr = expr.replace(/(\d*)d(\d+)/gi, (m, n, d) => `${(parseInt(n || '1', 10)) * 2}d${d}`);
-    }
+    if (ch.system === 'dnd') return dndWeaponDamage(ch, gear, ref, level, opts, expr, mod);
     if (ch.system === 'coc' && ch.damageBonus && ref && ref.id !== 'handgun' && ref.id !== 'rifle' && Dice.isValid(ch.damageBonus) && !/^0$/.test(String(ch.damageBonus))) expr += (String(ch.damageBonus).startsWith('-') ? '' : '+') + ch.damageBonus;
     if (mod) expr += (mod > 0 ? '+' : '') + mod;
     if (extreme) {
@@ -3863,6 +4605,34 @@
     }
     const r = Dice.roll(expr);
     return { expr, total: Math.max(0, r.total), text: Dice.describe(r) };
+  }
+  /** D&D-Waffenschaden: Attribut nach Waffe, Kampfstil, hinterhältiger Angriff, göttlicher Schlag, kritisch = Würfel doppelt */
+  function dndWeaponDamage(ch, gear, ref, level, opts, expr, mod) {
+    const w = dndWeapon(gear.name) || {};
+    const str = abilityMod(ch.stats.STR), dex = abilityMod(ch.stats.DEX);
+    const ranged = !!(ref && ref.id === 'attack_ranged');
+    mod += ranged && !(w.thrown && !w.ranged) ? dex : w.finesse ? Math.max(str, dex) : w.id ? str : Math.max(str, dex);
+    if (!ranged && ch.style === 'dueling' && !w.heavy && !opts.twoHanded) mod += 2;
+    const extra = [];
+    const occ = occOf(ch) || {};
+    const sneak = dndSneakDice(ch);
+    if (sneak && (w.finesse || w.ranged) && (opts.sneak || opts.mode === 'adv')) { expr += `+${sneak}d6`; extra.push('sneak'); }
+    if (occ.id === 'cleric' && ch.level >= 8) { expr += `+${ch.level >= 14 ? 2 : 1}d8`; extra.push('divine'); }
+    const crit = level === 'crit';
+    if (crit) expr = expr.replace(/(\d*)d(\d+)/gi, (m, n, d) => `${(parseInt(n || '1', 10)) * 2}d${d}`);
+    if (mod) expr += (mod > 0 ? '+' : '') + mod;
+    // Kampf mit großen Waffen: 1 und 2 auf Schadenswürfeln einmal neu würfeln
+    if (!ranged && ch.style === 'great' && (w.heavy || w.versatile)) {
+      let total = 0; const txt = [];
+      for (const term of expr.replace(/\s+/g, '').split(/(?=[+-])/)) {
+        const m = /^([+-]?)(\d*)d(\d+)$/i.exec(term); const sign = term.startsWith('-') ? -1 : 1;
+        if (m) { const rs = []; for (let i = 0; i < (parseInt(m[2] || '1', 10)); i++) { let d = Dice.die(+m[3]); if (d <= 2) { const d2 = Dice.die(+m[3]); rs.push(`${d}→${d2}`); d = d2; } else rs.push(String(d)); total += sign * d; } txt.push(`${term.replace(/^\+/, '')}[${rs.join(',')}]`); }
+        else { total += parseInt(term, 10) || 0; txt.push(term.replace(/^\+/, '')); }
+      }
+      return { expr, total: Math.max(0, total), text: txt.join('+').replace(/\+-/g, '-'), crit, extra, gwf: true };
+    }
+    const r = Dice.roll(expr);
+    return { expr, total: Math.max(0, r.total), text: Dice.describe(r), crit, extra };
   }
   function itemText(it, lang) {
     const de = lang !== 'en';
@@ -3918,6 +4688,7 @@
     dgProject, dgRepress, dgSleep, dgExhaust, dgWp, dgApplyProfession, DG_LEGACY_OCC,
     brHarm, brApplyHit, brHitReport, brCritText, brDowntime, brBuySkill, brAward, brPlayerHit, BR_YEARS, BR_COST,
     dndMonster, dndEncounter, dndEncounterText, dndHitFoe, dndAwardXp, dndXpLevel, crXp, DND_MONSTERS, DND_LEVEL_XP, DND_DIFF_TXT,
+    DND_RACES, DND_BACKGROUNDS, DND_STYLES, DND_SPELLS, dndAC, dndShortRest, dndLongRest, dndDeathSave, dndUseFeature, dndResources, dndFeatures, dndSpellPrep, dndToggleSpell, dndSyncSpells, dndHitDice, dndSpellDC, dndSpellAtk, dndAttacks, dndWeapon, dndArmorOf, dndSneakDice, dndCritRange, dndSpellEffect,
     cpHumanity, cpAddIP, cpDeathSave, cpStabilize, cpMigrate, cpWound, cpWoundKey, cpWoundText, cpDamageReport, CP_RANGE, CP_LOCS, CP_LOC_TEXT, CP_DV, occOf, customOccupation,
     dgReactions,
     dsaRaise, dsaCost, dsaRegen, dsaAwardAP, dsaCast, dsaMax, dsaArmor, dsaPain, dsaStabilize, dsaMigrate, dsaAT, dsaPA, dsaFK, dsaLeit, dsaStatePenalty, spendQuality, DSA_KT, DSA_SPECIES, DSA_SPELLS, DSA_CULTURE,

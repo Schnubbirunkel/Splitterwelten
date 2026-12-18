@@ -460,14 +460,87 @@
       d.character = Rules.createCharacter('coc', { occupation: occ.id, stats: d.aged.stats, age: d.age, luck: d.aged.luck, alloc: d.alloc });
       return;
     }
-    d.character = isF(d.system) ? Rules.createCharacter(d.system, { occupation: d.occupation, rawStats: d.baseStats, customOcc: d.occupation === 'custom' ? d.customOcc : null, species: d.dsaSpecies || 'human', years: d.brYears || 'seasoned', replicant: !!d.brRep })
+    d.character = isF(d.system) ? Rules.createCharacter(d.system, { occupation: d.occupation, rawStats: d.baseStats, customOcc: d.occupation === 'custom' ? d.customOcc : null, species: d.dsaSpecies || 'human', years: d.brYears || 'seasoned', replicant: !!d.brRep, race: d.dndRace || 'human', background: d.dndBg, style: d.dndStyle, skills: d.dndSkills, raceCantrip: d.dndCantrip })
       : Rules.createCharacter(d.system, { occupation: d.occupation, stats: d.baseStats, choice: d.dgChoice, picks: d.dgPicks });
+    if (d.system === 'dnd') { d.dndSkills = d.character.classSkills || null; d.dndBg = d.character.background; }
     if (d.system === 'dg') {
       // Bindungen: Anzahl laut Beruf
       const n = (Rules.system('dg').occupations.find(o => o.id === d.occupation) || {}).bonds || 3;
       d.bonds = (d.bonds || []).slice(0, n); while (d.bonds.length < n) d.bonds.push('');
       d.dgChoice = d.character.dgChoice; d.dgPicks = d.character.dgPicks;
     }
+  }
+
+  /** D&D-Erschaffung: Volk, Hintergrund, Kampfstil, Klassenfertigkeiten */
+  function dndCreateHtml(d, occ) {
+    const L = lang(); const ch = d.character; const de = L === 'de'; const nm = x => x[de ? 'de' : 'en'];
+    const races = Rules.DND_RACES, bgs = Rules.DND_BACKGROUNDS, styles = Rules.DND_STYLES;
+    const race = races[ch.race] || races.human; const bg = bgs[ch.background];
+    const sk = occ.skillChoice; const bgSk = bg ? bg.skills : [];
+    const cantrips = Rules.DND_SPELLS.filter(s => s[3] === 0 && s[4].split(' ').includes('wizard'));
+    return `<div class="grid3 dnd-make">
+      <label>${esc(t('dnd.race'))}<select id="dndRace">${Object.entries(races).map(([id, x]) => `<option value="${id}" ${id === ch.race ? 'selected' : ''}>${esc(nm(x))}</option>`).join('')}</select></label>
+      <label>${esc(t('dnd.bg'))}<select id="dndBg">${Object.entries(bgs).map(([id, x]) => `<option value="${id}" ${id === ch.background ? 'selected' : ''}>${esc(nm(x))}</option>`).join('')}</select></label>
+      ${occ.id === 'fighter' ? `<label>${esc(t('dnd.style'))}<select id="dndStyle">${Object.entries(styles).map(([id, x]) => `<option value="${id}" ${id === ch.style ? 'selected' : ''}>${esc(nm(x))}</option>`).join('')}</select></label>` : ''}
+      ${race.cantrip ? `<label>${esc(t('dnd.raceCantrip'))}<select id="dndCantrip">${cantrips.map(s => `<option value="${s[0]}" ${s[0] === ch.raceCantrip ? 'selected' : ''}>${esc(de ? s[2] : s[1])}</option>`).join('')}</select></label>` : ''}
+    </div>
+    <p class="muted small">${esc(race.traits[de ? 'de' : 'en'])} ${esc(t('dnd.speed'))} ${esc(de ? String(race.speed * 3 / 10).replace('.', ',') + ' m' : race.speed + ' ft')}.${bg ? ' ' + esc(t('dnd.bgHint', { b: nm(bg), s: bg.skills.map(id => Rules.skillLabel('dnd', id, L)).join(', '), g: bg.gold })) + ' ' + esc(bg.feature[de ? 'de' : 'en']) : ''}${occ.id === 'fighter' && styles[ch.style] ? ' ' + esc(nm(styles[ch.style])) + ': ' + esc(styles[ch.style].text[de ? 'de' : 'en']) : ''}</p>
+    ${sk ? `<div class="dnd-skills"><b>${esc(t('dnd.skills', { n: sk.n }))}</b><div class="chips">${sk.from.map(id => { const fromBg = bgSk.includes(id); const on = (ch.classSkills || []).includes(id); return `<label class="chip ${fromBg ? 'muted' : ''}"><input type="checkbox" data-dndskill="${id}" ${on || fromBg ? 'checked' : ''} ${fromBg ? 'disabled' : ''}> ${esc(Rules.skillLabel('dnd', id, L))}</label>`; }).join('')}</div>
+      ${occ.id === 'rogue' ? `<p class="muted small">${esc(t('dnd.expertise'))}: ${esc((ch.expertise || []).map(id => Rules.skillLabel('dnd', id, L)).join(', '))}</p>` : ''}</div>` : ''}`;
+  }
+  /** D&D-Bogen: Volk, Hintergrund, Trefferwürfel, Todesrettungswürfe, Klassenmerkmale, Rasten */
+  function dndSheetHtml(ch, ed) {
+    const L = lang(); const de = L === 'de'; const nm = x => x ? x[de ? 'de' : 'en'] : '—';
+    const race = Rules.DND_RACES[ch.race]; const bg = Rules.DND_BACKGROUNDS[ch.background];
+    const hd = Rules.dndHitDice(ch); const res = Rules.dndResources(ch);
+    const dead = (ch.conditions || []).includes('dead');
+    const dying = ch.hp.cur === 0 && !dead;
+    const pips = n => Array.from({ length: 3 }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
+    const feats = Rules.dndFeatures(ch, L);
+    const btn = r => r.id === 'channel'
+      ? ['preserve', 'turn'].map(m => `<button class="btn ghost small" data-feat="channel" data-mode="${m}" ${r.left ? '' : 'disabled'}>${esc(t('dnd.channel.' + m))} (${r.left}/${r.max})</button>`).join('')
+      : `<button class="btn ghost small" data-feat="${r.id}" ${r.left ? '' : 'disabled'} title="${esc(t(r.rest === 'short' ? 'dnd.perShort' : 'dnd.perLong'))}">${esc(nm(r.name))} (${r.left}/${r.max})</button>`;
+    return `<p class="muted small dnd-base">${race ? esc(nm(race)) + ' · ' : ''}${bg ? esc(nm(bg)) + ' · ' : ''}${esc(t('dnd.speed'))} <b>${esc(de ? String((ch.speed || 30) * 3 / 10).replace('.', ',') + ' m' : (ch.speed || 30) + ' ft')}</b> · ${esc(t('dnd.hd'))} <b>${hd.left}/${hd.max}</b> (${de ? 'W' : 'd'}${hd.die}) · ${esc(t('dnd.attacks'))} <b>${Rules.dndAttacks(ch)}</b></p>
+      ${dying ? `<div class="dnd-death"><span>${esc(t('dnd.death'))}</span><span class="pips ok" title="✓">${pips((ch.death || {}).s | 0)}</span><span class="pips bad" title="✗">${pips((ch.death || {}).f | 0)}</span>${(ch.conditions || []).includes('stabilized') ? `<b>${esc(t('cond.stabilized'))}</b>` : `<button class="btn primary small" id="dndDeath">${esc(t('dnd.deathSave'))}</button>`}</div>` : ''}
+      ${!ed && res.length ? `<div class="row wrap dnd-res">${res.map(btn).join('')}</div>` : ''}
+      ${!ed ? `<div class="row wrap dnd-rest"><select id="dndHdN" aria-label="${esc(t('dnd.hd'))}">${Array.from({ length: hd.left + 1 }, (_, i) => `<option value="${i}" ${i === Math.min(1, hd.left) ? 'selected' : ''}>${i} ${esc(t('dnd.hdShort'))}</option>`).join('')}</select><button class="btn ghost small" id="dndShort" ${dead ? 'disabled' : ''}>${esc(t('dnd.short'))}</button><button class="btn ghost small" id="dndLong" ${dead ? 'disabled' : ''}>${esc(t('dnd.long'))}</button></div>` : ''}
+      ${feats.length || race || bg ? `<details class="dnd-feat"><summary>${esc(t('dnd.features'))}</summary><dl>${feats.map(([n, x]) => `<dt>${esc(n)}</dt><dd>${esc(x)}</dd>`).join('')}${race ? `<dt>${esc(nm(race))}</dt><dd>${esc(race.traits[de ? 'de' : 'en'])}</dd>` : ''}${bg ? `<dt>${esc(nm(bg))}</dt><dd>${esc(bg.feature[de ? 'de' : 'en'])}</dd>` : ''}</dl></details>` : ''}`;
+  }
+  function dndDeathText(r, L) {
+    const de = L !== 'en';
+    const out = { revive: de ? 'NATÜRLICHE 20 – kommt mit 1 TP zu sich' : 'NATURAL 20 – wakes up with 1 HP', stable: de ? 'drei Erfolge – STABIL' : 'three successes – STABLE', dead: de ? 'drei Fehlschläge – TOT' : 'three failures – DEAD', success: de ? 'Erfolg' : 'success', fail: de ? 'Fehlschlag' : 'failure' }[r.outcome];
+    return `${de ? 'Todesrettungswurf' : 'Death save'}: ${de ? 'W20' : 'd20'} ${r.rolls.join(' → ')} ⇒ ${out} (${r.s} ✓ / ${r.f} ✗)`;
+  }
+  function bindDndSheet(el, ch) {
+    const story = (line, deed) => {
+      pushMsg('engine', (MP() ? ch.name + ': ' : '') + line); logRoll(line);
+      markDirty(); renderSide();
+      if (deed) act(deed);
+    };
+    $$('[data-feat]', el).forEach(b => (b.onclick = () => {
+      if (spellBusy()) return toast(t('spell.wait'), 'bad');
+      const r = Rules.dndUseFeature(ch, b.dataset.feat, { mode: b.dataset.mode });
+      if (!r.ok) return toast(t(r.error === 'nothing' ? 'dnd.nothing' : 'dnd.used'), 'bad');
+      const nde = narrLang() !== 'en'; const n = r.name[nde ? 'de' : 'en'];
+      let line = n;
+      if (r.heal) line += `: ${nde ? 'TP' : 'HP'} +${r.heal.amount} (${Dice.describe(r.heal.roll)}) → ${ch.hp.cur}/${ch.hp.max}`;
+      if (r.slots) line += `: ${nde ? 'Zauberplätze zurück' : 'slots recovered'} ${r.slots.map(x => (nde ? 'Grad ' : 'L') + x).join(', ')}`;
+      if (r.roll !== undefined) line += `: ${nde ? 'W100' : 'd100'} ${r.roll} ${nde ? 'gegen' : 'vs'} ${ch.level} ⇒ ${r.success ? (nde ? 'DEINE GOTTHEIT GREIFT EIN' : 'YOUR DEITY INTERVENES') : (nde ? 'keine Antwort' : 'no answer')}`;
+      if (r.id === 'channel') line = `${n} – ${t('dnd.channel.' + r.mode)}: ` + (r.mode === 'preserve' ? (nde ? `bis zu ${r.pool} TP auf Wesen in 9 m verteilen (je höchstens bis zur Hälfte ihrer TP)` : `split up to ${r.pool} HP among creatures within 30 ft (each up to half its HP)`) : (nde ? `Untote in 9 m: Rettungswurf Weisheit gegen SG ${r.dc}, sonst fliehen sie 1 Minute` : `undead within 30 ft: Wisdom save vs DC ${r.dc} or they flee for 1 minute`));
+      if (r.left !== undefined) line += nde ? ` (noch ${r.left})` : ` (${r.left} left)`;
+      story(line, nde ? `Ich setze „${r.id === 'channel' ? t('dnd.channel.' + r.mode) : n}“ ein.` : `I use "${r.id === 'channel' ? t('dnd.channel.' + r.mode) : n}".`);
+    }));
+    const death = $('#dndDeath', el);
+    if (death) death.onclick = () => { const r = Rules.dndDeathSave(ch); if (r) story(dndDeathText(r, narrLang()), null); };
+    const rest = kind => {
+      if (spellBusy()) return toast(t('spell.wait'), 'bad');
+      const r = kind === 'short' ? Rules.dndShortRest(ch, +($('#dndHdN', el) || { value: 1 }).value) : Rules.dndLongRest(ch);
+      if (r.error) return toast(t('dnd.cantRest'), 'bad');
+      const nde = narrLang() !== 'en';
+      story(restLine(ch, r, narrLang()), kind === 'short' ? (nde ? 'Ich lege eine kurze Rast ein.' : 'I take a short rest.') : (nde ? 'Ich lege eine lange Rast ein.' : 'I take a long rest.'));
+    };
+    const sb = $('#dndShort', el); if (sb) sb.onclick = () => rest('short');
+    const lb = $('#dndLong', el); if (lb) lb.onclick = () => rest('long');
   }
 
   /** DSA-Erschaffung: Spezies, Kultur, Kampftechniken, Zauber */
@@ -585,6 +658,7 @@
           </div>
           ${d.system === 'coc' ? cocCreateHtml(d) : ''}
           ${d.system === 'dsa' ? dsaCreateHtml(d, occ) : ''}
+          ${d.system === 'dnd' ? dndCreateHtml(d, occ) : ''}
           ${d.system === 'br' ? `<div class="grid2 br-make">
             <label>${esc(t('br.years'))}<select id="brYears">${Rules.BR_YEARS.map(y => `<option value="${y[0]}" ${y[0] === (d.brYears || 'seasoned') ? 'selected' : ''}>${esc(L === 'de' ? y[1] : y[2])}</option>`).join('')}</select></label>
             <label class="inline check"><input type="checkbox" id="brRep" ${ch.replicant ? 'checked' : ''} ${occ.human || occ.replicantOnly ? 'disabled' : ''}> ${esc(t('br.replicant'))}${occ.human ? ` <span class="muted small">(${esc(t('br.humanOnly'))})</span>` : occ.replicantOnly ? ` <span class="muted small">(${esc(t('br.repOnly'))})</span>` : ''}</label>
@@ -614,7 +688,7 @@
     }));
     $('#era').onchange = () => { keep(); $('#eraCustomWrap').classList.toggle('hidden', d.era !== 'custom'); };
     $('#occ').onchange = () => {
-      keep(); d.occupation = $('#occ').value; d.dgChoice = null; d.dgPicks = null;
+      keep(); d.occupation = $('#occ').value; d.dgChoice = null; d.dgPicks = null; d.dndSkills = null; d.dndBg = null;
       const luck = d.character.luck;
       draftChar(d, false);
       if (luck !== undefined) d.character.luck = luck;
@@ -631,6 +705,19 @@
       $$('[data-dgpick]').forEach(sel => (sel.onchange = () => { keep(); d.dgPicks = $$('[data-dgpick]').map(x => x.value); draftChar(d, false); renderNew(); }));
     }
     if (d.system === 'dsa' && $('#dsaSpecies')) $('#dsaSpecies').onchange = () => { keep(); d.dsaSpecies = $('#dsaSpecies').value; draftChar(d, false); renderNew(); };
+    if (d.system === 'dnd') {
+      const re = () => { draftChar(d, false); renderNew(); };
+      if ($('#dndRace')) $('#dndRace').onchange = () => { keep(); d.dndRace = $('#dndRace').value; re(); };
+      if ($('#dndBg')) $('#dndBg').onchange = () => { keep(); d.dndBg = $('#dndBg').value; d.dndSkills = null; re(); };
+      if ($('#dndStyle')) $('#dndStyle').onchange = () => { keep(); d.dndStyle = $('#dndStyle').value; re(); };
+      if ($('#dndCantrip')) $('#dndCantrip').onchange = () => { keep(); d.dndCantrip = $('#dndCantrip').value; re(); };
+      $$('[data-dndskill]').forEach(c => (c.onchange = () => {
+        keep(); const occ0 = Rules.system('dnd').occupations.find(o => o.id === d.occupation) || {};
+        const on = $$('[data-dndskill]').filter(x => x.checked && !x.disabled).map(x => x.dataset.dndskill);
+        if (occ0.skillChoice && on.length > occ0.skillChoice.n) { c.checked = false; toast(t('dnd.skills', { n: occ0.skillChoice.n }), 'bad'); return; }
+        d.dndSkills = on; re();
+      }));
+    }
     if (d.system === 'br') {
       $('#brYears').onchange = () => { keep(); d.brYears = $('#brYears').value; draftChar(d, false); renderNew(); };
       $('#brRep').onchange = () => { keep(); d.brRep = $('#brRep').checked; draftChar(d, false); renderNew(); };
@@ -1810,6 +1897,12 @@
               engineLines.push(line); logRoll(line);
               break;
             }
+            if (ch.system === 'dnd') {
+              const short = /short|kurz/i.test(String(cmd.type || cmd.kind || ''));
+              const r = short ? Rules.dndShortRest(ch, cmd.dice !== undefined ? cmd.dice : cmd.hit_dice) : Rules.dndLongRest(ch);
+              if (!r.error) { const line = tag(restLine(ch, r, L)); engineLines.push(line); logRoll(line); }
+              break;
+            }
             const r = ch.system === 'dsa' ? Rules.dsaRegen(ch, { modifier: cmd.modifier, half: cmd.half === true || cmd.half === 'true' }) : Rules.restSpells(ch);
             if (r.slots || r.ap !== undefined || r.lep !== undefined) { const line = tag(restLine(ch, r, L)); engineLines.push(line); logRoll(line); }
             break;
@@ -1823,6 +1916,11 @@
             break;
           }
           case 'death_save': {
+            if (ch.system === 'dnd') {
+              const r = Rules.dndDeathSave(ch); if (!r) break;
+              const line = tag(dndDeathText(r, L)); engineLines.push(line); logRoll(line);
+              break;
+            }
             if (ch.system !== 'cp') break;
             const r = Rules.cpDeathSave(ch); if (!r) break;
             const line = tag(t(r.ok ? 'cp.deathOk' : 'cp.deathFail', { r: r.roll, t: r.target }));
@@ -1878,6 +1976,20 @@
             if (!xp && Array.isArray(cmd.monsters)) xp = Rules.dndEncounter([], cmd.monsters, L).xp;
             if (!xp && c.encounter) { xp = c.encounter.xp; c.encounter = null; }
             if (xp > 0) { const line = tag(xpLine(xp, cmd.source || cmd.reason, L)); engineLines.push(line); logRoll(line); }
+            break;
+          }
+          case 'foe_damage': {
+            // D&D: Schaden an einem Gegner der Begegnung durch Rettungswurf-Zauber, Fallen oder Verbündete
+            if (c.system !== 'dnd' || !c.encounter) break;
+            const amt = String(cmd.amount || cmd.damage || '0').replace(/[wW]/g, 'd').replace(/\s+/g, '');
+            if (!Dice.isValid(amt)) break;
+            const dr = Dice.roll(amt); let total = Math.max(0, dr.total);
+            if (cmd.half === true || cmd.half === 'true') total = Math.floor(total / 2);
+            const foe = encounterFoe(cmd.target || cmd.npc); if (!foe) break;
+            const hf = Rules.dndHitFoe(c.encounter, foe.name, total); if (!hf) break;
+            let line = `${L === 'de' ? 'Schaden' : 'Damage'}${cmd.source ? ' (' + cmd.source + ')' : ''}: ${/d/i.test(amt) ? Dice.describe(dr) + ((cmd.half === true || cmd.half === 'true') ? (L === 'de' ? ', halbiert' : ', halved') : '') + ' → ' : ''}${hf.foe} ${hf.before} → ${hf.after}/${hf.max} ${L === 'de' ? 'TP' : 'HP'}${hf.down ? (L === 'de' ? ' – BESIEGT' : ' – DEFEATED') : ''}`;
+            if (hf.allDown) { const xp = c.encounter.xp; c.encounter = null; line += ' | ' + xpLine(xp, L === 'de' ? 'Begegnung gewonnen' : 'encounter won', L); }
+            line = tag(line); engineLines.push(line); logRoll(line);
             break;
           }
           case 'encounter_end': {
@@ -2097,6 +2209,14 @@
     return { npc: cmd.npc, skill: cmd.skill | 0 || cmd.npcValue | 0 || cmd.value | 0, ranged, weapon: cmd.weapon, reason: cmd.reason, impale: cmd.impale, bonus: cmd.bonus, penalty: cmd.penalty, difficulty: cmd.difficulty };
   }
 
+  function dndExtraText(wd, L) {
+    const x = (wd && wd.extra) || []; const de = L === 'de'; const bits = [];
+    if (x.includes('sneak')) bits.push(de ? 'hinterhältiger Angriff' : 'sneak attack');
+    if (x.includes('divine')) bits.push(de ? 'göttlicher Schlag' : 'divine strike');
+    if (wd && wd.crit) bits.push(de ? 'kritisch: Würfel doppelt' : 'critical: dice doubled');
+    if (wd && wd.gwf) bits.push(de ? 'große Waffe: 1–2 neu' : 'great weapon: 1–2 rerolled');
+    return bits.length ? ` (${bits.join(', ')})` : '';
+  }
   /** D&D: Angriffsoption gegen einen Gegner der Begegnung zeigt dessen RK als SG */
   function optTarget(o, ref) {
     if (o.dc || S.campaign.system !== 'dnd' || !ref || !/^(attack_melee|attack_ranged|spell_attack)$/.test(ref.id)) return o;
@@ -2169,7 +2289,7 @@
   function applyAttackDamage(p) {
     const ch = pc(p); const L = narrLang();
     if (p.cmd.cmd !== 'attack' || !p.result) return;
-    if (p.dmgApplied) { ch.hp.cur = p.dmgApplied.before; ch.conditions = p.dmgApplied.conditions; if (p.dmgApplied.crits) ch.crits = p.dmgApplied.crits; if (ch.armor && p.dmgApplied.armor !== undefined) ch.armor.sp = p.dmgApplied.armor; if (p.dmgApplied.armorLoc) ch.armorLoc = p.dmgApplied.armorLoc; p.dmgApplied = null; p.dmgReport = ''; }
+    if (p.dmgApplied) { ch.hp.cur = p.dmgApplied.before; ch.conditions = p.dmgApplied.conditions; if (p.dmgApplied.crits) ch.crits = p.dmgApplied.crits; if (ch.armor && p.dmgApplied.armor !== undefined) ch.armor.sp = p.dmgApplied.armor; if (p.dmgApplied.armorLoc) ch.armorLoc = p.dmgApplied.armorLoc; if (p.dmgApplied.death) ch.death = p.dmgApplied.death; p.dmgApplied = null; p.dmgReport = ''; }
     if (ch.system === 'br') {
       if (!p.result.hit || !p.result.brDmg) return;
       p.dmgApplied = { before: ch.hp.cur, conditions: ch.conditions.slice(), crits: (ch.crits || []).slice() };
@@ -2179,7 +2299,8 @@
     if (!p.result.hit || !p.cmd.damage) return;
     const before = { before: ch.hp.cur, conditions: ch.conditions.slice() };
     let amount = String(p.cmd.damage);
-    if (p.result.crit && ch.system === 'dnd') amount = amount.replace(/(\d+)d(\d+)/i, (m, n, d) => `${n * 2}d${d}`);
+    if (p.result.crit && ch.system === 'dnd') amount = amount.replace(/(\d+)d(\d+)/gi, (m, n, d) => `${n * 2}d${d}`);
+    if (ch.system === 'dnd') before.death = Object.assign({}, ch.death || { s: 0, f: 0 });
     if (p.result.crit && ch.system === 'dsa') amount = `2*(${amount})`;
     if (p.result.extreme && ch.system === 'coc') amount = Rules.cocExtremeDamage(amount, p.result.impale);
     const dg = ch.system === 'dg';
@@ -2190,7 +2311,7 @@
       p.dmgApplied = before; p.dmgReport = Rules.reportDamage(r, L);
       return;
     }
-    const r = Rules.damage(ch, amount, { source: p.cmd.npc, lang: L, armor: dg || ch.system === 'dsa', crit: dg && p.result.crit, lethality: dg ? parseInt(p.cmd.lethality, 10) || 0 : 0, ap: dg && (p.cmd.ap === true || p.cmd.armor_piercing === true) });
+    const r = Rules.damage(ch, amount, { source: p.cmd.npc, lang: L, armor: dg || ch.system === 'dsa', crit: (dg || ch.system === 'dnd') && p.result.crit, dmgType: p.cmd.type || p.cmd.damage_type, lethality: dg ? parseInt(p.cmd.lethality, 10) || 0 : 0, ap: dg && (p.cmd.ap === true || p.cmd.armor_piercing === true) });
     if (r.error) return;
     if (ch.armor) before.armor = r.armor ? r.armor.sp : ch.armor.sp;
     p.dmgApplied = before;
@@ -2226,12 +2347,12 @@
       }
       if (r.kind === 'defense' && r.counter && r.system === 'br') p.report += '\n' + (L === 'de' ? `Gegenschlag trifft ${r.npc}: ${r.counterDmg} Schaden${r.counterCrit ? ' + kritische Verletzung' : ''}` : `Counter hits ${r.npc}: ${r.counterDmg} damage${r.counterCrit ? ' + critical injury' : ''}`);
       if (r.system !== 'br' && r.gear && r.success && (p.cmd.cmd === 'check' || p.cmd.cmd === 'opposed') && r.gear.damage) {
-        const wd = Rules.weaponDamage(pc(p), r.gear, r.ref, r.opposed && r.winner !== 'player' ? 'fail' : r.level);
+        const wd = Rules.weaponDamage(pc(p), r.gear, r.ref, r.opposed && r.winner !== 'player' ? 'fail' : r.level, { mode: r.mode, sneak: p.cmd.sneak === true || p.cmd.sneak === 'true' });
         const hitFoe = wd && r.system === 'dnd' && S.campaign.encounter ? Rules.dndHitFoe(S.campaign.encounter, p.target || p.cmd.target, wd.total) : null;
         if (hitFoe) {
-          p.report += '\n' + (L === 'de' ? `Schaden mit ${r.gear.name}: ${wd.text.replace(/d/g, 'W')} → ${hitFoe.foe} ${hitFoe.before} → ${hitFoe.after}/${hitFoe.max} TP${hitFoe.down ? ' – BESIEGT' : ''}` : `Damage with ${r.gear.name}: ${wd.text} → ${hitFoe.foe} ${hitFoe.before} → ${hitFoe.after}/${hitFoe.max} HP${hitFoe.down ? ' – DEFEATED' : ''}`);
+          p.report += '\n' + (L === 'de' ? `Schaden mit ${r.gear.name}${dndExtraText(wd, L)}: ${wd.text.replace(/d/g, 'W')} → ${hitFoe.foe} ${hitFoe.before} → ${hitFoe.after}/${hitFoe.max} TP${hitFoe.down ? ' – BESIEGT' : ''}` : `Damage with ${r.gear.name}${dndExtraText(wd, L)}: ${wd.text} → ${hitFoe.foe} ${hitFoe.before} → ${hitFoe.after}/${hitFoe.max} HP${hitFoe.down ? ' – DEFEATED' : ''}`);
           if (hitFoe.allDown) { const xp = S.campaign.encounter.xp; S.campaign.encounter = null; p.report += '\n' + xpLine(xp, L === 'de' ? 'Begegnung gewonnen' : 'encounter won', L); }
-        } else if (wd && !(r.opposed && r.winner !== 'player')) p.report += '\n' + (L === 'de' ? `Schaden mit ${r.gear.name}${wd.extreme ? (wd.impale ? ' (extrem: durchdringend)' : ' (extrem: Höchstschaden)') : ''}: ${wd.text.replace(/d/g, 'W')} – gegen das Ziel` : `Damage with ${r.gear.name}${wd.extreme ? (wd.impale ? ' (extreme: impale)' : ' (extreme: max damage)') : ''}: ${wd.text} – against the target`);
+        } else if (wd && !(r.opposed && r.winner !== 'player')) p.report += '\n' + (L === 'de' ? `Schaden mit ${r.gear.name}${dndExtraText(wd, L)}${wd.extreme ? (wd.impale ? ' (extrem: durchdringend)' : ' (extrem: Höchstschaden)') : ''}: ${wd.text.replace(/d/g, 'W')} – gegen das Ziel` : `Damage with ${r.gear.name}${dndExtraText(wd, L)}${wd.extreme ? (wd.impale ? ' (extreme: impale)' : ' (extreme: max damage)') : ''}: ${wd.text} – against the target`);
       }
       if (p.result.pushed) p.report = (p.firstRoll ? p.firstRoll + '\n' : '') + p.report + (p.result.pushHow ? (L === 'de' ? ` – Wie: „${p.result.pushHow}“` : ` – How: "${p.result.pushHow}"`) : '');
     } else if (forcedReport) p.report = forcedReport;
@@ -2297,6 +2418,8 @@
   function spellTabKey(ch) { return ch && ch.system === 'dsa' && ch.ap && ch.ap.kind === 'kap' && !(ch.extraSpells || []).some(x => x.kind === 'asp') ? 'tab.liturgies' : 'tab.spells'; }
   function restLine(ch, r, L) {
     const de = L !== 'en';
+    if (ch.system === 'dnd' && r.kind === 'short') return de ? `Kurze Rast: ${r.rolls.length ? `${r.rolls.length} Trefferwürfel (${r.rolls.join(', ')}, je ${Rules.signed(r.con)} KO) → TP ${r.before} → ${r.after}/${ch.hp.max}` : 'keine Trefferwürfel ausgegeben'}, noch ${r.hdLeft}/${r.hdMax} Trefferwürfel${r.reset.length ? ', wieder bereit: ' + r.reset.map(id => (Rules.dndResources(ch).find(x => x.id === id) || { name: { de: id } }).name.de).join(', ') : ''}` : `Short rest: ${r.rolls.length ? `${r.rolls.length} hit dice (${r.rolls.join(', ')}, ${Rules.signed(r.con)} CON each) → HP ${r.before} → ${r.after}/${ch.hp.max}` : 'no hit dice spent'}, ${r.hdLeft}/${r.hdMax} hit dice left${r.reset.length ? ', ready again: ' + r.reset.map(id => (Rules.dndResources(ch).find(x => x.id === id) || { name: { en: id } }).name.en).join(', ') : ''}`;
+    if (ch.system === 'dnd' && r.kind === 'long') return r.error ? (de ? 'Keine Rast möglich.' : 'No rest possible.') : de ? `Lange Rast: TP ${r.before} → ${r.after}/${ch.hp.max}, alle Zauberplätze und Klassenmerkmale wieder frei, ${r.hdBack} Trefferwürfel zurück (${r.hdLeft}/${r.hdMax})` : `Long rest: HP ${r.before} → ${r.after}/${ch.hp.max}, all spell slots and class features restored, ${r.hdBack} hit dice regained (${r.hdLeft}/${r.hdMax})`;
     if (r.slots) return de ? 'Lange Rast: alle Zauberplätze wieder frei' : 'Long rest: all spell slots restored';
     if (ch.system === 'dsa') return `${de ? 'Regenerationsphase' : 'Regeneration'}: ` + [r.lep !== undefined ? `LeP +${r.lep} → ${ch.hp.cur}/${ch.hp.max}` : '', r.ap !== undefined ? `${r.kind === 'kap' ? 'KaP' : 'AsP'} +${r.ap} → ${ch.ap.cur}/${ch.ap.max}` : ''].filter(Boolean).join(', ');
     const k = ch.ap.kind === 'kap' ? 'KaP' : 'AsP';
@@ -2311,6 +2434,24 @@
     let head = '';
     if (dsa && ch.ap) head = bar(ch.ap.kind === 'kap' ? t('spell.kap') : t('spell.asp'), ch.ap.cur, ch.ap.max, 'mp');
     else if (slots.length) head = `<div class="slots"><div class="slots-h">${esc(t('spell.slots'))}</div>${slots.map(x => `<div class="slot-row"><span>${esc(t('spell.grade', { n: x.level }))}</span><span class="pips">${Array.from({ length: x.max }, (_, i) => `<i class="${i < x.left ? 'on' : ''}"></i>`).join('')}</span><b>${x.left}/${x.max}</b></div>`).join('')}</div>`;
+    const dnd = ch.system === 'dnd';
+    const occ = dnd ? Rules.occOf(ch) : null;
+    if (dnd && occ && occ.cast) head += `<p class="muted small dnd-dc">${esc(t('dnd.spellDc', { dc: Rules.dndSpellDC(ch), a: Rules.signed(Rules.dndSpellAtk(ch)) }))}</p>`;
+    const prep = dnd ? Rules.dndSpellPrep(ch) : null;
+    if (prep) {
+      const nm = row => L === 'de' ? row[2] : row[1];
+      const book = prep.occ.id === 'wizard';
+      const box = (kind, id, on, dis) => `<input type="checkbox" data-tog="${kind}:${id}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''} title="${esc(t('dnd.tog.' + kind))}">`;
+      const lv = {}; prep.leveled.forEach(r => (lv[r[3]] = lv[r[3]] || []).push(r));
+      head += `<details class="dnd-prep" ${S.prepOpen ? 'open' : ''}><summary>${esc(t('dnd.prep'))} · ${esc(t('dnd.cantrips', { n: (ch.cantrips || []).length, m: prep.cantripMax }))} · ${esc(t('dnd.prepared', { n: (ch.prepared || []).length, m: prep.prepMax }))}${book ? ' · ' + esc(t('dnd.book', { n: (ch.spellbook || []).length, m: prep.bookMax })) : ''}</summary>
+        <p class="muted small">${esc(t(book ? 'dnd.prepHintWiz' : 'dnd.prepHintCleric'))}</p>
+        <div class="prep-group"><b>${esc(t('spell.cantrip').split(' · ')[0])}</b>${prep.cantrips.map(r => `<label class="prep-row">${box('cantrip', r[0], (ch.cantrips || []).includes(r[0]))}<span>${esc(nm(r))}</span></label>`).join('')}</div>
+        ${Object.keys(lv).map(l => `<div class="prep-group"><b>${esc(t('spell.grade', { n: l }))}</b>${lv[l].map(r => {
+          const dom = prep.domain.includes(r[0]); const inBook = (ch.spellbook || []).includes(r[0]);
+          return `<label class="prep-row">${book ? box('book', r[0], inBook) : ''}${dom ? `<span class="chip small">${esc(t('dnd.domain'))}</span>` : box('prep', r[0], (ch.prepared || []).includes(r[0]), book && !inBook)}<span>${esc(nm(r))}</span></label>`;
+        }).join('')}</div>`).join('')}
+      </details>`;
+    }
     const once = sp => !dsa && sp.extra && sp.level && !slots.length;
     const cost = sp => dsa ? `FW ${sp.fw ?? 0}${sp.probe ? ' · ' + sp.probe.join('/') : ''} · ${sp.cost} ${sp.kind === 'kap' ? 'KaP' : 'AsP'}`
       : !sp.level ? t('spell.cantrip') : once(sp) ? t('spell.once') : t('spell.grade', { n: sp.level });
@@ -2322,27 +2463,54 @@
       <div class="spell-list">${list.map(sp => `<details class="spell ${can(sp) ? '' : 'spent'}" data-sp="${esc(sp.id)}" ${S.spellOpen === sp.id ? 'open' : ''}>
         <summary><span class="sp-name">${esc(Rules.spellName(sp, L))}${sp.extra ? ' <small>✦</small>' : ''}</span><span class="sp-cost">${esc(cost(sp))}</span></summary>
         <p class="sp-desc">${esc(sp.desc || '')}</p>
-        <form class="sp-cast"><input maxlength="200" value="${esc((S.spellTgt || {})[sp.id] || '')}" placeholder="${esc(t('spell.target'))}" aria-label="${esc(t('spell.target'))}"><button class="btn primary small" ${can(sp) ? '' : 'disabled'}>${esc(t('spell.cast'))}</button></form>
+        <form class="sp-cast"><input maxlength="200" value="${esc((S.spellTgt || {})[sp.id] || '')}" placeholder="${esc(t('spell.target'))}" aria-label="${esc(t('spell.target'))}">${dnd && sp.level && slots.length ? `<select class="sp-slot" aria-label="${esc(t('dnd.slot'))}">${slots.filter(x => x.level >= sp.level && x.left > 0).map(x => `<option value="${x.level}">${esc(t('spell.grade', { n: x.level }))}</option>`).join('')}</select>` : ''}<button class="btn primary small" ${can(sp) ? '' : 'disabled'}>${esc(t('spell.cast'))}</button></form>
       </details>`).join('') || `<p class="muted">${esc(t('spell.none'))}</p>`}</div>
       <button class="btn ghost small" id="restBtn">${esc(t(dsa ? 'spell.restDsa' : 'spell.rest'))}</button>
     </div>`;
+    const pd = $('.dnd-prep', el); if (pd) pd.ontoggle = () => (S.prepOpen = pd.open);
+    $$('[data-tog]', el).forEach(c => (c.onchange = () => {
+      const [kind, id] = c.dataset.tog.split(':');
+      const r = Rules.dndToggleSpell(ch, kind, id);
+      if (!r.ok) { c.checked = !c.checked; return toast(t(r.error === 'full' ? 'dnd.full' : r.error === 'domain' ? 'dnd.domainHint' : r.error === 'not_in_book' ? 'dnd.notInBook' : 'spell.none', { m: r.max }), 'bad'); }
+      markDirty(); renderSpells(el);
+    }));
     $$('.sp-cast input', el).forEach(i => (i.oninput = () => { S.spellTgt = S.spellTgt || {}; S.spellTgt[i.closest('[data-sp]').dataset.sp] = i.value; }));
     $$('.spell > summary', el).forEach(sm => (sm.onclick = () => { const d = sm.parentElement; S.spellOpen = d.open ? null : d.dataset.sp; }));
     $$('.sp-cast', el).forEach(f => (f.onsubmit = e => {
       e.preventDefault();
       if (spellBusy()) return toast(t('spell.wait'), 'bad');
       const id = f.closest('[data-sp]').dataset.sp;
-      const r = Rules.castSpell(ch, id, L);
+      const tgtIn = $('input', f).value.trim();
+      const foe = dnd ? encounterFoe(tgtIn) : null;
+      const r = Rules.castSpell(ch, id, L, dnd ? { slot: +($('.sp-slot', f) || { value: 0 }).value || undefined, ac: foe ? foe.ac : undefined } : undefined);
       if (!r.ok) return toast(t(r.error === 'no_points' ? 'spell.noPoints' : 'spell.noSlot'), 'bad');
       const nde = narrLang() !== 'en';
       const nm = Rules.spellName(r.spell, narrLang());
       const tgt0 = $('input', f).value.trim();
       const selfTgt = !tgt0 || /^(mich|selbst|me|myself)$/i.test(tgt0) || (ch.name && tgt0.toLowerCase().includes(ch.name.toLowerCase().split(' ')[0]));
       if (dsa && r.heal && selfTgt) { const h = Rules.heal(ch, r.heal); r.healed = h.amount; }
+      let dndFx = '';
+      const dmgType = (k, de) => (({ fire: ['Feuer', 'fire'], cold: ['Kälte', 'cold'], lightning: ['Blitz', 'lightning'], thunder: ['Schall', 'thunder'], acid: ['Säure', 'acid'], poison: ['Gift', 'poison'], necrotic: ['nekrotisch', 'necrotic'], radiant: ['gleißend', 'radiant'], force: ['Energie', 'force'], psychic: ['psychisch', 'psychic'], slashing: ['Hieb', 'slashing'], piercing: ['Stich', 'piercing'], bludgeoning: ['Wucht', 'bludgeoning'] })[k] || [k, k])[de ? 0 : 1];
+      if (dnd) {
+        const W = s0 => nde ? String(s0).replace(/(\d)d(\d)/g, '$1W$2') : s0;
+        const bits = [];
+        if (r.attack) bits.push(`${nde ? 'Zauberangriff' : 'spell attack'} ${nde ? 'W20' : 'd20'} ${r.attack.rolls.join('/')}${r.attack.mode === 'adv' ? (nde ? ' (Vorteil)' : ' (advantage)') : r.attack.mode === 'dis' ? (nde ? ' (Nachteil)' : ' (disadvantage)') : ''} ${Rules.signed(r.attack.bonus)} = ${r.attack.total}${r.attack.ac ? ` ${nde ? 'gegen RK' : 'vs AC'} ${r.attack.ac}` : ''} ⇒ ${r.attack.crit ? (nde ? 'KRITISCHER TREFFER' : 'CRITICAL HIT') : r.attack.fumble ? (nde ? 'PATZER' : 'MISS (natural 1)') : r.attack.ac ? (r.attack.hit ? (nde ? 'TREFFER' : 'HIT') : (nde ? 'VERFEHLT' : 'MISS')) : (nde ? 'Treffer, wenn ≥ RK des Ziels' : 'hits if ≥ target AC')}`);
+        if (r.save) bits.push(`${nde ? 'Rettungswurf' : 'saving throw'} ${Rules.system('dnd').statNames[nde ? 'de' : 'en'][r.save.ability] || r.save.ability} ${nde ? 'SG' : 'DC'} ${r.save.dc}${r.save.half ? (nde ? ' (bei Erfolg halber Schaden)' : ' (half damage on success)') : (nde ? ' (bei Erfolg kein Schaden)' : ' (no damage on success)')}`);
+        if (r.damage && (!r.attack || r.attack.hit)) {
+          bits.push(`${nde ? 'Schaden' : 'damage'} ${W(r.damage.text)}${r.damage.type ? ' ' + dmgType(r.damage.type, nde) : ''}${r.damage.empowered ? (nde ? ' (inkl. verstärkte Hervorrufung)' : ' (incl. empowered evocation)') : ''}`);
+          if (foe && (r.attack ? r.attack.hit : r.mech === 'M')) {
+            const hf = Rules.dndHitFoe(S.campaign.encounter, foe.name, r.damage.total);
+            if (hf) { bits.push(`${hf.foe} ${hf.before} → ${hf.after}/${hf.max} ${nde ? 'TP' : 'HP'}${hf.down ? (nde ? ' – BESIEGT' : ' – DEFEATED') : ''}`); if (hf.allDown) { const xp = S.campaign.encounter.xp; S.campaign.encounter = null; bits.push(xpLine(xp, nde ? 'Begegnung gewonnen' : 'encounter won', narrLang())); } }
+          }
+        }
+        if (r.heal) { bits.push(`${nde ? 'Heilung' : 'healing'} ${W(r.heal.text)}${r.heal.life ? (nde ? ` (inkl. Jünger des Lebens +${r.heal.life})` : ` (incl. Disciple of Life +${r.heal.life})`) : ''}`); if (selfTgt) { const h = Rules.heal(ch, r.heal.total); bits.push(nde ? `an dir selbst: TP ${h.before} → ${h.after}/${ch.hp.max}` : `on yourself: HP ${h.before} → ${h.after}/${ch.hp.max}`); } }
+        if (r.pool) bits.push(`${nde ? 'Trefferpunkte-Vorrat' : 'hit point pool'} ${W(r.pool.text)}`);
+        dndFx = bits.length ? ' · ' + bits.join(' · ') : '';
+      }
       let line = dsa ? `${r.spell.kind === 'kap' ? (nde ? 'Liturgie' : 'Liturgy') : (nde ? 'Zauber' : 'Spell')} „${nm}“: ${Rules.reportCheck(r.check, narrLang())} · ${r.spell.kind === 'kap' ? 'KaP' : 'AsP'} −${r.paid}${r.success ? '' : (nde ? ' (misslungen, halbe Kosten)' : ' (failed, half cost)')} → ${ch.ap.cur}/${ch.ap.max}`
           + (r.damage ? ` · ${nde ? 'Schaden' : 'damage'} ${r.damage.text} = ${r.damage.total} TP` : '') + (r.heal ? ` · ${nde ? 'Heilung' : 'healing'} ${r.heal} LeP${r.healed !== undefined ? (nde ? ' (an sich selbst angewendet)' : ' (applied to self)') : ''}` : '') + (nde ? ' (bereits abgerechnet)' : ' (already resolved)')
-        : !r.slot ? (r.once ? `${nde ? 'Zauber' : 'Spell'} „${nm}“ (${nde ? 'einmal pro Rast, verbraucht' : 'once per rest, used'})` : `${nde ? 'Zaubertrick' : 'Cantrip'} „${nm}“`)
-        : `${nde ? 'Zauber' : 'Spell'} „${nm}“: ${nde ? 'Zauberplatz Grad' : 'level'} ${r.slot} ${nde ? 'verbraucht, noch' : 'slot used,'} ${r.left}${nde ? ' frei' : ' left'}`;
+        : (!r.slot ? (r.once ? `${nde ? 'Zauber' : 'Spell'} „${nm}“ (${nde ? 'einmal pro Rast, verbraucht' : 'once per rest, used'})` : `${nde ? 'Zaubertrick' : 'Cantrip'} „${nm}“`)
+        : `${nde ? 'Zauber' : 'Spell'} „${nm}“: ${nde ? 'Zauberplatz Grad' : 'level'} ${r.slot} ${nde ? 'verbraucht, noch' : 'slot used,'} ${r.left}${nde ? ' frei' : ' left'}`) + dndFx + (dndFx ? (nde ? ' (bereits ausgewürfelt)' : ' (already rolled)') : '');
       if (MP()) line = `${ch.name}: ${line}`;
       pushMsg('engine', line); logRoll(line);
       const tgt = $('input', f).value.trim(); if (S.spellTgt) delete S.spellTgt[id];
@@ -2599,7 +2767,7 @@
         ${br ? brSheetHtml(ch, ed) : ''}
         ${dsa ? dsaSheetHtml(ch, ed) : ''}
         ${cp && occ && occ.ability ? `<p class="muted small role-ability"><b>${esc(t('sheet.roleAbility'))}:</b> ${esc(occ.ability[L])}</p>` : ''}
-        ${dsa || br || cp ? '' : `<p class="muted small">${esc(t('sheet.ac'))} <b>${ch.ac}</b> · ${esc(t('sheet.prof'))} +${Rules.profBonus(ch.level)} · Init ${Rules.signed(Rules.abilityMod(ch.stats.DEX))} · ${esc(t('dnd.xp'))} <b>${ch.xp || 0}</b>${ch.level < 20 ? '/' + Rules.DND_LEVEL_XP[ch.level] : ''}</p>${foeListHtml()}`}
+        ${dsa || br || cp ? '' : `<p class="muted small">${esc(t('sheet.ac'))} <b>${ch.ac}</b> · ${esc(t('sheet.prof'))} +${Rules.profBonus(ch.level)} · Init ${Rules.signed(Rules.abilityMod(ch.stats.DEX))} · ${esc(t('dnd.xp'))} <b>${ch.xp || 0}</b>${ch.level < 20 ? '/' + Rules.DND_LEVEL_XP[ch.level] : ''}</p>${c.system === 'dnd' ? dndSheetHtml(ch, ed) : ''}${foeListHtml()}`}
         ${ch.conditions.length ? `<div class="chips">${ch.conditions.map(x => `<span class="chip bad">${esc(I18N.has(L, 'cond.' + x) ? t('cond.' + x) : x)}<button data-uncond="${esc(x)}" aria-label="${esc(t('remove'))}">✕</button></span>`).join('')}</div>` : ''}
         <h3>${esc(t(dsa || br || cp ? 'sheet.attrs' : 'sheet.abilities'))}</h3>
         <div class="stats">${sys.stats.map(k => `<button class="stat" data-free="${k}" title="${esc(sys.statNames[L][k])} – ${esc(t('sheet.clickRoll'))}" ${ed ? 'disabled' : ''}><span class="k">${k}</span>${ed && br ? `<select data-stat="${k}">${[6, 8, 10, 12].map(n => `<option value="${n}" ${n === ch.stats[k] ? 'selected' : ''}>W${n}</option>`).join('')}</select>` : ed ? `<input type="number" data-stat="${k}" value="${ch.stats[k]}">` : `<span class="v">${statValueHtml(ch, k)}</span>`}</button>`).join('')}</div>
@@ -2618,6 +2786,7 @@
     bindInv(el, ch);
     if (ch.system === 'br') bindBrSheet(el, ch);
     if (ch.system === 'dsa') bindDsaSheet(el, ch);
+    if (ch.system === 'dnd') bindDndSheet(el, ch);
     $('#sessEnd').onclick = sessionEnd;
   }
 

@@ -615,3 +615,27 @@ details.alloc.show-rare .alloc-t tr.rare { display: table-row; }
 .kts .kt small { grid-column: 1 / -1; opacity: .7; font-size: 11px; }
 .kts .kt input { width: 54px; }
 .dsa-base b { font-weight: 700; }
+
+/* D&D: Bogen, Todesrettungswürfe, Zaubervorbereitung */
+.dnd-res, .dnd-rest { gap: 6px; margin: 4px 0 8px; }
+.dnd-rest select { width: auto; }
+.dnd-death { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0; padding: 6px 8px; border: 1px solid color-mix(in srgb, var(--blood, #a33) 60%, transparent); border-radius: 8px; }
+.dnd-death .pips { display: flex; gap: 4px; }
+.dnd-death .pips i { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid currentColor; opacity: .5; }
+.dnd-death .pips.ok i.on { background: #4caf7a; border-color: #4caf7a; opacity: 1; }
+.dnd-death .pips.bad i.on { background: #c0392b; border-color: #c0392b; opacity: 1; }
+.dnd-feat { margin: 4px 0 10px; font-size: 13px; }
+.dnd-feat summary { cursor: pointer; opacity: .85; }
+.dnd-feat dl { margin: 6px 0 0; }
+.dnd-feat dt { font-weight: 600; margin-top: 6px; }
+.dnd-feat dd { margin: 0 0 0 10px; opacity: .85; }
+.dnd-skills .chips { margin-top: 4px; }
+.dnd-skills .chip.muted { opacity: .6; }
+.dnd-prep { margin: 6px 0 10px; font-size: 13px; }
+.dnd-prep summary { cursor: pointer; }
+.dnd-prep .prep-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 2px 10px; margin: 6px 0; }
+.dnd-prep .prep-group > b { grid-column: 1 / -1; opacity: .8; }
+.dnd-prep .prep-row { display: flex; align-items: center; gap: 5px; margin: 0; }
+.dnd-prep .prep-row input { width: auto; margin: 0; }
+.dnd-prep .prep-row .chip { font-size: 10px; padding: 0 5px; }
+.sp-cast .sp-slot { width: auto; }
