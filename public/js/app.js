@@ -204,6 +204,7 @@
   function render() {
     document.body.dataset.view = S.view;
     if (S.view !== 'new' && S.view !== 'game') setTheme(null);
+    if (S.view !== 'game') stopTabAlert();
     if (S.view === 'auth') return renderAuth();
     if (S.view === 'home') return renderHome();
     if (S.view === 'new') return renderNew();
@@ -918,8 +919,61 @@
   }
 
   /** Drei Handlungsvorschläge der KI unter der letzten Erzählung */
+  // ---------------------------------------------------------------- Browser-Tab: zeigt an, wenn die Geschichte auf dich wartet
+  const tabState = { need: false, alert: false, timer: null, icon: null, baseIcon: null };
+  function needsInput() {
+    if (S.view !== 'game' || !S.campaign || S.busy || S.remoteBusy) return false;
+    const c = S.campaign;
+    if (!c.messages.some(m => m.role === 'gm')) return false;
+    const mine = c.pending.some(p => p.state !== 'done' && (!MP() || !p.who || sameId(p.who, meId())));
+    if (mine) return true;
+    if (c.pending.some(p => p.state !== 'done')) return false;
+    return !(MP() && roundStatus().meActed);
+  }
+  function baseTitle() { return S.view === 'game' && S.campaign ? `${S.campaign.title} – Splitterwelten` : 'Splitterwelten'; }
+  function alertIcon() {
+    if (tabState.icon) return Promise.resolve(tabState.icon);
+    return new Promise(res => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+          const g = cv.getContext('2d'); g.drawImage(img, 0, 0, 64, 64);
+          g.beginPath(); g.arc(48, 16, 15, 0, Math.PI * 2); g.fillStyle = '#e0362c'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke();
+          tabState.icon = cv.toDataURL('image/png');
+        } catch (e) { tabState.icon = null; }
+        res(tabState.icon);
+      };
+      img.onerror = () => res(null);
+      img.src = 'icon.svg';
+    });
+  }
+  function setFavicon(href) { const l = document.querySelector('link[rel=icon]'); if (!l) return; if (!tabState.baseIcon) tabState.baseIcon = { href: l.getAttribute('href'), type: l.type }; l.type = href ? 'image/png' : tabState.baseIcon.type; l.href = href || tabState.baseIcon.href; }
+  function stopTabAlert() {
+    tabState.alert = false; clearInterval(tabState.timer); tabState.timer = null;
+    document.title = baseTitle(); if (tabState.baseIcon) setFavicon(null);
+  }
+  function startTabAlert() {
+    if (tabState.alert) return;
+    tabState.alert = true;
+    const msg = `● ${t('tab.yourTurn')}`;
+    let on = true; document.title = `${msg} · ${baseTitle()}`;
+    alertIcon().then(ic => { if (tabState.alert && ic) setFavicon(ic); });
+    tabState.timer = setInterval(() => { on = !on; document.title = on ? `${msg} · ${baseTitle()}` : baseTitle(); }, 1500);
+  }
+  function updateTab() {
+    const need = needsInput();
+    if (need && !tabState.need && document.hidden) startTabAlert();
+    if (!need && tabState.alert) stopTabAlert();
+    tabState.need = need;
+    if (!tabState.alert) document.title = baseTitle();
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) stopTabAlert(); });
+  window.addEventListener('focus', () => stopTabAlert());
+
   function renderOptions() {
     const el = $('#options'); if (!el) return;
+    updateTab();
     const c = S.campaign; const msgs = c.messages;
     let last = null;
     // Im Gruppenspiel gelten die Vorschläge weiter, auch wenn andere schon gehandelt haben

@@ -1,1 +1,2 @@
-- Alle Animationen und Dekorationen liegen jetzt bei allen Themes im Hintergrund, hinter Text, Papier, Karten und Optionen. Nichts läuft mehr über die Schrift.
+- Browser-Tab meldet sich: Wenn die Geschichte auf dich wartet (deine Handlung oder deine Probe) und der Tab gerade nicht offen ist, blinkt im Tab-Titel „● Du bist dran“ und das Symbol bekommt einen roten Punkt. Sobald du zurück bist, verschwindet der Hinweis.
+- Der Tab-Titel zeigt jetzt den Namen der Kampagne.
