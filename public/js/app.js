@@ -606,6 +606,14 @@
             if (el && S.streamText) { el.innerHTML = md(S.streamText); scrollLog(true); }
           });
         },
+        onThinking: n => {
+          const el = $('#streamMsg');
+          if (!el || S.streamText) return;
+          const txt = t('game.thinking', { n: Math.round(n / 4) });
+          const em = $('.thinking em', el);
+          if (em) em.textContent = txt;
+          else el.innerHTML = `<p class="typing thinking"><span></span><span></span><span></span><em>${esc(txt)}</em></p>`;
+        },
       });
       if (!raw.trim()) throw new Error('empty_reply');
       return raw;
@@ -1019,6 +1027,8 @@
             <label>${esc(t('set.maxTokens'))}<input id="maxTok" type="number" min="100" max="16000" step="50" value="${L.maxTokens}"></label>
             <label class="check"><input type="checkbox" id="stream" ${L.stream ? 'checked' : ''}> ${esc(t('set.stream'))}</label>
           </div>
+          <label>${esc(t('set.reasoning'))}<select id="reasoning">${['', 'none', 'low', 'medium', 'high'].map(v => `<option value="${v}" ${(L.reasoning || '') === v ? 'selected' : ''}>${esc(t('set.reasoning.' + (v || 'default')))}</option>`).join('')}</select></label>
+          <p class="muted small">${esc(t('set.reasoningHint'))}</p>
           <p class="hint">${esc(t('set.keyInfo'))}</p>
           <div class="row end"><button class="btn primary">${esc(t('save'))}</button></div>
         </form>
@@ -1070,7 +1080,7 @@
         mode: $('input[name=mode]:checked', m).value,
         baseUrl: $('#baseUrl', m).value.trim(), apiKey: $('#apiKey', m).value, clearKey: $('#clearKey', m) ? $('#clearKey', m).checked : false,
         extraHeaders: headers, model: $('#model', m).value.trim(),
-        temperature: +$('#temp', m).value, maxTokens: +$('#maxTok', m).value, stream: $('#stream', m).checked,
+        temperature: +$('#temp', m).value, maxTokens: +$('#maxTok', m).value, stream: $('#stream', m).checked, reasoning: $('#reasoning', m).value,
       };
     };
     $('#loadModels', m).onclick = async () => {

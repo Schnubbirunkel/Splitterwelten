@@ -46,7 +46,7 @@
       err.status = r.status; err.data = j; throw err;
     }
     const ct = r.headers.get('content-type') || '';
-    let full = '';
+    let full = '', thinking = 0, finish = '';
     if (ct.includes('event-stream') && r.body) {
       const reader = r.body.getReader();
       const dec = new TextDecoder();
@@ -68,6 +68,11 @@
             const d = j.choices && j.choices[0] && (j.choices[0].delta || j.choices[0].message);
             const piece = d && typeof d.content === 'string' ? d.content : '';
             if (piece) { full += piece; if (opts.onDelta) opts.onDelta(full); }
+            // Reasoning-Modelle liefern ihr Nachdenken in einem eigenen Feld (Ollama: reasoning, DeepSeek/vLLM: reasoning_content)
+            const think = d && (d.reasoning || d.reasoning_content || d.thinking);
+            if (typeof think === 'string' && think) { thinking += think.length; if (opts.onThinking && !full) opts.onThinking(thinking); }
+            const fr = j.choices && j.choices[0] && j.choices[0].finish_reason;
+            if (fr) finish = fr;
           } catch (e) { if (e.message === 'upstream') throw e; }
         }
       }
@@ -75,8 +80,12 @@
       const j = await r.json();
       const m = j.choices && j.choices[0] && j.choices[0].message;
       full = (m && m.content) || '';
+      if (m && (m.reasoning || m.reasoning_content)) thinking = String(m.reasoning || m.reasoning_content).length;
+      finish = (j.choices && j.choices[0] && j.choices[0].finish_reason) || '';
       if (opts.onDelta) opts.onDelta(full);
     }
+    // Nur nachgedacht und dann am Tokenlimit abgebrochen → verständliche Fehlermeldung statt leerer Antwort
+    if (!full.trim() && thinking && finish === 'length') { const err = new Error('thinking_limit'); throw err; }
     return full;
   }
 

@@ -138,7 +138,7 @@ function serverLlm() {
 }
 
 const DEFAULT_SETTINGS = {
-  llm: { mode: 'server', baseUrl: '', model: '', temperature: 0.85, maxTokens: 1200, stream: true, extraHeaders: {} },
+  llm: { mode: 'server', baseUrl: '', model: '', temperature: 0.85, maxTokens: 1200, reasoning: '', stream: true, extraHeaders: {} },
   ui: { lang: 'de', narrLang: 'de', autoRoll: false, fontSize: 17 },
 };
 function userSettings(userId) {
@@ -313,6 +313,7 @@ function cleanLlm(inp, base) {
   if (inp.temperature !== undefined) o.temperature = Math.max(0, Math.min(2, +inp.temperature || 0));
   if (inp.maxTokens !== undefined) o.maxTokens = Math.max(100, Math.min(16000, inp.maxTokens | 0));
   if (inp.stream !== undefined) o.stream = !!inp.stream;
+  if (inp.reasoning !== undefined) o.reasoning = ['', 'none', 'low', 'medium', 'high'].includes(inp.reasoning) ? inp.reasoning : '';
   if (inp.extraHeaders && typeof inp.extraHeaders === 'object') {
     o.extraHeaders = {};
     for (const [k, v] of Object.entries(inp.extraHeaders).slice(0, 10)) if (typeof v === 'string') o.extraHeaders[String(k).slice(0, 64)] = v.slice(0, 500);
@@ -450,6 +451,8 @@ route('POST', '/api/llm/chat', {}, async (req, res, body, user) => {
     max_tokens: Math.max(50, Math.min(16000, (body.max_tokens | 0) || cfg.settings.maxTokens)),
     stream,
   };
+  // Nachdenken bei Reasoning-Modellen (Ollama, DeepSeek, Qwen …): nur senden, wenn eingestellt – manche Anbieter lehnen das Feld ab
+  if (cfg.settings.reasoning) payload.reasoning_effort = cfg.settings.reasoning;
 
   const ctrl = new AbortController();
   res.on('close', () => { if (!res.writableFinished) ctrl.abort(); });

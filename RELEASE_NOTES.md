@@ -1,5 +1,5 @@
-Erste Version im eigenen ZimaOS-App-Store.
+Bessere Unterstützung für Reasoning-Modelle (DeepSeek, Qwen & Co.).
 
-- Fertiges Docker-Image für amd64 und arm64 (`ghcr.io/schnubbirunkel/splitterwelten`)
-- Updates kommen ab jetzt über die App-Store-Quelle in ZimaOS/CasaOS
-- Versionsnummer wird aus `package.json` gelesen
+- Neue Einstellung **Nachdenken** unter Einstellungen → KI: Standard, Aus, Wenig, Mittel, Viel (wird als `reasoning_effort` gesendet)
+- Während das Modell nachdenkt, zeigt das Spiel „Die KI denkt nach …“ statt nur der Punkte
+- Verbraucht ein Modell die ganze Antwortlänge zum Nachdenken, erscheint eine verständliche Fehlermeldung mit Lösungsvorschlag

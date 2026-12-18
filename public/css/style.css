@@ -170,6 +170,7 @@ body[data-view=game] { overflow: hidden; }
 .typing { display: inline-flex; gap: 6px; padding: 6px 0; }
 .typing span { width: 7px; height: 7px; border-radius: 50%; background: var(--ink3); animation: pulse 1.2s infinite; }
 .typing span:nth-child(2) { animation-delay: .2s; } .typing span:nth-child(3) { animation-delay: .4s; }
+.typing.thinking em { align-self: center; margin-left: 4px; color: var(--ink3); font-size: .9em; }
 .streaming p:last-child::after { content: '▍'; color: var(--accent); animation: pulse 1s infinite; }
 
 .pending { max-width: 760px; width: 100%; margin: 0 auto; padding: 0 16px 8px; }
