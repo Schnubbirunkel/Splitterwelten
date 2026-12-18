@@ -1,2 +1,4 @@
-- Tab-Leiste rechts aufgeräumt: Bei D&D und DSA sitzt sie jetzt innerhalb des Zierrahmens, die Markierung des aktiven Tabs ragt nicht mehr darüber hinaus.
-- Mit vielen Tabs (Zauber, Chat) werden die Beschriftungen in allen Themes kleiner statt sich zu überlappen.
+- Weiches Scrollen im Verlauf: Der Verlauf springt nicht mehr hart nach unten, sondern gleitet.
+- Wer weiter oben liest, bleibt dort, auch wenn Würfel, Mitspieler oder die KI etwas Neues schreiben. Ein Knopf „↓ Neue Nachrichten“ bringt dich mit einem Klick nach unten.
+- Neue Erzählungen der Spielleitung werden ab ihrem Anfang gezeigt, statt gleich ans Ende zu scrollen.
+- Auch die rechte Seitenleiste scrollt weich.

@@ -63,6 +63,7 @@
     'inv.equip': 'Ausrüsten', 'inv.unequip': 'Ablegen', 'inv.equipped': 'Ausgerüstet', 'inv.use': 'Benutzen', 'inv.edit': 'Bearbeiten', 'inv.improved': 'Verbessert oder verändert', 'inv.noMods': 'Noch nicht verändert.', 'inv.empty': 'Noch nichts im Gepäck.',
     'inv.t.weapon': 'Waffe', 'inv.t.armor': 'Rüstung/Schild', 'inv.t.gear': 'Ausrüstung', 'inv.t.consumable': 'Verbrauchsgut', 'inv.t.valuable': 'Wertsache/Geld', 'inv.t.cyberware': 'Cyberware', 'inv.t.magic': 'Magisch',
     'inv.g.weapon': 'Waffen', 'inv.g.armor': 'Rüstung & Schilde', 'inv.g.gear': 'Ausrüstung', 'inv.g.consumable': 'Verbrauchsgüter', 'inv.g.valuable': 'Wertsachen & Geld', 'inv.g.cyberware': 'Cyberware', 'inv.g.magic': 'Magische Gegenstände',
+    'game.newMsg': 'Neue Nachrichten',
     'sys.clue': 'Neuer Hinweis: {x}', 'sys.item': 'Ausrüstung: {x}',
 
     'sync.saved': 'Gespeichert', 'sync.saving': 'Speichert …', 'sync.unsaved': 'Ungespeichert', 'sync.offline': 'Nicht gespeichert – erneuter Versuch', 'sync.conflict': 'Konflikt',
@@ -217,6 +218,7 @@
     'inv.equip': 'Equip', 'inv.unequip': 'Unequip', 'inv.equipped': 'Equipped', 'inv.use': 'Use', 'inv.edit': 'Edit', 'inv.improved': 'Improved or changed', 'inv.noMods': 'Not changed yet.', 'inv.empty': 'Nothing in the pack yet.',
     'inv.t.weapon': 'Weapon', 'inv.t.armor': 'Armor/shield', 'inv.t.gear': 'Gear', 'inv.t.consumable': 'Consumable', 'inv.t.valuable': 'Valuable/money', 'inv.t.cyberware': 'Cyberware', 'inv.t.magic': 'Magic',
     'inv.g.weapon': 'Weapons', 'inv.g.armor': 'Armor & shields', 'inv.g.gear': 'Gear', 'inv.g.consumable': 'Consumables', 'inv.g.valuable': 'Valuables & money', 'inv.g.cyberware': 'Cyberware', 'inv.g.magic': 'Magic items',
+    'game.newMsg': 'New messages',
     'sys.clue': 'New clue: {x}', 'sys.item': 'Equipment: {x}',
 
     'sync.saved': 'Saved', 'sync.saving': 'Saving …', 'sync.unsaved': 'Unsaved', 'sync.offline': 'Not saved – retrying', 'sync.conflict': 'Conflict',

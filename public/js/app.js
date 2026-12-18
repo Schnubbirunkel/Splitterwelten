@@ -960,6 +960,7 @@
         <div class="scene-line" id="sceneLine"></div>
         <div class="party" id="party" hidden></div>
         <div class="log" id="log" aria-live="polite"></div>
+        <button id="newMsgBtn" class="new-msg" type="button" hidden>↓ ${esc(t('game.newMsg'))}</button>
         <div id="options" class="options" hidden></div>
         <div id="pending" class="pending"></div>
         <div id="atChips" class="at-chips" hidden></div>
@@ -993,6 +994,7 @@
       $$('[data-side]').forEach(x => x.classList.toggle('on', x.dataset.side === S.sideTab));
       renderSide(); if (S.tab === 'story') scrollLog();
     }));
+    bindLogScroll();
     const inp = $('#input');
     inp.addEventListener('keydown', e => {
       if (e.key !== 'Enter' || e.isComposing) return;
@@ -1039,6 +1041,7 @@
 
   function renderLog() {
     const el = $('#log'); if (!el) return;
+    const prevTop = el.scrollTop, prevGap = el.scrollHeight - el.scrollTop - el.clientHeight, prevCount = el.querySelectorAll('.msg').length;
     const msgs = S.campaign.messages;
     const start = Math.max(0, msgs.length - 200);
     let html = start > 0 ? `<p class="muted small center">${esc(t('game.older', { n: start }))}</p>` : '';
@@ -1051,6 +1054,13 @@
     else if (S.remoteBusy) html += `<div class="msg gm streaming" id="remoteMsg">${S.remoteText ? md(S.remoteText) : `<p class="typing"><span></span><span></span><span></span></p>`}</div>`;
     el.innerHTML = html;
     renderOptions();
+    if (!el.dataset.ready) { el.dataset.ready = '1'; jumpLog(el, el.scrollHeight); return; }
+    // Wer gerade weiter oben liest, bleibt dort; neue Nachrichten zeigt ein Knopf an
+    const lastMsg = msgs[msgs.length - 1];
+    const mineNew = lastMsg && lastMsg.id !== el.dataset.last && (lastMsg.role === 'player' || lastMsg.role === 'ooc') && (!MP() || sameId(lastMsg.by, meId()));
+    el.dataset.last = lastMsg ? lastMsg.id : '';
+    const following = Date.now() - lastSmooth < 900; // weiches Scrollen läuft noch
+    if (prevGap > LOG_NEAR && !mineNew && !following) { jumpLog(el, prevTop); if (el.querySelectorAll('.msg').length > prevCount) showNewMsg(true); return; }
     scrollLog();
   }
 
@@ -1287,10 +1297,39 @@
     gmTurn();
   }
 
+  // ---------------------------------------------------------------- Weiches Scrollen im Verlauf
+  const LOG_NEAR = 220;
+  function jumpLog(el, top) { el.scrollTo({ top, behavior: 'instant' }); }
+  /** Ziel: ganz nach unten, aber nie über den Anfang der neuesten Erzählung hinaus (damit man sie von vorn liest) */
+  function logTarget(el) {
+    const bottom = el.scrollHeight - el.clientHeight;
+    const msgs = el.querySelectorAll('.msg'); const last = msgs[msgs.length - 1];
+    if (!last || !last.classList.contains('gm')) return bottom;
+    const top = el.scrollTop + last.getBoundingClientRect().top - el.getBoundingClientRect().top - 14;
+    return Math.max(0, Math.min(bottom, top));
+  }
+  let lastSmooth = 0;
   function scrollLog(soft) {
     const el = $('#log'); if (!el) return;
-    if (soft && el.scrollHeight - el.scrollTop - el.clientHeight > 220) return;
-    el.scrollTop = el.scrollHeight;
+    if (soft && el.scrollHeight - el.scrollTop - el.clientHeight > LOG_NEAR && Date.now() - lastSmooth > 900) { showNewMsg(true); return; }
+    const target = logTarget(el);
+    if (Math.abs(target - el.scrollTop) < 2) return;
+    // Während des Streamens nur nachführen, nicht bei jedem Bild neu animieren
+    const now = Date.now();
+    if (soft && now - lastSmooth < 350 && target > el.scrollTop && target - el.scrollTop < 80) { el.scrollTo({ top: target, behavior: 'instant' }); return; }
+    lastSmooth = now;
+    el.scrollTo({ top: target, behavior: 'smooth' });
+    showNewMsg(false);
+  }
+  function showNewMsg(on) {
+    const b = $('#newMsgBtn'); const el = $('#log'); if (!b) return;
+    if (on && el) b.style.top = Math.max(60, el.offsetTop + el.clientHeight - 54) + 'px';
+    b.hidden = !on;
+  }
+  function bindLogScroll() {
+    const el = $('#log'); const b = $('#newMsgBtn'); if (!el) return;
+    el.addEventListener('scroll', () => { if (b && !b.hidden && el.scrollHeight - el.scrollTop - el.clientHeight < 60) b.hidden = true; }, { passive: true });
+    if (b) b.onclick = () => { el.scrollTo({ top: logTarget(el) > el.scrollTop ? logTarget(el) : el.scrollHeight, behavior: 'smooth' }); b.hidden = true; };
   }
 
   function updateComposer() {
