@@ -476,3 +476,25 @@ img.pt-big { display: block; width: min(360px, 100%); margin: 0 auto; border-rad
 .who-ava { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 6px; }
 body[data-theme=br] .portrait .pt-img, body[data-theme=cp] .portrait .pt-img, body[data-theme=br] .portrait .pt-add, body[data-theme=cp] .portrait .pt-add { border-radius: 0; }
 body[data-theme=cp] .portrait .pt-img { border-color: #fcee0a; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
+
+/* ---------------------------------------------------------------- Gruppenabstimmung */
+.vote-head { display: flex; align-items: center; gap: .5em; }
+.opt.vote { position: relative; }
+.opt.vote.voted { outline: 2px solid var(--brass); outline-offset: -2px; }
+.vote-count { grid-column: 2; justify-self: start; margin-top: 4px; display: inline-flex; align-items: baseline; gap: .35em; white-space: nowrap; font-size: .9em; }
+.vote-count b { font-size: 1.15em; }
+.vote-count small { opacity: .75; max-width: 14em; overflow: hidden; text-overflow: ellipsis; }
+.msg.vote-result { border-style: dashed; }
+.vote-rollers { display: flex; flex-wrap: wrap; align-items: center; gap: .4em; margin: -.15em 0 .6em 2.2em; font-size: .88em; }
+.vote-rollers .vr-label { display: inline-flex; align-items: center; gap: .3em; color: var(--ink); opacity: .85; margin-right: .2em; }
+.vote-rollers .vr-label .ic { width: 15px; height: 15px; }
+.vr { display: inline-flex; align-items: center; gap: .4em; padding: .3em .7em; border-radius: 999px; border: 1px solid var(--line); background: var(--bg2); color: var(--ink); font: inherit; cursor: pointer; }
+.vr:hover { border-color: var(--brass); }
+.vr .vr-ava { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; }
+.vr .vr-val { opacity: .75; font-variant-numeric: tabular-nums lining-nums; }
+.vr .vr-pct { font-weight: 700; font-variant-numeric: tabular-nums lining-nums; }
+.vr .vr-best { font-size: .85em; font-weight: 700; color: var(--brass); }
+.vr.best { border-color: var(--brass); box-shadow: 0 0 10px color-mix(in srgb, var(--brass) 45%, transparent); }
+.vr.picked { background: color-mix(in srgb, var(--brass) 26%, var(--bg2)); border: 2px solid var(--brass); }
+.vr.picked::before { content: '🎲'; }
+.vote-count b { font-variant-numeric: lining-nums; }

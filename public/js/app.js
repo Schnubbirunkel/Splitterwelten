@@ -786,6 +786,8 @@
   }
   /** Den Spielleiter-Zug auslösen, wenn die Runde fertig ist. Nur ein Gerät bekommt die Sperre. */
   async function maybeAdvance() {
+    // Gleichzeitig abgegebene Stimmen: die Spielleitung (Besitzer) wertet nach dem Abgleich aus
+    if (MP() && !S.busy && !S.advancing && S.view === 'game' && isOwner() && resolveVote(false)) { refreshGame(); await saveNow(); }
     if (!MP() || S.busy || S.advancing || S.view !== 'game' || !readyState()) return;
     S.advancing = true;
     let locked = false;
@@ -1007,7 +1009,7 @@
       const other = m.by !== undefined && !sameId(m.by, meId());
       const dlg = Array.isArray(m.dialog) && m.dialog.length;
       const txt = esc(m.text).replace(/\n/g, '<br>').replace(/@([\p{L}\d][\p{L}\d_-]*)/gu, '<b class="at">@$1</b>');
-      return `<div class="msg player ${other ? 'other' : ''} ${dlg ? 'dialog' : ''}"><div class="bubble">${m.name && MP() ? `<span class="who">${m.by !== undefined ? avatar(charOf(m.by), 'who-ava') : ''}${esc(m.name)}${dlg ? ` <span class="to">→ ${esc(m.dialog.join(', '))}</span>` : ''}</span>` : ''}${txt}</div></div>`;
+      return `<div class="msg player ${other ? 'other' : ''} ${dlg ? 'dialog' : ''} ${m.vote ? 'vote-result' : ''}"><div class="bubble">${m.name && MP() ? `<span class="who">${m.by !== undefined ? avatar(charOf(m.by), 'who-ava') : ''}${esc(m.name)}${dlg ? ` <span class="to">→ ${esc(m.dialog.join(', '))}</span>` : ''}</span>` : ''}${txt}</div></div>`;
     }
     if (m.role === 'ooc') {
       const gm = m.from === 'gm';
@@ -1097,7 +1099,9 @@
     // Im Gruppenspiel gelten die Vorschläge weiter, auch wenn andere schon gehandelt haben
     for (let i = msgs.length - 1; i >= 0; i--) { const m = msgs[i]; if (m.role === 'player' && !MP()) break; if (m.role === 'gm') { last = m; break; } }
     const open = blocking() || gmPendingOpen();
-    const list = last && Array.isArray(last.options) ? last.options : [];
+    const mine = MP() && last && last.optionsBy ? last.optionsBy[String(meId())] : null;
+    const voting = MP() && last && !mine && Array.isArray(last.options) && last.options.length;
+    const list = mine || (last && Array.isArray(last.options) && !voting ? last.options : []);
     if (S.busy || S.remoteBusy || open) { el.hidden = true; el.innerHTML = ''; return; }
     const dHint = dialogOpen() ? `<div class="waiting dialog-hint">${ICON_CHAT}<span>${esc(t('dlg.open'))}</span><button class="btn ghost small" id="endDlgBtn">${esc(t('dlg.end'))}</button></div>` : '';
     const bindDlg = () => { if ($('#endDlgBtn')) $('#endDlgBtn').onclick = endDialog; };
@@ -1110,6 +1114,7 @@
       bindDlg();
       return;
     }
+    if (voting && !(c.round && c.round.voteDone === last.id)) return renderVote(el, last, dHint, bindDlg);
     if (!list.length) { el.hidden = true; el.innerHTML = ''; return; }
     const L = lang();
     el.hidden = false;
@@ -1118,8 +1123,120 @@
       const tag = o.skill ? `<span class="opt-roll">${ICON_DIE}<span>${esc(ref ? ref.label : o.skill)}${ref ? ` <b>${esc(Rules.targetText(myChar(), ref, o.difficulty, o))}</b>` : ''}${o.difficulty && o.difficulty !== 'regular' ? ` · ${esc(Rules.diffText(o.difficulty, L))}` : ''}</span></span>` : '';
       return `<button class="opt ${o.skill ? 'needs-roll' : ''}" data-opt="${i}"><span class="opt-n">${i + 1}</span><span class="opt-text">${esc(o.text)}</span>${tag}</button>`;
     }).join('') + `<div class="opt-own muted small">${esc(t('opt.own'))}</div>`;
-    $$('[data-opt]', el).forEach(b => (b.onclick = () => chooseOption(last.options[+b.dataset.opt])));
+    $$('[data-opt]', el).forEach(b => (b.onclick = () => chooseOption(list[+b.dataset.opt])));
     bindDlg();
+  }
+
+  // ---------------------------------------------------------------- Abstimmung im Gruppenspiel
+  function renderVote(el, last, dHint, bindDlg) {
+    const c = S.campaign; const r = c.round || {}; const votes = r.voteMsg === last.id ? r.votes || {} : {};
+    const members = party(); const L = lang();
+    const myVote = votes[String(meId())];
+    const counts = last.options.map((_, i) => Object.values(votes).filter(v => v === i).length);
+    const nameOf = u => { const x = members.find(m => String(m.uid) === String(u)); return x ? x.ch.name || x.user : '?'; };
+    el.hidden = false;
+    el.innerHTML = dHint + `<div class="opt-head vote-head">${ICON_USERS}<span>${esc(t('vote.head', { n: Object.keys(votes).length, total: members.length }))}</span></div>` + last.options.map((o, i) => {
+      const ref = o.skill ? Rules.resolve(myChar(), o.skill, L) : null;
+      const tag = o.skill ? `<span class="opt-roll">${ICON_DIE}<span>${esc(ref ? ref.label : o.skill)}${o.difficulty && o.difficulty !== 'regular' ? ` · ${esc(Rules.diffText(o.difficulty, L))}` : ''}</span></span>` : '';
+      const who = Object.keys(votes).filter(u => votes[u] === i).map(nameOf);
+      const btn = `<button class="opt vote ${myVote === i ? 'voted' : ''} ${o.skill ? 'needs-roll' : ''}" data-vote="${i}"><span class="opt-n">${i + 1}</span><span class="opt-text">${esc(o.text)}</span>${tag}<span class="vote-count" ${counts[i] ? '' : 'hidden'} title="${esc(who.join(', '))}">${counts[i] ? `<b>${counts[i]}</b> <small>${esc(who.join(', '))}</small>` : ''}</span></button>`;
+      if (!o.skill) return btn;
+      // Wer würfelt? Werte aller Figuren, bester Wert hervorgehoben
+      const rs = rollerStats(last, i);
+      const pick = chosenRoller(last, i, rs);
+      return btn + `<div class="vote-rollers"><span class="vr-label">${ICON_DIE}${esc(t('vote.roller'))}</span>` + rs.map(x => `<button class="vr ${x.best ? 'best' : ''} ${sameId(x.uid, pick) ? 'picked' : ''}" data-roller="${i}" data-uid="${esc(String(x.uid))}" title="${esc(t('vote.chance', { p: x.pct }))}">${avatar(x.ch, 'vr-ava')}<span class="vr-name">${esc(x.ch.name || x.user)}</span><span class="vr-val">${esc(x.text)}</span><span class="vr-pct">${x.pct}%</span>${x.best ? `<span class="vr-best">★ ${esc(t('vote.best'))}</span>` : ''}</button>`).join('') + `</div>`;
+    }).join('') + `<div class="opt-own muted small">${esc(t('vote.hint'))}</div>` + (isOwner() && Object.keys(votes).length ? `<button class="btn ghost small" id="voteNow">${esc(t('vote.now'))}</button>` : '');
+    $$('[data-vote]', el).forEach(b => (b.onclick = () => castVote(last, +b.dataset.vote)));
+    $$('[data-roller]', el).forEach(b => (b.onclick = () => pickRoller(last, +b.dataset.roller, b.dataset.uid)));
+    if ($('#voteNow')) $('#voteNow').onclick = () => { if (resolveVote(true)) { refreshGame(); saveNow().then(maybeAdvance); } };
+    bindDlg();
+  }
+  /** Erfolgschance je Figur für eine Option (simuliert, ohne die Figur zu verändern) */
+  const rollerCache = new Map();
+  function rollerStats(last, i) {
+    const o = last.options[i]; const L = lang();
+    const rows = party().map(x => {
+      const ref = Rules.resolve(x.ch, o.skill, L);
+      const key = [last.id, i, x.uid, ref ? ref.value : '-', JSON.stringify(x.ch.stats || {})].join('|');
+      let pct = rollerCache.get(key);
+      if (pct === undefined) {
+        pct = 0;
+        if (ref) {
+          // fester Startwert, damit alle Spieler dieselbe Zahl sehen
+          const N = 600; let ok = 0; let seed = 0x5eed1234;
+          Dice.setRng(() => { seed = (seed + 0x6d2b79f5) | 0; let z = seed; z = Math.imul(z ^ (z >>> 15), z | 1); z ^= z + Math.imul(z ^ (z >>> 7), z | 61); return ((z ^ (z >>> 14)) >>> 0) / 4294967296; });
+          try { for (let k = 0; k < N; k++) {
+            const tmp = JSON.parse(JSON.stringify(x.ch));
+            const r = Rules.check(tmp, { ref: Rules.resolve(tmp, o.skill, L), difficulty: o.difficulty || 'regular', dc: o.dc, modifier: o.modifier, advantage: o.advantage, disadvantage: o.disadvantage }, L);
+            if (r && r.success) ok++;
+          } } finally { Dice.setRng(null); }
+          pct = Math.round((ok / N) * 100);
+        }
+        rollerCache.set(key, pct);
+      }
+      return { uid: x.uid, ch: x.ch, user: x.user, pct, value: ref ? ref.value : -Infinity, text: ref ? Rules.targetText(x.ch, ref, o.difficulty, o) : '–' };
+    });
+    const top = Math.max(...rows.map(r => r.pct * 1000 + (Number.isFinite(r.value) ? r.value : 0)));
+    rows.forEach(r => (r.best = rows.length > 1 && r.pct * 1000 + (Number.isFinite(r.value) ? r.value : 0) === top));
+    return rows;
+  }
+  function chosenRoller(last, i, rs) {
+    const r = S.campaign.round || {};
+    const set = r.voteMsg === last.id && r.rollers ? r.rollers[i] : undefined;
+    if (set !== undefined && rs.some(x => sameId(x.uid, set))) return set;
+    const best = rs.find(x => x.best) || rs[0];
+    return best ? best.uid : undefined;
+  }
+  function pickRoller(last, i, u) {
+    if (S.busy || blocking()) return;
+    const c = S.campaign;
+    c.round = c.round || { actions: {} }; c.round.actions = c.round.actions || {};
+    if (c.round.voteMsg !== last.id) { c.round.voteMsg = last.id; c.round.votes = {}; c.round.rollers = {}; }
+    c.round.rollers = c.round.rollers || {};
+    const m = party().find(x => String(x.uid) === String(u));
+    c.round.rollers[i] = m ? m.uid : u;
+    refreshGame();
+    saveNow();
+  }
+  function castVote(last, i) {
+    if (S.busy || blocking()) return;
+    const c = S.campaign;
+    c.round = c.round || { actions: {} }; c.round.actions = c.round.actions || {};
+    if (c.round.voteMsg !== last.id) { c.round.voteMsg = last.id; c.round.votes = {}; c.round.rollers = {}; }
+    c.round.votes = c.round.votes || {};
+    c.round.votes[String(meId())] = i;
+    const done = resolveVote(false);
+    refreshGame();
+    saveNow().then(() => { if (done) maybeAdvance(); });
+  }
+  /** Abstimmung auswerten, sobald alle abgestimmt oder selbst gehandelt haben. Gleichstand: Zufall. */
+  function resolveVote(force) {
+    const c = S.campaign; const r = c.round; if (!r || !r.votes || !r.voteMsg) return false;
+    const last = c.messages.find(m => m.id === r.voteMsg);
+    if (!last || !Array.isArray(last.options) || r.voteDone === last.id) return false;
+    r.actions = r.actions || {};
+    const members = party();
+    const ids = Object.keys(r.votes).filter(u => members.some(m => String(m.uid) === u));
+    if (!ids.length) return false;
+    const allIn = members.every(x => r.votes[String(x.uid)] !== undefined || r.actions[String(x.uid)]);
+    if (!allIn && !force) return false;
+    const counts = last.options.map((_, i) => ids.filter(u => r.votes[u] === i).length);
+    const max = Math.max(...counts);
+    const top = counts.map((n, i) => (n === max ? i : -1)).filter(i => i >= 0);
+    const win = top[Math.floor(Math.random() * top.length)];
+    const o = last.options[win];
+    const voters = ids.filter(u => r.votes[u] === win);
+    let actor = members.find(m => String(m.uid) === voters[Math.floor(Math.random() * voters.length)]) || members[0];
+    if (o.skill) { const pick = chosenRoller(last, win, rollerStats(last, win)); actor = members.find(m => sameId(m.uid, pick)) || actor; }
+    const tie = top.length > 1;
+    const de = narrLang() !== 'en';
+    const text = de ? `Die Gruppe hat abgestimmt (${tie ? `Gleichstand mit je ${max} Stimme${max === 1 ? '' : 'n'} – der Zufall hat entschieden` : `${max} von ${ids.length} Stimme${ids.length === 1 ? '' : 'n'}`}): ${o.text}${o.skill ? ` – ${actor.ch.name} übernimmt das.` : ''}`
+      : `The group voted (${tie ? `a tie at ${max} vote${max === 1 ? '' : 's'} each – chance decided` : `${max} of ${ids.length} vote${ids.length === 1 ? '' : 's'}`}): ${o.text}${o.skill ? ` – ${actor.ch.name} takes care of it.` : ''}`;
+    r.voteDone = last.id;
+    pushMsg('player', text, { by: actor.uid, name: t('vote.group'), vote: { index: win, counts, tie } });
+    for (const u of ids) r.actions[u] = r.actions[u] || Date.now();
+    if (o.skill) c.pending.push({ id: uid(), cmd: { cmd: 'check', skill: o.skill, difficulty: o.difficulty || 'regular', dc: o.dc, modifier: o.modifier, advantage: o.advantage, disadvantage: o.disadvantage, reason: o.text }, state: 'open', fromOption: true, who: actor.uid });
+    return true;
   }
 
   function chooseOption(o) {
@@ -1136,6 +1253,7 @@
       c.round = c.round || { actions: {} }; c.round.actions = c.round.actions || {};
       c.round.actions[String(meId())] = Date.now();
       if (check) c.pending.push({ id: uid(), cmd: check, state: 'open', fromOption: true, who: meId() });
+      resolveVote(false);
       renderLog(); renderPending(); renderParty();
       if (check && S.settings.ui.autoRoll) autoResolve();
       saveNow().then(maybeAdvance);
@@ -1348,7 +1466,10 @@
               .map(o => (typeof o === 'string' ? { text: o } : o)).filter(o => o && o.text)
               .slice(0, 4).map(o => ({ text: String(o.text).slice(0, 160), skill: o.skill ? String(o.skill).slice(0, 60) : '', difficulty: o.difficulty || '', dc: o.dc | 0 || undefined, modifier: o.modifier, advantage: !!o.advantage, disadvantage: !!o.disadvantage }));
             const gmMsg = [...c.messages].reverse().find(m => m.role === 'gm');
-            if (gmMsg && list.length) gmMsg.options = list;
+            if (gmMsg && list.length) {
+              if (MP() && (cmd.who || cmd.character) && !cmd.vote && who !== undefined) { gmMsg.optionsBy = gmMsg.optionsBy || {}; gmMsg.optionsBy[String(who)] = list; }
+              else { gmMsg.options = list; if (MP()) gmMsg.vote = true; }
+            }
             break;
           }
           case 'spend': {

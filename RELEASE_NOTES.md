@@ -1,3 +1,3 @@
-- Charakterbild: Im Charakterbogen kannst du jetzt ein eigenes Bild für deine Figur hochladen (Feld links neben dem Namen). Es wird automatisch quadratisch zugeschnitten und klein gespeichert, damit Speichern schnell bleibt.
-- Antippen zeigt das Bild groß, mit ✎ tauschst du es aus, mit ✕ entfernst du es.
-- Im Mehrspieler sehen alle die Bilder: in der Leiste mit den Mitspielern und neben den Namen im Verlauf.
+- Mehrspieler: Die KI gibt jeder Figur eigene Vorschläge, passend zu ihrer Lage und ihren Fähigkeiten.
+- Gruppenentscheidungen werden abgestimmt: Jeder tippt eine Option an und sieht, wer wofür gestimmt hat. Die Mehrheit gewinnt, bei Gleichstand entscheidet der Zufall. Der Kampagnen-Ersteller kann vorzeitig auswerten.
+- Braucht eine Option eine Probe, wählt ihr, wer würfelt. Für jede Figur stehen Wert und ungefähre Erfolgschance daneben, die Figur mit dem besten Wert ist mit ★ markiert und vorausgewählt.

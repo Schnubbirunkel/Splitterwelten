@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "Upload your own character portrait on the character sheet; in multiplayer everyone sees it."
-    de_DE: "Eigenes Charakterbild im Charakterbogen hochladen; im Mehrspieler sehen es alle."
+    en_US: "Multiplayer: personal options per character, group votes with random tie-break, choose who rolls (best value highlighted)."
+    de_DE: "Mehrspieler: eigene Vorschläge pro Figur, Abstimmungen mit Zufallsentscheid bei Gleichstand, auswählbar wer würfelt (bester Wert markiert)."
