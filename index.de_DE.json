@@ -2,8 +2,8 @@
   "apps": [
     {
       "id": "io.github.schnubbirunkel.splitterwelten",
-      "title": "Splitterwelten",
-      "tagline": "Solo-Rollenspiel mit KI-Spielleitung und echter Regel-Engine"
+      "tagline": "Solo-Rollenspiel mit KI-Spielleitung und echter Regel-Engine",
+      "title": "Splitterwelten"
     }
   ]
 }

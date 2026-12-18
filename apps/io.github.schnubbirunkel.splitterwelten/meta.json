@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "Multiplayer: personal options per character, group votes with random tie-break, choose who rolls (best value highlighted).",
+  "release_note": "Second AI (world master) creates the world and keeps a wiki on the server; game master plans two steps ahead.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62630069,
-    "arm64": 62275292
+    "amd64": 62638086,
+    "arm64": 62283322
   }
 }
