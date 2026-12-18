@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "Delta Green: the rolling video distortion and scanlines now stay behind the text and the paper sheets.",
+  "release_note": "All theme animations and decorations now stay in the background, behind text, paper, cards and options.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62587983,
-    "arm64": 62233221
+    "amd64": 62587981,
+    "arm64": 62233212
   }
 }
