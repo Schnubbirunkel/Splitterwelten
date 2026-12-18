@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "New rule system: Cyberpunk style (stat + skill + d10 vs DV, exploding 10s, ten roles, armor, luck, humanity) with its own animated hazard-yellow neon theme.",
+  "release_note": "Upload your own character portrait on the character sheet; in multiplayer everyone sees it.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62625059,
-    "arm64": 62270296
+    "amd64": 62626819,
+    "arm64": 62272049
   }
 }
