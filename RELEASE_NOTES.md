@@ -1,6 +1,9 @@
-- Cthulhu-Regeln nach dem Grundregelwerk: Fertigkeitsliste mit den offiziellen Bezeichnungen und Grundchancen (inkl. Nah-/Fernkampf-Spezialisierungen und seltener Fertigkeiten), 28 Beispielberufe mit Finanzkraft-Spanne und Berufspunkten.
-- Charaktererschaffung: Alterseinflüsse (Abzüge, BI-Verbesserungsproben, Bewegungsweite), Berufs- und Hobbypunkte automatisch verteilt oder selbst verteilen mit Regelprüfung.
-- Entwicklung: kein Haken bei Bonuswürfeln oder verlorenem Kräftemessen, Fertigkeiten können über 99 steigen, Glück erholt sich am Sitzungsende.
-- Kampf: Ausweichen oder Gegenschlag gegen Nahkampfangriffe, In Deckung werfen gegen Feuerwaffen, Gleichstand-Regeln, Gegentreffer, extremer Schaden und durchdringende Waffen.
-- Wunden: Schwere Wunde, Sterben, Tod erst bei Schaden über dem TP-Maximum, wöchentliche Genesungsproben.
-- Geistige Gesundheit: Anfälle von Wahnsinn, unterschwelliger Irrsinn, „Mit dem Grauen leben“, Cthulhu-Mythos durch Verrücktheit, Stabilitätsbelohnungen. Magiepunkte werden verbraucht.
+- Alle Regelsysteme folgen jetzt ihren Regelwerken (Mechanik wie im Buch, Texte in eigenen Worten).
+- Delta Green nach dem Agent's Handbook: Berufe mit Wahl- und 8 Bonusfertigkeiten, Willenskraft mit Nervenzusammenbruch und Kollaps, Steigerung bei misslungenen Proben, Abhärtung, Bindungen opfern oder Wahnsinn verdrängen, akute Episoden, Ausweichen/Gegenwehr, Panzerung, Tödlichkeit, kritische Treffer mit doppeltem Schaden.
+- Blade Runner nach dem Regelbuch: Archetypen, Dienstjahre, Beförderungs- und Menschlichkeitspunkte, Stressfaktor, kritische Verletzungen, gegnerische Angriffe, Panzerungswurf, Ruhephasen.
+- Cyberpunk auf 2020-Regeln umgestellt: 9 Werte inkl. Attraktivität und Bewegung, rund 95 Fertigkeiten mit IP-Steigerung, 10 Rollen mit Spezialfähigkeit, 40-Punkte-Schadensleiste, Trefferzonen mit Panzerung je Körperteil, Körpertyp-Modifikator, Kopftreffer doppelt, verlorene Gliedmaßen, Betäubungs- und Todeswürfe. Bestehende Cyberpunk-Figuren werden automatisch umgewandelt.
+- D&D nach den DM-Grundregeln: 163 Monster mit Werten, Begegnungsschwierigkeit nach Gruppengröße, Gegner-TP werden mitgezählt, EP nach Sieg automatisch, Stufenaufstieg jetzt nur noch über EP, kritische Treffer würfeln doppelte Schadenswürfel.
+- DSA5 nach dem Regelwerk: Spezies (Mensch, Elf, Halbelf, Zwerg) mit Kultur, 26 Professionen aus dem Buch, Kampftechniken mit AT/PA/FK, Rüstungsschutz und Belastung, Schildparade, Schmerzstufen, Sterben und Stabilisieren, Bestätigungswürfe bei 1 und 20, Schicksalspunkte (neu würfeln oder QS +1), Zauber und Liturgien mit eigenem Fertigkeitswert (halbe Kosten bei Misslingen), Regeneration, Steigern mit Abenteuerpunkten nach Steigerungsfaktor. Bestehende DSA-Figuren werden automatisch umgestellt.
+- Musik-Player: kleines Symbol oben links öffnet den ausgeblendeten Player wieder (Maus darüber oder Tippen).
+- Nach deiner Eingabe springt der Verlauf an den Anfang der neuen Antwort statt ans Ende.
+- Store-Eintrag repariert.
