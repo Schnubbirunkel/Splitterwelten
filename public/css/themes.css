@@ -518,3 +518,16 @@ body[data-theme=dnd] .opt { transition: transform .2s, box-shadow .2s; } body[da
   body[data-theme=dnd] #fx .fx4 { width: 300px; height: 300px; left: calc(50% - 150px); }
   body[data-theme=dnd] #fx .fx5 { background-size: 300px 254px; }
 }
+
+/* ---------------------------------------------------------------- Tab-Leiste innerhalb der Zierrahmen (DSA, D&D) */
+body[data-theme=dsa] .side-tabs { margin: 10px 10px 0; }
+body[data-theme=dnd] .side-tabs { margin: 13px 13px 0; }
+body[data-theme=dsa] .side-tabs button, body[data-theme=dnd] .side-tabs button { min-height: 42px; }
+body[data-theme=dsa] .side-tabs button.on, body[data-theme=dnd] .side-tabs button.on { margin-bottom: -1px; }
+
+/* ---------------------------------------------------------------- Viele Tabs (Zauber, Chat): Platz nach Textbreite, kleiner, notfalls wischen */
+.side-tabs { overflow-x: auto; scrollbar-width: none; }
+.side-tabs::-webkit-scrollbar { display: none; }
+.side-tabs button { white-space: nowrap; padding: 0 8px; flex: 1 0 auto; }
+body .side-tabs:has(> button:nth-child(5)) button { padding: 0 6px; letter-spacing: .02em; font-size: 13.5px; }
+body .side-tabs:has(> button:nth-child(6)) button { padding: 0 5px; letter-spacing: 0; font-size: 12.5px; }
