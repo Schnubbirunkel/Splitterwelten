@@ -421,6 +421,17 @@ Page object: ${WIKI_PAGE_SCHEMA}` },
     return { title: str(j.title, 120), secret: str(j.secret, 4000), pages, remove: arr(j.remove).map(wikiSlug).filter(Boolean), events: arr(j.events).slice(0, 5), directives: arr(j.directives).slice(0, 4) };
   }
 
+  /** Inventar: feste Gegenstände mit Werten, die die Engine verwaltet */
+  function inventoryRules(c) {
+    return `INVENTORY (managed by the rules engine – the "Inventory" in the state is authoritative and persists)
+- Characters own exactly what the inventory lists, with the listed values. Never let items silently appear, vanish or change in the narration: whenever the story gives, takes, buys, sells, uses up, breaks or loses an item, send the matching command.
+- {"cmd":"item_add","item":"<name>","type":"weapon|armor|gear|consumable|valuable|cyberware|magic","qty":1,"damage":"<dice, weapons only, e.g. 1d8>","skill":"<weapon skill>","bonus":0,"defense":0,"note":"<short description>"}  (money as type "valuable" with qty, e.g. "Goldstücke", qty 25)
+- {"cmd":"item_remove","item":"<name>","qty":<number, omit for all>}
+- {"cmd":"item_update","item":"<exact inventory name>","add_bonus":1,"add_damage":1,"add_defense":1,"damage":"<new dice>","new_name":"<new name>","note":"<what happened, e.g. sharpened by the smith>"}  – use this whenever an item is improved or changed: a smith sharpens or reforges a weapon (add_bonus and/or add_damage +1), an enchantment, a better armor fitting (add_defense +1), repairs, or damage to the item (negative values). Only send the fields that change. Improvements need a reason in the story (work, payment, time) and are usually +1, rarely +2.
+- {"cmd":"equip","item":"<name>"} / {"cmd":"equip","item":"<name>","equipped":false}
+- The engine automatically adds an equipped weapon's hit bonus to attack checks, rolls its damage on a hit ("Damage with …" in the ENGINE report – use that number to judge the effect on the target), and adds armor/shield defense when enemies attack. Reflect better gear in the narration.`;
+  }
+
   /** Regeln für die Spielleitung: Vorausplanung und Zusammenarbeit mit der Welt-KI */
   function planRules(c, hasWiki) {
     return `PLANNING (mandatory every turn)
@@ -525,8 +536,8 @@ ${transcript}
     }
   }
 
-  const KNOWN = ['check', 'opposed', 'sanity', 'damage', 'heal', 'item_add', 'item_remove', 'clue', 'npc', 'scene', 'mythos', 'condition', 'note', 'options', 'attack', 'spend', 'spell_add', 'rest', 'humanity'];
-  const ALIASES = { roll: 'check', skill_check: 'check', test: 'check', san: 'sanity', sanity_check: 'sanity', hurt: 'damage', add_item: 'item_add', remove_item: 'item_remove', additem: 'item_add', keeper_note: 'note', handler_note: 'note', location: 'scene', unnatural: 'mythos', choices: 'options', option: 'options', suggestions: 'options', enemy_attack: 'attack', npc_attack: 'attack', asp: 'spend', kap: 'spend', learn_spell: 'spell_add', add_spell: 'spell_add', spell: 'spell_add', long_rest: 'rest' };
+  const KNOWN = ['check', 'opposed', 'sanity', 'damage', 'heal', 'item_add', 'item_remove', 'item_update', 'equip', 'clue', 'npc', 'scene', 'mythos', 'condition', 'note', 'options', 'attack', 'spend', 'spell_add', 'rest', 'humanity'];
+  const ALIASES = { roll: 'check', skill_check: 'check', test: 'check', san: 'sanity', sanity_check: 'sanity', hurt: 'damage', add_item: 'item_add', remove_item: 'item_remove', additem: 'item_add', keeper_note: 'note', handler_note: 'note', location: 'scene', unnatural: 'mythos', choices: 'options', option: 'options', suggestions: 'options', enemy_attack: 'attack', improve_item: 'item_update', upgrade_item: 'item_update', item_improve: 'item_update', item_upgrade: 'item_update', modify_item: 'item_update', item_modify: 'item_update', item_change: 'item_update', update_item: 'item_update', repair_item: 'item_update', item_equip: 'equip', equip_item: 'equip', npc_attack: 'attack', asp: 'spend', kap: 'spend', learn_spell: 'spell_add', add_spell: 'spell_add', spell: 'spell_add', long_rest: 'rest' };
 
   function parse(raw) {
     let t = stripThink(String(raw || ''));
@@ -556,6 +567,7 @@ ${transcript}
     opts = opts || {};
     const msgs = [{ role: 'system', content: c.system === 'br' ? noirPrompt(c) : c.system === 'cp' ? cyberPrompt(c) : Rules.isFantasy(c.system) ? fantasyPrompt(c) : systemPrompt(c) }, { role: 'system', content: stateMessage(c, opts.wiki) }];
     if (!opts.noPlan) msgs[0].content += '\n\n' + planRules(c, Array.isArray(opts.wiki) && opts.wiki.length > 0);
+    msgs[0].content += '\n\n' + inventoryRules(c);
     const group = Object.keys(c.players || {}).length > 0;
     const gr = groupRules(c);
     if (gr) msgs[0].content += '\n\n' + gr;

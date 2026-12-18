@@ -519,3 +519,33 @@ body[data-theme=cp] .portrait .pt-img { border-color: #fcee0a; clip-path: polygo
 .wiki-dirs { margin: 8px 0; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; font-size: .9em; }
 .wiki-dirs ul { margin: 4px 0 6px 1.1em; padding: 0; }
 .wiki-toggle { margin-top: 6px; }
+
+/* ---------------------------------------------------------------- Inventar */
+.inv2 { margin-bottom: 8px; }
+.inv-kind { font-size: .72em; letter-spacing: .08em; text-transform: uppercase; opacity: .7; margin: 8px 0 3px; }
+.inv-list { list-style: none; padding: 0; margin: 0; }
+.inv-item { border: 1px solid var(--line); border-radius: 8px; margin: 4px 0; background: color-mix(in srgb, var(--bg2) 70%, transparent); }
+.inv-item.open { border-color: color-mix(in srgb, var(--brass) 55%, var(--line)); }
+.inv-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 6px 8px; cursor: pointer; }
+.inv-row.equipped { box-shadow: inset 3px 0 0 var(--brass); }
+.inv-ico { width: 1.3em; text-align: center; opacity: .85; }
+.inv-name { flex: 1 1 8em; min-width: 0; }
+.inv-qty { font-variant-numeric: tabular-nums lining-nums; opacity: .8; }
+.inv-up { color: #6fbf73; font-size: .8em; }
+.inv-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.ic-chip { display: inline-block; line-height: 1.5; min-height: 0; font-size: .78em; padding: 0 7px; border-radius: 99px; border: 1px solid var(--line); white-space: nowrap; font-variant-numeric: lining-nums; }
+.ic-chip.dmg { border-color: color-mix(in srgb, #c0503f 60%, var(--line)); }
+.ic-chip.up { border-color: #5fa863; color: inherit; background: color-mix(in srgb, #5fa863 16%, transparent); }
+.ic-chip.down { border-color: #b4423a; background: color-mix(in srgb, #b4423a 14%, transparent); }
+.ic-chip.skill { opacity: .7; }
+.inv-eq { font: inherit; font-size: .78em; line-height: 1.5; min-height: 0; width: auto; padding: 1px 9px; border-radius: 99px; border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; }
+.inv-eq.on { border-color: var(--brass); background: color-mix(in srgb, var(--brass) 22%, transparent); }
+.inv-detail { padding: 2px 10px 8px 34px; font-size: .9em; }
+.inv-detail p { margin: .3em 0; }
+.inv-mods { list-style: none; padding: 0; margin: 4px 0 6px; }
+.inv-mods li { color: color-mix(in srgb, #5fa863 70%, var(--ink)); padding: 2px 0; border: 0; display: block; }
+.inv-edit { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px 8px; padding: 6px 10px 10px; font-size: .85em; }
+.inv-edit label { display: grid; gap: 2px; }
+.inv-edit .wide { grid-column: 1 / -1; }
+.inv-edit input, .inv-edit select { width: 100%; }
+.wpn-tag { font-size: .85em; padding: 0 7px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--brass) 60%, var(--line)); white-space: nowrap; }

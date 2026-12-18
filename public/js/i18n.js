@@ -58,6 +58,11 @@
 
     'dice.expr': 'Würfelausdruck', 'dice.private': 'Diese Würfe gehen nicht an die KI. Proben über den Bogen dagegen schon.', 'dice.log': 'Würfelprotokoll', 'dice.manual': 'Freier Wurf', 'dice.bad': 'Ungültige Würfelnotation',
 
+    'sys.itemLess': '{x}: noch {n}', 'sys.itemGone': 'Abgegeben/verbraucht: {x}', 'sys.itemUp': 'Gegenstand verändert: {x}', 'sys.itemUsed': 'Benutzt: {x} (noch {n})',
+    'inv.damage': 'Schaden', 'inv.dmgBonus': 'Schadensbonus', 'inv.bonus': 'Trefferbonus', 'inv.hit': 'Treffen', 'inv.defense': 'Abwehr/Rüstung', 'inv.def': 'Abwehr', 'inv.skill': 'Fertigkeit', 'inv.name': 'Name', 'inv.type': 'Art', 'inv.qty': 'Menge', 'inv.notes': 'Notiz',
+    'inv.equip': 'Ausrüsten', 'inv.unequip': 'Ablegen', 'inv.equipped': 'Ausgerüstet', 'inv.use': 'Benutzen', 'inv.edit': 'Bearbeiten', 'inv.improved': 'Verbessert oder verändert', 'inv.noMods': 'Noch nicht verändert.', 'inv.empty': 'Noch nichts im Gepäck.',
+    'inv.t.weapon': 'Waffe', 'inv.t.armor': 'Rüstung/Schild', 'inv.t.gear': 'Ausrüstung', 'inv.t.consumable': 'Verbrauchsgut', 'inv.t.valuable': 'Wertsache/Geld', 'inv.t.cyberware': 'Cyberware', 'inv.t.magic': 'Magisch',
+    'inv.g.weapon': 'Waffen', 'inv.g.armor': 'Rüstung & Schilde', 'inv.g.gear': 'Ausrüstung', 'inv.g.consumable': 'Verbrauchsgüter', 'inv.g.valuable': 'Wertsachen & Geld', 'inv.g.cyberware': 'Cyberware', 'inv.g.magic': 'Magische Gegenstände',
     'sys.clue': 'Neuer Hinweis: {x}', 'sys.item': 'Ausrüstung: {x}',
 
     'sync.saved': 'Gespeichert', 'sync.saving': 'Speichert …', 'sync.unsaved': 'Ungespeichert', 'sync.offline': 'Nicht gespeichert – erneuter Versuch', 'sync.conflict': 'Konflikt',
@@ -207,6 +212,11 @@
 
     'dice.expr': 'Dice expression', 'dice.private': 'These rolls are not sent to the AI. Rolls from the sheet are.', 'dice.log': 'Roll log', 'dice.manual': 'Free roll', 'dice.bad': 'Invalid dice notation',
 
+    'sys.itemLess': '{x}: {n} left', 'sys.itemGone': 'Given away/used up: {x}', 'sys.itemUp': 'Item changed: {x}', 'sys.itemUsed': 'Used: {x} ({n} left)',
+    'inv.damage': 'Damage', 'inv.dmgBonus': 'Damage bonus', 'inv.bonus': 'To-hit bonus', 'inv.hit': 'Hit', 'inv.defense': 'Defense/armor', 'inv.def': 'Defense', 'inv.skill': 'Skill', 'inv.name': 'Name', 'inv.type': 'Type', 'inv.qty': 'Quantity', 'inv.notes': 'Note',
+    'inv.equip': 'Equip', 'inv.unequip': 'Unequip', 'inv.equipped': 'Equipped', 'inv.use': 'Use', 'inv.edit': 'Edit', 'inv.improved': 'Improved or changed', 'inv.noMods': 'Not changed yet.', 'inv.empty': 'Nothing in the pack yet.',
+    'inv.t.weapon': 'Weapon', 'inv.t.armor': 'Armor/shield', 'inv.t.gear': 'Gear', 'inv.t.consumable': 'Consumable', 'inv.t.valuable': 'Valuable/money', 'inv.t.cyberware': 'Cyberware', 'inv.t.magic': 'Magic',
+    'inv.g.weapon': 'Weapons', 'inv.g.armor': 'Armor & shields', 'inv.g.gear': 'Gear', 'inv.g.consumable': 'Consumables', 'inv.g.valuable': 'Valuables & money', 'inv.g.cyberware': 'Cyberware', 'inv.g.magic': 'Magic items',
     'sys.clue': 'New clue: {x}', 'sys.item': 'Equipment: {x}',
 
     'sync.saved': 'Saved', 'sync.saving': 'Saving …', 'sync.unsaved': 'Unsaved', 'sync.offline': 'Not saved – retrying', 'sync.conflict': 'Conflict',

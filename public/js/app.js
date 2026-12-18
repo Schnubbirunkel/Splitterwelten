@@ -626,6 +626,8 @@
   function migrate(c) {
     c.notes = c.notes || []; c.clues = c.clues || []; c.npcs = c.npcs || []; c.pending = c.pending || []; c.rollLog = c.rollLog || []; c.messages = c.messages || [];
     c.scene = c.scene || {}; c.settings = c.settings || { narrLang: 'de' };
+    if (c.character) Rules.migrateInventory(c.character);
+    Object.values(c.players || {}).forEach(p => p && p.character && Rules.migrateInventory(p.character));
     return c;
   }
 
@@ -992,7 +994,18 @@
       renderSide(); if (S.tab === 'story') scrollLog();
     }));
     const inp = $('#input');
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia('(pointer:fine)').matches) { e.preventDefault(); $('#composer').requestSubmit(); } });
+    inp.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      // Strg/Cmd + Enter: Zeilenumbruch (wie Umschalt + Enter)
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const a = inp.selectionStart, b = inp.selectionEnd;
+        inp.setRangeText('\n', a, b, 'end');
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        return;
+      }
+      if (!e.shiftKey && window.matchMedia('(pointer:fine)').matches) { e.preventDefault(); $('#composer').requestSubmit(); }
+    });
     inp.addEventListener('input', () => { updateComposer(); inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 200) + 'px'; });
     $('#composer').onsubmit = e => { e.preventDefault(); sendPlayer(); };
     $('#stopBtn').onclick = () => { if (S.abort) S.abort.abort(); };
@@ -1515,6 +1528,17 @@
     }
   }
 
+  /** Text für eine Gegenstandsänderung, z. B. „Langschwert (geschliffen): Treffen +0 → +1“ */
+  function itemChangeText(r, L) {
+    const de = L !== 'en'; const a = r.change.from, b = r.change.to; const bits = [];
+    if (a.name !== b.name) bits.push(`${a.name} → ${b.name}`);
+    if (a.bonus !== b.bonus) bits.push(`${de ? 'Treffen' : 'to hit'} ${Rules.signed(a.bonus)} → ${Rules.signed(b.bonus)}`);
+    if (a.dmgBonus !== b.dmgBonus) bits.push(`${de ? 'Schaden' : 'damage'} ${Rules.signed(a.dmgBonus)} → ${Rules.signed(b.dmgBonus)}`);
+    if (a.damage !== b.damage) bits.push(`${de ? 'Schadenswürfel' : 'damage dice'} ${a.damage || '–'} → ${b.damage || '–'}`);
+    if (a.defense !== b.defense) bits.push(`${de ? 'Abwehr' : 'defense'} ${Rules.signed(a.defense)} → ${Rules.signed(b.defense)}`);
+    return `${b.name}${r.change.note ? ' (' + r.change.note + ')' : ''}: ${bits.join(', ') || (de ? 'verändert' : 'changed')}`;
+  }
+
   // ---------------------------------------------------------------- Befehle der KI anwenden
   function applyCommands(cmds) {
     const c = S.campaign; const L = narrLang();
@@ -1585,8 +1609,31 @@
             if (!r.error) { const line = tag(`${L === 'de' ? 'Menschlichkeit' : 'Humanity'}${cmd.source ? ' (' + cmd.source + ')' : ''}: −${r.amount} → ${r.after}/${ch.hum.max}${r.effects.length ? ' ⇒ ' + r.effects.map(e => Rules.effectText(e, L).toUpperCase()).join(', ') : ''}`); engineLines.push(line); logRoll(line); }
             break;
           }
-          case 'item_add': if (cmd.item && !ch.inventory.includes(cmd.item)) { ch.inventory.push(String(cmd.item).slice(0, 80)); pushMsg('sys', t('sys.item', { x: cmd.item })); } break;
-          case 'item_remove': { const i = ch.inventory.findIndex(x => x.toLowerCase() === String(cmd.item || '').toLowerCase()); if (i >= 0) ch.inventory.splice(i, 1); break; }
+          case 'item_add': {
+            const name = cmd.item || cmd.name; if (!name) break;
+            const had = Rules.findItem(ch, name); const before = had ? had.qty : 0;
+            const it = Rules.addItem(ch, Object.assign({}, cmd, { name }));
+            if (it && (!had || it.qty !== before)) pushMsg('sys', tag(t('sys.item', { x: Rules.itemText(it, L) })));
+            break;
+          }
+          case 'item_remove': {
+            const r = Rules.removeItem(ch, cmd.item || cmd.name, cmd.qty || cmd.amount);
+            if (r) pushMsg('sys', tag(t(r.left ? 'sys.itemLess' : 'sys.itemGone', { x: r.item.name, n: r.left })));
+            break;
+          }
+          case 'item_update': {
+            const r = Rules.updateItem(ch, cmd);
+            if (r) {
+              const line = tag(itemChangeText(r, L));
+              engineLines.push(line); logRoll(line);
+            }
+            break;
+          }
+          case 'equip': {
+            const it = Rules.findItem(ch, cmd.item || cmd.name);
+            if (it) { it.equipped = cmd.equipped !== false && cmd.unequip !== true; if (it.equipped && it.type === 'weapon') ch.inventory.forEach(x => { if (x !== it && x.type === 'weapon' && x.skill === it.skill) x.equipped = false; }); }
+            break;
+          }
           case 'clue': if (cmd.text && !c.clues.some(x => x.text === cmd.text)) { c.clues.push({ text: String(cmd.text).slice(0, 400), t: Date.now() }); pushMsg('sys', t('sys.clue', { x: cmd.text })); } break;
           case 'npc': if (cmd.name && !(MP() && Keeper.isPcName(c, cmd.name))) {
             const n = c.npcs.find(x => x.name.toLowerCase() === String(cmd.name).toLowerCase());
@@ -1636,7 +1683,8 @@
       return `${head}${dmg}`;
     }
     const ref = Rules.resolve(ch, p.chosen || cmd.skill, L);
-    const name = ref ? `${esc(ref.label)} <span class="pct">${esc(Rules.targetText(ch, ref, cmd.difficulty, cmd))}</span>` : `<span class="unknown">${esc(cmd.skill || '?')}</span>`;
+    const wpn = ref && cmd.cmd !== 'attack' ? Rules.weaponFor(ch, ref, cmd.item || cmd.weapon) : null;
+    const name = ref ? `${esc(ref.label)}${wpn ? ` <span class="wpn-tag">⚔ ${esc(wpn.name)}</span>` : ''} <span class="pct">${esc(Rules.targetText(ch, ref, cmd.difficulty, cmd))}</span>` : `<span class="unknown">${esc(cmd.skill || '?')}</span>`;
     const diff = cmd.difficulty && cmd.difficulty !== 'regular' ? ` · ${esc(Rules.diffText(cmd.difficulty, L))}` : '';
     let bp = '';
     if (ch.system === 'dnd') bp = (cmd.advantage || (cmd.bonus | 0) > 0) ? ` · ${esc(t('roll.adv'))}` : (cmd.disadvantage || (cmd.penalty | 0) > 0) ? ` · ${esc(t('roll.dis'))}` : '';
@@ -1791,6 +1839,11 @@
     if (!forcedReport && p.result) {
       p.report = p.cmd.cmd === 'sanity' ? Rules.reportSanity(p.result, L) : Rules.reportCheck(p.result, L);
       if (p.dmgReport) p.report += '\n' + p.dmgReport;
+      const r = p.result;
+      if (r.gear && r.success && (p.cmd.cmd === 'check' || p.cmd.cmd === 'opposed') && r.gear.damage) {
+        const wd = Rules.weaponDamage(pc(p), r.gear, r.ref);
+        if (wd) p.report += '\n' + (L === 'de' ? `Schaden mit ${r.gear.name}: ${wd.text.replace(/d/g, 'W')} – gegen das Ziel` : `Damage with ${r.gear.name}: ${wd.text} – against the target`);
+      }
       if (p.result.pushed) p.report = (p.firstRoll ? p.firstRoll + '\n' : '') + p.report + (p.result.pushHow ? (L === 'de' ? ` – Wie: „${p.result.pushHow}“` : ` – How: "${p.result.pushHow}"`) : '');
     } else if (forcedReport) p.report = forcedReport;
     if (MP() && p.report) p.report = `${pc(p).name}: ${p.report}`;
@@ -1931,6 +1984,83 @@
 
   // ---------------------------------------------------------------- Charakterbild
   const PORTRAIT_PX = 360;
+  // ---------------------------------------------------------------- Inventar
+  const INV_ORDER = ['weapon', 'armor', 'magic', 'cyberware', 'consumable', 'gear', 'valuable'];
+  const INV_ICON = { weapon: '⚔', armor: '🛡', magic: '✦', cyberware: '⚙', consumable: '⚗', gear: '◆', valuable: '◈' };
+  function invChips(it) {
+    const L = lang(); const out = [];
+    if (it.type === 'weapon') {
+      const ref = it.skill ? Rules.skillLabel(S.campaign.system, it.skill, L) : '';
+      if (it.damage || it.dmgBonus) out.push(`<span class="ic-chip dmg" title="${esc(t('inv.damage'))}">${esc((it.damage || '').replace(/d/g, L === 'de' ? 'W' : 'd'))}${it.dmgBonus ? esc(Rules.signed(it.dmgBonus)) : ''}</span>`);
+      if (it.bonus) out.push(`<span class="ic-chip hit ${it.bonus > 0 ? 'up' : 'down'}" title="${esc(t('inv.bonus'))}">${esc(t('inv.hit'))} ${esc(Rules.signed(it.bonus))}</span>`);
+      if (ref) out.push(`<span class="ic-chip skill">${esc(ref)}</span>`);
+    }
+    if (it.defense) out.push(`<span class="ic-chip def ${it.defense > 0 ? 'up' : 'down'}" title="${esc(t('inv.defense'))}">${esc(t('inv.def'))} ${esc(Rules.signed(it.defense))}</span>`);
+    return out.join('');
+  }
+  function invHtml(ch) {
+    Rules.migrateInventory(ch);
+    const ed = canEditView(); const L = lang();
+    const items = ch.inventory.filter(x => x.qty > 0);
+    const groups = INV_ORDER.map(k => [k, items.filter(x => x.type === k)]).filter(g => g[1].length);
+    const row = it => {
+      const open = S.invOpen === it.id; const edit = S.invEdit === it.id;
+      const canEquip = it.type === 'weapon' || it.type === 'armor' || it.type === 'magic' || it.type === 'cyberware';
+      const head = `<div class="inv-row ${it.equipped ? 'equipped' : ''}" data-invopen="${esc(it.id)}">
+          <span class="inv-ico">${INV_ICON[it.type] || '◆'}</span>
+          <span class="inv-name">${esc(it.name)}${it.qty !== 1 ? ` <b class="inv-qty">×${it.qty}</b>` : ''}${it.mods.length ? ` <span class="inv-up" title="${esc(t('inv.improved'))}">▲</span>` : ''}</span>
+          <span class="inv-chips">${invChips(it)}</span>
+          ${ed && canEquip ? `<button class="inv-eq ${it.equipped ? 'on' : ''}" data-inveq="${esc(it.id)}" title="${esc(t(it.equipped ? 'inv.unequip' : 'inv.equip'))}">${esc(t(it.equipped ? 'inv.equipped' : 'inv.equip'))}</button>` : ''}
+          ${ed && it.type === 'consumable' ? `<button class="inv-eq" data-invuse="${esc(it.id)}">${esc(t('inv.use'))}</button>` : ''}
+        </div>`;
+      if (!open && !edit) return `<li class="inv-item t-${it.type}">${head}</li>`;
+      if (edit) {
+        const skills = Rules.system(S.campaign.system).skills.map(x => x[0]);
+        return `<li class="inv-item t-${it.type} open">${head}<form class="inv-edit" data-invform="${esc(it.id)}">
+          <label>${esc(t('inv.name'))}<input name="name" maxlength="80" value="${esc(it.name)}"></label>
+          <label>${esc(t('inv.type'))}<select name="type">${Rules.ITEM_TYPES.map(k => `<option value="${k}" ${k === it.type ? 'selected' : ''}>${esc(t('inv.t.' + k))}</option>`).join('')}</select></label>
+          <label>${esc(t('inv.qty'))}<input name="qty" type="number" min="0" max="9999" value="${it.qty}"></label>
+          <label>${esc(t('inv.damage'))}<input name="damage" maxlength="20" value="${esc(it.damage)}" placeholder="1d8"></label>
+          <label>${esc(t('inv.dmgBonus'))}<input name="dmgBonus" type="number" min="-10" max="20" value="${it.dmgBonus}"></label>
+          <label>${esc(t('inv.bonus'))}<input name="bonus" type="number" min="-10" max="10" value="${it.bonus}"></label>
+          <label>${esc(t('inv.defense'))}<input name="defense" type="number" min="-5" max="10" value="${it.defense}"></label>
+          <label>${esc(t('inv.skill'))}<select name="skill"><option value="">—</option>${skills.map(k => `<option value="${k}" ${k === it.skill ? 'selected' : ''}>${esc(Rules.skillLabel(S.campaign.system, k, L))}</option>`).join('')}</select></label>
+          <label class="wide">${esc(t('inv.notes'))}<input name="notes" maxlength="300" value="${esc(it.notes)}"></label>
+          <div class="row wide"><button class="btn primary small">${esc(t('save'))}</button><button type="button" class="btn ghost small" data-invcancel>${esc(t('cancel'))}</button><button type="button" class="btn ghost small danger" data-invdel="${esc(it.id)}">${esc(t('remove'))}</button></div>
+        </form></li>`;
+      }
+      return `<li class="inv-item t-${it.type} open">${head}<div class="inv-detail">
+          ${it.notes ? `<p>${esc(it.notes)}</p>` : ''}
+          ${it.mods.length ? `<ul class="inv-mods">${it.mods.slice().reverse().map(m => `<li>▲ ${esc(itemChangeText({ change: m }, L))}</li>`).join('')}</ul>` : `<p class="muted small">${esc(t('inv.noMods'))}</p>`}
+          ${ed ? `<div class="row"><button class="btn ghost small" data-invedit="${esc(it.id)}">${esc(t('inv.edit'))}</button><button class="btn ghost small" data-invdel="${esc(it.id)}">${esc(t('remove'))}</button></div>` : ''}
+        </div></li>`;
+    };
+    return `<h3>${esc(t('sheet.inventory'))} <span class="count">${items.length}</span></h3>
+      <div class="inv2">${groups.map(([k, list]) => `<div class="inv-group"><div class="inv-kind">${esc(t('inv.g.' + k))}</div><ul class="inv-list">${list.map(row).join('')}</ul></div>`).join('') || `<p class="muted small">${esc(t('inv.empty'))}</p>`}</div>
+      ${ed ? `<form id="invForm" class="row"><input id="invIn" maxlength="80" placeholder="${esc(t('sheet.addItem'))}"><button class="btn ghost small">+</button></form>` : ''}`;
+  }
+  function bindInv(el, ch) {
+    const find = id => ch.inventory.find(x => x.id === id);
+    const re = () => { markDirty(); renderSheet(el); };
+    $$('[data-invopen]', el).forEach(r => (r.onclick = e => { if (e.target.closest('button')) return; const id = r.dataset.invopen; S.invOpen = S.invOpen === id && S.invEdit !== id ? null : id; S.invEdit = null; renderSheet(el); }));
+    $$('[data-inveq]', el).forEach(b => (b.onclick = () => { const it = find(b.dataset.inveq); if (!it) return; it.equipped = !it.equipped; if (it.equipped && it.type === 'weapon') ch.inventory.forEach(x => { if (x !== it && x.type === 'weapon' && x.skill === it.skill) x.equipped = false; }); re(); }));
+    $$('[data-invuse]', el).forEach(b => (b.onclick = () => { const it = find(b.dataset.invuse); if (!it) return; const name = it.name; const r = Rules.removeItem(ch, name, 1); if (r) pushMsg('sys', t('sys.itemUsed', { x: name, n: r.left })); re(); }));
+    $$('[data-invedit]', el).forEach(b => (b.onclick = () => { S.invEdit = b.dataset.invedit; S.invOpen = b.dataset.invedit; renderSheet(el); }));
+    $$('[data-invcancel]', el).forEach(b => (b.onclick = () => { S.invEdit = null; renderSheet(el); }));
+    $$('[data-invdel]', el).forEach(b => (b.onclick = () => { ch.inventory = ch.inventory.filter(x => x.id !== b.dataset.invdel); S.invEdit = S.invOpen = null; re(); }));
+    $$('[data-invform]', el).forEach(f => (f.onsubmit = e => {
+      e.preventDefault();
+      const it = find(f.dataset.invform); if (!it) return;
+      const v = k => f.elements[k].value;
+      Object.assign(it, { name: v('name').trim() || it.name, type: v('type'), qty: +v('qty'), damage: v('damage').trim(), dmgBonus: +v('dmgBonus'), bonus: +v('bonus'), defense: +v('defense'), skill: v('skill'), notes: v('notes') });
+      Rules.normItem(it, ch.system);
+      if (it.qty <= 0) ch.inventory = ch.inventory.filter(x => x !== it);
+      S.invEdit = null; re();
+    }));
+    const form = $('#invForm', el);
+    if (form) form.onsubmit = e => { e.preventDefault(); const v = $('#invIn').value.trim(); if (v) { const it = Rules.addItem(ch, { name: v, stack: true }); if (it) pushMsg('sys', t('sys.item', { x: Rules.itemText(it, lang()) })); re(); } };
+  }
+
   function canEditView() { const uid = S.sheetUid !== null && S.sheetUid !== undefined ? S.sheetUid : meId(); return sameId(uid, meId()) || isOwner(); }
   function avatar(ch, cls) { return ch && ch.portrait ? `<img class="${cls || 'ava'}" src="${esc(ch.portrait)}" alt="">` : ''; }
   /** Bild verkleinern und quadratisch zuschneiden (Mitte), als kleines JPEG/WebP speichern */
@@ -2007,9 +2137,7 @@
             ${ed ? `<input type="number" data-skill="${id}" value="${v}" min="0" max="99">` : `<span class="sk-v">${v}</span>`}</button>`;
         }).join('')}</div>
         ${c.system === 'dg' ? `<h3>${esc(t('sheet.bonds'))}</h3><div class="bonds">${(ch.bonds || []).map((b, i) => `<div class="bond">${ed ? `<input data-bondname="${i}" value="${esc(b.name)}"><input type="number" data-bondscore="${i}" value="${b.score}">` : `<span>${esc(b.name)}</span><b>${b.score}</b>`}</div>`).join('') || `<p class="muted small">—</p>`}</div>` : ''}
-        <h3>${esc(t('sheet.inventory'))}</h3>
-        <ul class="inv">${ch.inventory.map((x, i) => `<li><span>${esc(x)}</span><button class="icon-btn small" data-uninv="${i}" aria-label="${esc(t('remove'))}">✕</button></li>`).join('')}</ul>
-        <form id="invForm" class="row"><input id="invIn" maxlength="80" placeholder="${esc(t('sheet.addItem'))}"><button class="btn ghost small">+</button></form>
+        ${invHtml(ch)}
         <div class="sheet-foot">
           <button class="btn ghost" id="sessEnd">${esc(t('sheet.sessionEnd'))}${marks ? ` (${marks})` : ''}</button>
         </div>
@@ -2020,8 +2148,7 @@
     };
     $$('[data-free]', el).forEach(b => (b.onclick = () => freeRoll(b.dataset.free)));
     $$('[data-uncond]', el).forEach(b => (b.onclick = e => { e.stopPropagation(); Rules.removeCondition(ch, b.dataset.uncond); markDirty(); renderSheet(el); }));
-    $$('[data-uninv]', el).forEach(b => (b.onclick = () => { ch.inventory.splice(+b.dataset.uninv, 1); markDirty(); renderSheet(el); }));
-    $('#invForm').onsubmit = e => { e.preventDefault(); const v = $('#invIn').value.trim(); if (v) { ch.inventory.push(v); pushMsg('sys', t('sys.item', { x: v })); markDirty(); renderSheet(el); } };
+    bindInv(el, ch);
     $('#sessEnd').onclick = sessionEnd;
   }
 
@@ -2068,9 +2195,7 @@
         <div class="skills combat">${combat.map(skillRow).join('')}</div>
         ${saves.length ? `<div class="skills saves">${saves.map(skillRow).join('')}</div>` : ''}
         <div class="skills">${talents.map(skillRow).join('')}</div>
-        <h3>${esc(t('sheet.inventory'))}</h3>
-        <ul class="inv">${ch.inventory.map((x, i) => `<li><span>${esc(x)}</span><button class="icon-btn small" data-uninv="${i}" aria-label="${esc(t('remove'))}">✕</button></li>`).join('')}</ul>
-        <form id="invForm" class="row"><input id="invIn" maxlength="80" placeholder="${esc(t('sheet.addItem'))}"><button class="btn ghost small">+</button></form>
+        ${invHtml(ch)}
         <div class="sheet-foot">
           <button class="btn ghost" id="sessEnd">${esc(t('sheet.sessionEnd'))}${marks ? ` (${marks})` : ''}</button>
         </div>
@@ -2078,8 +2203,7 @@
     $('#editBtn').onclick = () => { if (S.editSheet) saveSheetEdits(); S.editSheet = !S.editSheet; renderSheet(el); };
     $$('[data-free]', el).forEach(b => (b.onclick = () => freeRoll(b.dataset.free)));
     $$('[data-uncond]', el).forEach(b => (b.onclick = e => { e.stopPropagation(); Rules.removeCondition(ch, b.dataset.uncond); markDirty(); renderSheet(el); }));
-    $$('[data-uninv]', el).forEach(b => (b.onclick = () => { ch.inventory.splice(+b.dataset.uninv, 1); markDirty(); renderSheet(el); }));
-    $('#invForm').onsubmit = e => { e.preventDefault(); const v = $('#invIn').value.trim(); if (v) { ch.inventory.push(v); pushMsg('sys', t('sys.item', { x: v })); markDirty(); renderSheet(el); } };
+    bindInv(el, ch);
     $('#sessEnd').onclick = sessionEnd;
   }
 

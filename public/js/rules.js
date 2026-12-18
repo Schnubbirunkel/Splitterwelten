@@ -221,6 +221,27 @@
     ['save_cha', 'Charisma Save', 'Rettungswurf Charisma', 'CHA'],
   ];
 
+  /** Startausrüstung der Standardklassen (Fantasy) */
+  const STARTER = {
+    dnd: {
+      fighter: ['Langschwert', 'Schild', 'Kettenhemd', 'Leichte Armbrust', 'Rucksack mit Proviant', '10 Goldstücke'],
+      rogue: ['Kurzschwert', 'Dolch', 'Kurzbogen', 'Lederrüstung', 'Diebeswerkzeug', '15 Goldstücke'],
+      wizard: ['Kampfstab', 'Zauberbuch', 'Arkaner Fokus', 'Dolch', '10 Goldstücke'],
+      cleric: ['Streitkolben', 'Schild', 'Schuppenpanzer', 'Heiliges Symbol', '10 Goldstücke'],
+      ranger: ['Langbogen', 'Kurzschwert', 'Lederrüstung', '20 Pfeile', 'Rucksack mit Proviant', '10 Goldstücke'],
+      bard: ['Rapier', 'Laute', 'Lederrüstung', 'Dolch', '15 Goldstücke'],
+      paladin: ['Langschwert', 'Schild', 'Kettenhemd', 'Heiliges Symbol', '10 Goldstücke'],
+      sorcerer: ['Dolch', 'Arkaner Fokus', 'Rucksack mit Proviant', '10 Goldstücke'],
+    },
+    dsa: {
+      warrior: ['Schwert', 'Holzschild', 'Kettenhemd', 'Proviant', '20 Silbertaler'],
+      rogue: ['Dolch', 'Wurfmesser', 'Dietriche', 'Dunkler Umhang', '15 Silbertaler'],
+      mage: ['Magierstab', 'Dolch', 'Zauberbuch', 'Schreibzeug', '20 Silbertaler'],
+      priest: ['Streitkolben', 'Heiltrank', 'Geweihtes Symbol', 'Verbandszeug', '15 Silbertaler'],
+      hunter: ['Kurzbogen', '20 Pfeile', 'Jagdmesser', 'Lederrüstung', '10 Silbertaler'],
+      merchant: ['Dolch', 'Waage', 'Geldkatze', '60 Silbertaler'],
+    },
+  };
   const DND_OCCUPATIONS = [
     { id: 'fighter', en: 'Fighter', de: 'Kämpfer/in', hd: 10, ac: 16, cast: null, prio: ['STR', 'CON', 'DEX', 'WIS', 'CHA', 'INT'],
       prof: ['save_str', 'save_con', 'athletics', 'perception', 'intimidation', 'attack_melee', 'attack_ranged'] },
@@ -521,7 +542,7 @@
     }
     const ch = {
       system: sysId, name: opts.name || '', occupation: occ.id, age: opts.age || 25,
-      stats, skills: {}, hp: { cur: 0, max: 0 }, marks: {}, conditions: [], inventory: (occ.equipment || []).slice(), notes: '',
+      stats, skills: {}, hp: { cur: 0, max: 0 }, marks: {}, conditions: [], inventory: (occ.equipment && occ.equipment.length ? occ.equipment : (STARTER[sysId] || {})[occ.id] || []).slice(), notes: '',
     };
     if (occ.custom) ch.customOcc = JSON.parse(JSON.stringify(occ));
     if (occ.custom && occ.spells && occ.spells.length) for (const sp of occ.spells) learnSpell(ch, sp);
@@ -601,6 +622,7 @@
   function targetText(ch, ref, difficulty, extra) {
     if (!ref) return '';
     extra = extra || {};
+    if (ref.gearBonus === undefined) { const g = applyGear(ch, ref, extra); ref = g.ref; extra = g.spec; }
     if (ch.system === 'br') return brValueText(ch, ref, difficulty, extra);
     if (ch.system === 'cp') return cpValueText(ch, ref, difficulty, extra);
     if (ch.system === 'dsa') {
@@ -700,14 +722,17 @@
     if (ch.system === 'dnd') {
       const bonus = Math.max(-5, Math.min(15, spec.bonus | 0));
       const d = Dice.die(20); const total = d + bonus;
-      const hit = d === 20 || (d !== 1 && total >= ch.ac);
-      return { system: 'dnd', kind: 'npcattack', npc: spec.npc || 'NSC', d20: d, roll: total, target: ch.ac, hit, crit: d === 20, level: hit ? 'fail' : 'regular', success: !hit };
+      const ac = ch.ac + defenseBonus(ch);
+      const hit = d === 20 || (d !== 1 && total >= ac);
+      return { system: 'dnd', kind: 'npcattack', npc: spec.npc || 'NSC', d20: d, roll: total, target: ac, hit, crit: d === 20, level: hit ? 'fail' : 'regular', success: !hit };
     }
     if (ch.system === 'cp') return cpNpcAttack(ch, spec, lang);
     const prefer = ch.system === 'dsa' ? ['parry', 'dodge'] : ch.system === 'br' ? ['mobility', 'closecombat'] : ['dodge'];
     let ref = null;
     for (const id of prefer) { const r = resolve(ch, id, lang); if (r && (!ref || r.value > ref.value)) ref = r; }
-    const r = check(ch, { ref, difficulty: spec.difficulty }, lang);
+    const db = defenseBonus(ch);
+    if (ref && db && ch.system !== 'br') ref = Object.assign({}, ref, { value: ref.value + db * gearScale(ch.system), gearBonus: 0, label: ref.label + ' ' + signed(db * gearScale(ch.system)) });
+    const r = check(ch, { ref, difficulty: spec.difficulty, noGear: true }, lang);
     return Object.assign(r, { kind: 'defense', npc: spec.npc || (de ? 'Gegner' : 'Enemy'), hit: !r.success });
   }
 
@@ -813,7 +838,7 @@
     }
     const spl = spellSummary(ch, lang); if (spl) lines.push(spl);
     if (ch.conditions.length) lines.push(`${de ? 'Zustände' : 'Conditions'}: ${ch.conditions.join(', ')}`);
-    if (ch.inventory.length) lines.push(`${de ? 'Ausrüstung' : 'Inventory'}: ${ch.inventory.join(', ')}`);
+    if (ch.inventory.length) lines.push(`${de ? 'Ausrüstung' : 'Inventory'}: ${inventoryText(ch, lang)}`);
     return lines.join('\n');
   }
 
@@ -956,7 +981,7 @@
       `${de ? 'Gesundheit' : 'Health'} ${ch.hp.cur}/${ch.hp.max}, ${de ? 'Willenskraft' : 'Resolve'} ${ch.resolve.cur}/${ch.resolve.max}`,
       `${de ? 'Fertigkeiten' : 'Skills'}: ` + BR_SKILLS.filter(([id]) => ch.skills[id]).map(([id]) => `${skillLabel('br', id, lang)} ${dieLabel(ch.skills[id])}`).join(', '),
     ].concat(ch.conditions.length ? [`${de ? 'Zustände' : 'Conditions'}: ${ch.conditions.join(', ')}`] : [])
-      .concat(ch.inventory.length ? [`${de ? 'Ausrüstung' : 'Inventory'}: ${ch.inventory.join(', ')}`] : []).join('\n');
+      .concat(ch.inventory.length ? [`${de ? 'Ausrüstung' : 'Inventory'}: ${inventoryText(ch, lang)}`] : []).join('\n');
   }
 
   function brImprove(ch) {
@@ -1127,7 +1152,7 @@
     const a = cpD10();
     const atk = bonus + a.value;
     const ref = { kind: 'skill', id: 'evasion', value: ch.skills.evasion || 0, label: skillLabel('cp', 'evasion', lang) };
-    const r = cpCheck(ch, ref, { dv: atk + 1 });
+    const r = cpCheck(ch, ref, { dv: atk + 1, modifier: defenseBonus(ch) });
     r.dv = atk + 1; r.target = atk;
     r.canLuck = false;
     return Object.assign(r, { kind: 'defense', npc: spec.npc || (de ? 'Gegner' : 'Enemy'), npcRoll: atk, npcD10: a, hit: !r.success, crit: a.crit });
@@ -1186,7 +1211,7 @@
       `${de ? 'TP' : 'HP'} ${ch.hp.cur}/${ch.hp.max}, ${de ? 'Rüstung SP' : 'Armor SP'} ${ch.armor ? ch.armor.sp : 0}, ${de ? 'Glück' : 'Luck'} ${ch.luckPool ? ch.luckPool.cur : 0}/${ch.luckPool ? ch.luckPool.max : 0}, ${de ? 'Menschlichkeit' : 'Humanity'} ${ch.hum ? ch.hum.cur : 0}/${ch.hum ? ch.hum.max : 0}`,
       `${de ? 'Fertigkeiten (Attribut + Stufe)' : 'Skills (stat + level)'}: ` + CP_SKILLS.filter(([id]) => (ch.skills[id] || 0) >= 3).map(([id, , , st]) => `${skillLabel('cp', id, lang)} ${(ch.stats[st] || 0) + ch.skills[id]}`).join(', '),
     ].filter(Boolean).concat(ch.conditions.length ? [`${de ? 'Zustände' : 'Conditions'}: ${ch.conditions.join(', ')}`] : [])
-      .concat(ch.inventory.length ? [`${de ? 'Ausrüstung & Cyberware' : 'Gear & cyberware'}: ${ch.inventory.join(', ')}`] : []).join('\n');
+      .concat(ch.inventory.length ? [`${de ? 'Ausrüstung & Cyberware' : 'Gear & cyberware'}: ${inventoryText(ch, lang)}`] : []).join('\n');
   }
   /** Menschlichkeit verlieren (Cyberware, Grausamkeit); EMP sinkt mit */
   function cpHumanity(ch, amount) {
@@ -1487,9 +1512,18 @@
    * Rückgabe enthält alles, was UI und KI-Bericht brauchen.
    */
   function check(ch, spec, lang) {
-    lang = lang || 'de';
-    const ref = spec.ref || resolve(ch, spec.name, lang);
-    if (!ref) return { error: 'unknown_skill', name: spec.name };
+    return checkInner(ch, spec, lang || 'de');
+  }
+  function checkInner(ch, spec0, lang) {
+    const ref0 = spec0.ref || resolve(ch, spec0.name, lang);
+    if (!ref0) return { error: 'unknown_skill', name: spec0.name };
+    const g = ref0.gearBonus !== undefined ? { ref: ref0, spec: spec0, gear: spec0.gear || null } : applyGear(ch, ref0, spec0);
+    const ref = g.ref; const spec = Object.assign({}, g.spec, { gear: g.gear });
+    const out = checkCore(ch, ref, spec, lang);
+    if (g.gear && out && !out.error) out.gear = g.gear;
+    return out;
+  }
+  function checkCore(ch, ref, spec, lang) {
     if (ch.system === 'dsa') return dsaCheck(ch, ref, spec);
     if (ch.system === 'dnd') return dndCheck(ch, ref, spec);
     if (ch.system === 'br') return brCheck(ch, ref, spec);
@@ -1830,6 +1864,188 @@
   }
 
   /** Kompakter Charakterzustand für den Systemprompt */
+  // ---------------------------------------------------------------- Inventar: Gegenstände mit Werten
+  const ITEM_TYPES = ['weapon', 'armor', 'gear', 'consumable', 'valuable', 'cyberware', 'magic'];
+  const RANGED_RE = /bogen|armbrust|pistole|revolver|gewehr|flinte|schleuder|blaster|wurf|bow|crossbow|pistol|gun|rifle|shotgun|sling|smg|mpi|maschinenpistole|karabiner/i;
+  const WEAPON_RE = /schwert|s[äa]bel|rapier|degen|klinge|dolch|messer|axt|beil|keule|kolben|hammer|speer|lanze|hellebarde|morgenstern|flegel|stab\b|kampfstab|katana|machete|bogen|armbrust|pistole|revolver|gewehr|flinte|schleuder|blaster|sword|sabre|saber|dagger|knife|axe|club|mace|spear|halberd|flail|staff|bow|pistol|gun|rifle|shotgun|sling|smg|mantis|monoklinge|schlagring/i;
+  const ARMOR_RE = /r[üu]stung|kettenhemd|harnisch|schild|panzer|helm|gambeson|lederwams|weste|armor|armour|shield|chainmail|helmet|kevlar/i;
+  const CONSUMABLE_RE = /tr[äa]nk|elixier|verband|munition|pfeile|bolzen|ration|proviant|fackel|potion|bandage|ammo|arrows|torch|medkit|stim|spritze/i;
+  const VALUABLE_RE = /gold|silber|kupfer|taler|dukat|heller|kreuzer|münz|muenz|eddies|dollar|credits|edelstein|juwel|coins?\b|gems?\b/i;
+  // Grobe Schadenswerte je System für Waffen ohne eigene Angabe
+  const DMG_TABLE = [
+    [/dolch|messer|knife|dagger|schlagring/i, { dnd: '1d4', dsa: '1d6+1', coc: '1d4', dg: '1d4', br: '', cp: '1d6' }],
+    [/zweih[äa]nder|gro(ß|ss)schwert|greatsword|gro(ß|ss)axt|greataxe|hellebarde|halberd/i, { dnd: '2d6', dsa: '2d6+4', coc: '2d8', dg: '1d10', cp: '3d6' }],
+    [/schwert|s[äa]bel|rapier|degen|klinge|katana|sword|sabre|saber|machete|mantis|monoklinge/i, { dnd: '1d8', dsa: '1d6+4', coc: '1d8', dg: '1d8', cp: '3d6' }],
+    [/axt|beil|axe/i, { dnd: '1d8', dsa: '1d6+4', coc: '1d8+2', dg: '1d8', cp: '2d6' }],
+    [/keule|kolben|hammer|morgenstern|flegel|club|mace|flail|stab|staff/i, { dnd: '1d6', dsa: '1d6+3', coc: '1d6', dg: '1d6', cp: '2d6' }],
+    [/speer|lanze|spear/i, { dnd: '1d6', dsa: '1d6+4', coc: '1d8+1', dg: '1d8', cp: '2d6' }],
+    [/armbrust|crossbow/i, { dnd: '1d8', dsa: '1d6+6', coc: '1d8', dg: '1d8', cp: '3d6' }],
+    [/bogen|bow/i, { dnd: '1d6', dsa: '1d6+4', coc: '1d6', dg: '1d6', cp: '3d6' }],
+    [/flinte|shotgun|schrot/i, { dnd: '2d6', dsa: '2d6', coc: '4d6', dg: '2d6', cp: '5d6' }],
+    [/gewehr|rifle|karabiner/i, { dnd: '2d6', dsa: '2d6', coc: '2d6+4', dg: '1d12', cp: '5d6' }],
+    [/pistole|revolver|pistol|gun|blaster|smg|mpi/i, { dnd: '1d10', dsa: '1d6+4', coc: '1d10', dg: '1d10', cp: '3d6' }],
+  ];
+  const WEAPON_SKILLS = { dnd: ['attack_melee', 'attack_ranged'], dsa: ['attack', 'ranged'], coc: ['brawl', 'handgun'], dg: ['melee', 'firearms'], br: ['closecombat', 'firearms'], cp: ['melee', 'handgun'] };
+  function hashStr(x) { let h = 2166136261; for (const ch of String(x)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0).toString(36); }
+  const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+v || 0)));
+  function guessItem(name, sys) {
+    const n = String(name || '');
+    if (WEAPON_RE.test(n) && !/schild|shield/i.test(n)) {
+      const ranged = RANGED_RE.test(n);
+      const row = DMG_TABLE.find(([re]) => re.test(n));
+      let skill = (WEAPON_SKILLS[sys] || [])[ranged ? 1 : 0] || '';
+      if (sys === 'coc' && /gewehr|flinte|rifle|shotgun/i.test(n)) skill = 'rifle';
+      if (sys === 'cp' && /gewehr|flinte|rifle|shotgun/i.test(n)) skill = 'rifle';
+      return { type: 'weapon', skill, damage: row && row[1][sys] ? row[1][sys] : '' };
+    }
+    if (VALUABLE_RE.test(n) && !/symbol|zauberbuch/i.test(n)) return { type: 'valuable' };
+    if (ARMOR_RE.test(n)) return { type: 'armor' };
+    if (CONSUMABLE_RE.test(n)) return { type: 'consumable' };
+    return { type: 'gear' };
+  }
+  /** Gegenstand in die feste Form bringen (alte Einträge sind reine Texte) */
+  function normItem(x, sys, i) {
+    if (typeof x === 'string' || !x || typeof x !== 'object') {
+      const name = String(x || '').trim().slice(0, 80);
+      let qty = 1; let nm = name;
+      const m = name.match(/^(\d{1,3})\s*[x×]?\s+(.+)$/) || name.match(/^(.+?)\s*[x×]\s*(\d{1,3})$/);
+      if (m) { const a = +m[1]; if (a) { qty = a; nm = m[2]; } else { qty = +m[2] || 1; nm = m[1]; } }
+      const g = guessItem(nm, sys);
+      return Object.assign({ id: 'i' + hashStr(name + '|' + (i || 0)), name: nm, qty, type: g.type, equipped: g.type === 'weapon' || g.type === 'armor', bonus: 0, dmgBonus: 0, defense: 0, damage: g.damage || '', skill: g.skill || '', notes: '', mods: [], t: i || 0 });
+    }
+    const it = x;
+    it.id = it.id || 'i' + hashStr((it.name || '') + '|' + (i || 0));
+    it.name = String(it.name || it.item || '?').slice(0, 80);
+    it.qty = clampN(it.qty === undefined ? 1 : it.qty, 0, 9999);
+    it.type = ITEM_TYPES.includes(it.type) ? it.type : 'gear';
+    it.bonus = clampN(it.bonus, -10, 10); it.dmgBonus = clampN(it.dmgBonus, -10, 20); it.defense = clampN(it.defense, -5, 10);
+    it.damage = Dice.isValid(it.damage) ? String(it.damage).replace(/[wW]/g, 'd') : '';
+    it.skill = String(it.skill || '').slice(0, 40);
+    it.notes = String(it.notes || '').slice(0, 300);
+    it.mods = Array.isArray(it.mods) ? it.mods.slice(-12) : [];
+    it.equipped = !!it.equipped;
+    if (typeof it.t !== 'number') it.t = i || 0;
+    return it;
+  }
+  function migrateInventory(ch) {
+    if (!ch) return ch;
+    const inv = Array.isArray(ch.inventory) ? ch.inventory : [];
+    if (inv.every(x => x && typeof x === 'object' && x.id)) { inv.forEach((x, i) => normItem(x, ch.system, i)); ch.inventory = inv; return ch; }
+    ch.inventory = inv.map((x, i) => normItem(x, ch.system, i));
+    return ch;
+  }
+  const itemKey = x => norm(String(x || '').replace(/\(.*?\)/g, ''));
+  function findItem(ch, name) {
+    migrateInventory(ch);
+    const n = itemKey(name); if (!n) return null;
+    return ch.inventory.find(x => itemKey(x.name) === n) || ch.inventory.find(x => { const k = itemKey(x.name); return k.length > 3 && n.length > 3 && (k.includes(n) || n.includes(k)); }) || null;
+  }
+  /** Gegenstand hinzufügen; gleiche Gegenstände werden gestapelt. Gibt den Gegenstand zurück. */
+  function addItem(ch, spec) {
+    migrateInventory(ch);
+    const name = String(spec.name || spec.item || '').trim().slice(0, 80); if (!name) return null;
+    const qty = clampN(spec.qty || spec.amount || 1, 1, 9999);
+    const old = ch.inventory.find(x => itemKey(x.name) === itemKey(name));
+    if (old && (old.type === 'consumable' || old.type === 'valuable' || spec.stack)) { old.qty += qty; return old; }
+    if (old && !spec.force) return old;
+    const g = guessItem(name, ch.system);
+    const it = normItem({ id: 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, qty, t: Date.now(),
+      type: ITEM_TYPES.includes(spec.type) ? spec.type : g.type,
+      damage: spec.damage || g.damage || '', skill: spec.skill ? (resolve(ch, spec.skill, 'de') || {}).id || '' : g.skill || '',
+      bonus: spec.bonus, dmgBonus: spec.dmgBonus || spec.damage_bonus, defense: spec.defense || spec.armor, notes: spec.notes || spec.note || spec.description || '',
+      equipped: spec.equipped !== undefined ? !!spec.equipped : (g.type === 'weapon' || g.type === 'armor') && !ch.inventory.some(x => x.equipped && x.type === (spec.type || g.type) && x.skill === g.skill) }, ch.system);
+    ch.inventory.push(it);
+    return it;
+  }
+  function removeItem(ch, name, qty) {
+    const it = findItem(ch, name); if (!it) return null;
+    const n = qty ? clampN(qty, 1, 9999) : it.qty;
+    it.qty -= n;
+    if (it.qty <= 0) ch.inventory = ch.inventory.filter(x => x !== it);
+    return { item: it, removed: Math.min(n, n + Math.min(0, it.qty)), left: Math.max(0, it.qty) };
+  }
+  /**
+   * Gegenstand verändern (Schmied schleift, Verzauberung, Reparatur, Beschädigung …).
+   * Relative Änderungen: add_bonus, add_damage, add_defense. Absolute: bonus, dmgBonus, defense, damage, name, type, skill.
+   */
+  function updateItem(ch, spec) {
+    const it = findItem(ch, spec.item || spec.name); if (!it) return null;
+    const before = { name: it.name, bonus: it.bonus, dmgBonus: it.dmgBonus, defense: it.defense, damage: it.damage };
+    const num = v => (v === undefined || v === null || v === '' ? undefined : +v);
+    if (num(spec.add_bonus) !== undefined) it.bonus = clampN(it.bonus + num(spec.add_bonus), -10, 10);
+    if (num(spec.add_damage) !== undefined) it.dmgBonus = clampN(it.dmgBonus + num(spec.add_damage), -10, 20);
+    if (num(spec.add_defense) !== undefined) it.defense = clampN(it.defense + num(spec.add_defense), -5, 10);
+    if (num(spec.bonus) !== undefined) it.bonus = clampN(spec.bonus, -10, 10);
+    if (num(spec.dmgBonus ?? spec.damage_bonus) !== undefined) it.dmgBonus = clampN(spec.dmgBonus ?? spec.damage_bonus, -10, 20);
+    if (num(spec.defense) !== undefined) it.defense = clampN(spec.defense, -5, 10);
+    if (spec.damage && Dice.isValid(spec.damage)) it.damage = String(spec.damage).replace(/[wW]/g, 'd');
+    if (spec.type && ITEM_TYPES.includes(spec.type)) it.type = spec.type;
+    if (spec.skill) { const r = resolve(ch, spec.skill, 'de'); if (r) it.skill = r.id; }
+    const newName = spec.new_name || spec.rename;
+    if (newName) it.name = String(newName).slice(0, 80);
+    if (spec.equipped !== undefined) it.equipped = !!spec.equipped;
+    const note = String(spec.note || spec.reason || spec.notes || '').trim().slice(0, 160);
+    const change = { t: Date.now(), note, from: before, to: { name: it.name, bonus: it.bonus, dmgBonus: it.dmgBonus, defense: it.defense, damage: it.damage } };
+    it.mods.push(change); it.mods = it.mods.slice(-12);
+    return { item: it, change };
+  }
+  /** Ausgerüstete Waffe für eine Probe (falls die Fertigkeit eine Waffenfertigkeit ist) */
+  function weaponFor(ch, ref, name) {
+    if (!ref || !Array.isArray(ch.inventory)) return null;
+    if (name) { const it = findItem(ch, name); if (it && it.type === 'weapon' && (!it.skill || it.skill === ref.id)) return it; }
+    const list = ch.inventory.filter(x => x && x.type === 'weapon' && x.qty > 0 && x.skill === ref.id);
+    if (!list.length) return null;
+    return list.filter(x => x.equipped).sort((a, b) => b.bonus - a.bonus)[0] || null;
+  }
+  function defenseBonus(ch) {
+    return (Array.isArray(ch.inventory) ? ch.inventory : []).filter(x => x && x.equipped && x.qty > 0 && x.defense).reduce((a, x) => a + x.defense, 0);
+  }
+  /** Wert-Skala: Prozentsysteme ×5 */
+  const gearScale = sys => (sys === 'coc' || sys === 'dg' ? 5 : 1);
+  /** Waffenbonus auf die Probe anwenden. Gibt { ref, spec, gear } zurück. */
+  function applyGear(ch, ref, spec) {
+    if (spec.noGear || !ref || ch.system === 'br') return { ref, spec, gear: null };
+    const it = weaponFor(ch, ref, spec.item || spec.weapon);
+    if (!it) return { ref, spec, gear: null };
+    const gear = { id: it.id, name: it.name, bonus: it.bonus, damage: it.damage, dmgBonus: it.dmgBonus };
+    const label = `${ref.label} (${it.name}${it.bonus ? ' ' + signed(it.bonus * gearScale(ch.system)) : ''})`;
+    if (ch.system === 'cp' || !it.bonus) return { ref: Object.assign({}, ref, { label, gearBonus: 0 }), spec: it.bonus ? Object.assign({}, spec, { modifier: (spec.modifier | 0) + it.bonus }) : spec, gear };
+    return { ref: Object.assign({}, ref, { value: ref.value + it.bonus * gearScale(ch.system), gearBonus: it.bonus, label }), spec, gear };
+  }
+  /** Schaden der Waffe nach einem Treffer würfeln */
+  function weaponDamage(ch, gear, ref) {
+    if (!gear || !gear.damage) return null;
+    let expr = gear.damage;
+    let mod = gear.dmgBonus | 0;
+    if (ch.system === 'dnd') {
+      const ab = ref && ref.id === 'attack_ranged' ? abilityMod(ch.stats.DEX) : Math.max(abilityMod(ch.stats.STR), abilityMod(ch.stats.DEX));
+      mod += ab;
+    }
+    if (ch.system === 'coc' && ch.damageBonus && ref && ref.id !== 'handgun' && ref.id !== 'rifle' && Dice.isValid(ch.damageBonus) && !/^0$/.test(String(ch.damageBonus))) expr += (String(ch.damageBonus).startsWith('-') ? '' : '+') + ch.damageBonus;
+    if (mod) expr += (mod > 0 ? '+' : '') + mod;
+    const r = Dice.roll(expr);
+    return { expr, total: Math.max(0, r.total), text: Dice.describe(r) };
+  }
+  function itemText(it, lang) {
+    const de = lang !== 'en';
+    const bits = [];
+    if (it.qty !== 1) bits.push('×' + it.qty);
+    if (it.type === 'weapon') {
+      if (it.damage) bits.push((de ? 'Schaden ' : 'damage ') + it.damage.replace(/d/g, de ? 'W' : 'd') + (it.dmgBonus ? signed(it.dmgBonus) : ''));
+      else if (it.dmgBonus) bits.push((de ? 'Schaden ' : 'damage ') + signed(it.dmgBonus));
+      if (it.bonus) bits.push((de ? 'Treffen ' : 'to hit ') + signed(it.bonus));
+    }
+    if (it.defense) bits.push((de ? 'Abwehr ' : 'defense ') + signed(it.defense));
+    if (it.equipped && (it.type === 'weapon' || it.type === 'armor')) bits.push(de ? 'ausgerüstet' : 'equipped');
+    const last = it.mods && it.mods.length ? it.mods[it.mods.length - 1].note : '';
+    if (last) bits.push(last);
+    return it.name + (bits.length ? ' (' + bits.join(', ') + ')' : '');
+  }
+  function inventoryText(ch, lang) {
+    migrateInventory(ch);
+    return ch.inventory.filter(x => x.qty > 0).map(x => itemText(x, lang)).join('; ');
+  }
+
   function summary(ch, lang) {
     if (isFantasy(ch.system)) return fantasySummary(ch, lang);
     const sys = system(ch.system);
@@ -1849,7 +2065,7 @@
       `${de ? 'Wichtige Fertigkeiten (≥30)' : 'Key skills (≥30)'}: ${skills}`,
     ];
     if (ch.conditions.length) lines.push(`${de ? 'Zustände' : 'Conditions'}: ${ch.conditions.join(', ')}`);
-    if (ch.inventory.length) lines.push(`${de ? 'Ausrüstung' : 'Inventory'}: ${ch.inventory.join(', ')}`);
+    if (ch.inventory.length) lines.push(`${de ? 'Ausrüstung' : 'Inventory'}: ${inventoryText(ch, lang)}`);
     if (ch.system === 'dg' && ch.bonds && ch.bonds.some(b => b.name)) lines.push(`${de ? 'Bindungen' : 'Bonds'}: ${ch.bonds.filter(b => b.name).map(b => b.name + ' ' + b.score).join(', ')}`);
     return lines.join('\n');
   }
@@ -1861,7 +2077,8 @@
     reportCheck, reportSanity, reportDamage, summary, levelText, diffText, effectText,
     cocLevel, dgLevel,
     isFantasy, targetText, spendReroll, npcAttack, abilityMod, profBonus, signed, brPush, dieLabel,
-    cpHumanity, occOf, customOccupation, isCaster, spellsOf, spellName, slotState, castSpell, learnSpell, restSpells,
+    cpHumanity, occOf, customOccupation,
+    ITEM_TYPES, normItem, migrateInventory, findItem, addItem, removeItem, updateItem, weaponFor, defenseBonus, weaponDamage, itemText, inventoryText, isCaster, spellsOf, spellName, slotState, castSpell, learnSpell, restSpells,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rules = api;

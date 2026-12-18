@@ -1,4 +1,5 @@
-- Zweite KI, der Weltenlenker: Bei einer neuen Kampagne erschafft er zuerst die Welt mit Orten, Personen, Gruppen, Geheimnissen, offenen Fäden und einer Zeitleiste. Danach eröffnet die Spielleitung die erste Szene.
-- Welt-Wiki auf dem Server: Der Weltenlenker trägt nach jedem Zug im Hintergrund neue Fakten ein, lässt die Welt abseits der Szene weiterlaufen und gibt der Spielleitung Anweisungen. Bestehende Kampagnen bekommen ihr Wiki automatisch beim nächsten Zug.
-- Die Spielleitung plant jetzt immer mindestens zwei Schritte voraus (für Spieler unsichtbar) und bekommt die passenden Wiki-Seiten in den Kontext, damit sie sich nicht verliert.
-- Das Wiki steht im Journal mit Suche. Geheime Seiten, Anweisungen und Plan siehst du nur über den Spoiler. Die Welt-KI lässt sich dort pro Kampagne abschalten.
+- Neues Inventar: Gegenstände haben jetzt feste Werte (Art, Menge, Schaden, Trefferbonus, Schadensbonus, Abwehr, Fertigkeit, Notiz) und bleiben dauerhaft gespeichert. Bestehende Einträge werden automatisch umgewandelt, Waffen und Rüstungen erkannt.
+- Lässt du beim Schmied eine Waffe schleifen (oder etwas verzaubern, reparieren, verbessern), ändert die KI die Werte des Gegenstands. Die Änderung steht im Verlauf und in der Geschichte des Gegenstands (▲).
+- Ausgerüstete Waffen zählen bei Proben mit: Der Trefferbonus wird eingerechnet, die Würfelkarte zeigt die Waffe, und bei einem Treffer wird der Waffenschaden gewürfelt. Rüstung und Schild mit Abwehrwert helfen, wenn Gegner angreifen.
+- Im Charakterbogen: nach Art gruppiert, Ausrüsten/Ablegen, Verbrauchsgüter benutzen, Gegenstände bearbeiten. Geld zählt als Wertsache mit Menge. D&D- und DSA-Klassen starten mit passender Ausrüstung.
+- Strg+Enter (bzw. Cmd+Enter) macht im Eingabefeld einen Zeilenumbruch.

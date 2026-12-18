@@ -269,3 +269,32 @@ test('Cyberpunk-Stil: Probe, Panzerung, Glück', () => {
   assert.equal(R.spendLuck(ch, f), true); assert.equal(f.success, true); assert.equal(ch.luckPool.cur, ch.luckPool.max - 2);
   assert.match(R.summary(ch, 'de'), /Rollenfähigkeit/);
 });
+
+test('Inventar: alte Einträge, Waffe verbessern, Bonus in Probe und Schaden', () => {
+  const ch = R.createCharacter('dnd', { name: 'X', occupation: 'fighter' });
+  ch.inventory = ['Langschwert', '3 Heiltränke', 'Seil'];
+  R.migrateInventory(ch);
+  const sw = R.findItem(ch, 'langschwert');
+  assert.equal(sw.type, 'weapon'); assert.equal(sw.damage, '1d8'); assert.equal(sw.skill, 'attack_melee'); assert.equal(sw.equipped, true);
+  assert.equal(R.findItem(ch, 'Heiltränke').qty, 3); assert.equal(R.findItem(ch, 'Heiltränke').type, 'consumable');
+  const id = sw.id; R.migrateInventory(ch); assert.equal(R.findItem(ch, 'Langschwert').id, id);
+  const base = R.check(ch, { name: 'Nahkampfangriff' }, 'de').base;
+  const up = R.updateItem(ch, { item: 'Langschwert', add_bonus: 1, add_damage: 1, note: 'geschliffen' });
+  assert.equal(up.item.bonus, 1); assert.equal(up.item.dmgBonus, 1);
+  const r = R.check(ch, { name: 'Nahkampfangriff' }, 'de');
+  assert.equal(r.base, base + 1); assert.equal(r.gear.name, 'Langschwert');
+  const wd = R.weaponDamage(ch, r.gear, r.ref); assert.ok(wd.total >= 1 + 1);
+  R.removeItem(ch, 'Heiltränke', 1); assert.equal(R.findItem(ch, 'Heiltränke').qty, 2);
+  R.addItem(ch, { name: 'Goldstücke', type: 'valuable', qty: 10 }); R.addItem(ch, { name: 'Goldstücke', qty: 5 });
+  assert.equal(R.findItem(ch, 'Goldstücke').qty, 15);
+  assert.match(R.inventoryText(ch, 'de'), /Langschwert \(Schaden 1W8\+1, Treffen \+1, ausgerüstet, geschliffen\)/);
+  const ac = ch.ac; R.addItem(ch, { name: 'Schild', type: 'armor', defense: 2 });
+  const a = R.npcAttack(ch, { npc: 'Ork', bonus: 3 }, 'de'); assert.equal(a.target, ac + 2);
+});
+test('Inventar: Prozentsystem skaliert ×5, Cyberpunk als Modifikator', () => {
+  const ch = R.createCharacter('coc', { name: 'Y' }); ch.inventory = ['Revolver']; R.migrateInventory(ch);
+  const b0 = R.check(ch, { name: 'handgun' }, 'de').base; R.updateItem(ch, { item: 'Revolver', add_bonus: 1 });
+  assert.equal(R.check(ch, { name: 'handgun' }, 'de').base, b0 + 5);
+  const cp = R.createCharacter('cp', { name: 'Z', occupation: 'solo' }); cp.inventory = []; R.addItem(cp, { name: 'Katana', type: 'weapon', skill: 'melee', bonus: 2 });
+  const rc = R.check(cp, { name: 'melee' }, 'de'); assert.equal(rc.modifier, 2);
+});
