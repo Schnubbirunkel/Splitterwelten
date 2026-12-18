@@ -1,0 +1,173 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const Dice = require('../public/js/dice.js');
+const R = require('../public/js/rules.js');
+
+function seq(values) { // Werte 1..10 für d10 bzw. beliebige Würfel: liefert (v-1)/n passend
+  let i = 0; return { next: () => values[i++ % values.length] };
+}
+function forceD100(tensDigits, unit) { // tens: Zehnerziffern 0..9, unit 0..9
+  const q = [unit, ...tensDigits].map(d => (d + 0.5) / 10);
+  let i = 0; Dice.setRng(() => q[i++]);
+}
+
+test('Würfelnotation', () => {
+  Dice.setRng(null);
+  for (let i = 0; i < 500; i++) {
+    const r = Dice.roll('2d6+1d4-1');
+    assert.ok(r.total >= 2 && r.total <= 15);
+  }
+  assert.equal(Dice.maxOf('1d6+1d4+2'), 12);
+  assert.equal(Dice.isValid('1d6/2'), false);
+  assert.equal(Dice.roll('3').total, 3);
+  assert.equal(Dice.roll('1W6', { max: true }).total, 6);
+});
+
+test('d100: 00+0 = 100, Bonus nimmt niedrigsten', () => {
+  forceD100([0], 0); assert.equal(Dice.d100(0).value, 100);
+  forceD100([7, 2], 5); assert.equal(Dice.d100(1).value, 25);
+  forceD100([7, 2], 5); assert.equal(Dice.d100(-1).value, 75);
+  Dice.setRng(null);
+});
+
+test('CoC-Erfolgsgrade', () => {
+  assert.equal(R.cocLevel(1, 50), 'crit');
+  assert.equal(R.cocLevel(10, 50), 'extreme');
+  assert.equal(R.cocLevel(25, 50), 'hard');
+  assert.equal(R.cocLevel(50, 50), 'regular');
+  assert.equal(R.cocLevel(51, 50), 'fail');
+  assert.equal(R.cocLevel(96, 49), 'fumble');
+  assert.equal(R.cocLevel(96, 50), 'fail');
+  assert.equal(R.cocLevel(100, 99), 'fumble');
+});
+
+test('DG-Pasch-Kritische', () => {
+  assert.equal(R.dgLevel(33, 50), 'crit');
+  assert.equal(R.dgLevel(66, 50), 'fumble');
+  assert.equal(R.dgLevel(45, 50), 'regular');
+  assert.equal(R.dgLevel(100, 99), 'fumble');
+  assert.equal(R.dgLevel(1, 5), 'crit');
+});
+
+test('Charaktererschaffung beider Systeme', () => {
+  Dice.setRng(null);
+  const c = R.createCharacter('coc', { name: 'Ada', occupation: 'journalist' });
+  assert.equal(c.hp.max, Math.floor((c.stats.CON + c.stats.SIZ) / 10));
+  assert.equal(c.san.cur, c.stats.POW);
+  assert.equal(c.skills.dodge >= Math.floor(c.stats.DEX / 2), true);
+  const d = R.createCharacter('dg', { name: 'Kim', occupation: 'fbi' });
+  assert.equal(d.hp.max, Math.ceil((d.stats.STR + d.stats.CON) / 2));
+  assert.equal(d.san.cur, d.stats.POW * 5);
+  assert.equal(d.san.bp, d.san.cur - d.stats.POW);
+  assert.equal(d.wp.max, d.stats.POW);
+});
+
+test('Namensauflösung', () => {
+  const c = R.createCharacter('coc', { occupation: 'pi' });
+  assert.equal(R.resolve(c, 'Spot Hidden').id, 'spot');
+  assert.equal(R.resolve(c, 'verborgenes erkennen').id, 'spot');
+  assert.equal(R.resolve(c, 'Bibliothek').id, 'library');
+  assert.equal(R.resolve(c, 'Glück').kind, 'luck');
+  assert.equal(R.resolve(c, 'INT').kind, 'stat');
+  assert.equal(R.resolve(c, 'Intelligenz').value, c.stats.INT);
+  const d = R.createCharacter('dg', {});
+  assert.equal(R.resolve(d, 'HUMINT').id, 'humint');
+  assert.equal(R.resolve(d, 'STR').value, d.stats.STR * 5);
+  assert.equal(R.resolve(d, 'xyzzy'), null);
+});
+
+test('CoC-Probe, Glück, Pushen', () => {
+  const c = R.createCharacter('coc', { occupation: 'pi' });
+  c.skills.spot = 60; c.luck = 50;
+  forceD100([6], 5); // 65 -> Misserfolg knapp
+  const r = R.check(c, { name: 'spot' });
+  assert.equal(r.level, 'fail');
+  assert.equal(r.canPush, true);
+  assert.equal(r.luckCost, 5);
+  assert.equal(r.canLuck, true);
+  R.spendLuck(c, r);
+  assert.equal(c.luck, 45);
+  assert.equal(r.success, true);
+  forceD100([2], 5); // 25 bei schwierig (30) -> Erfolg
+  const h = R.check(c, { name: 'spot', difficulty: 'hard' });
+  assert.equal(h.success, true);
+  assert.equal(c.marks.spot, true);
+  forceD100([4], 0); // 40 bei schwierig -> Misserfolg
+  const h2 = R.check(c, { name: 'spot', difficulty: 'hard' });
+  assert.equal(h2.success, false);
+  const p = R.check(c, { name: 'spot', pushed: true });
+  assert.equal(p.canPush, false);
+  assert.equal(p.canLuck, false);
+  Dice.setRng(null);
+});
+
+test('DG-Probe mit Modifikator und Markierung bei Misserfolg', () => {
+  const d = R.createCharacter('dg', {});
+  d.skills.search = 50;
+  forceD100([4], 5); // 45 bei 50-20=30 -> Misserfolg
+  const r = R.check(d, { name: 'search', difficulty: 'hard' });
+  assert.equal(r.target, 30);
+  assert.equal(r.success, false);
+  assert.equal(d.marks.search, true);
+  Dice.setRng(null);
+});
+
+test('Stabilität CoC: 5+ Verlust -> INT-Probe', () => {
+  const c = R.createCharacter('coc', {});
+  c.san.cur = 50; c.sanDayStart = 50; c.stats.INT = 99;
+  Dice.setRng(() => 0.999); // alles maximal -> Patzer -> Maximalverlust
+  const r = R.sanityCheck(c, '1/1d10');
+  assert.equal(r.loss, 10);
+  assert.equal(r.after, 40);
+  assert.ok(r.effects.includes('indefinite')); // 10 >= 50/5
+  Dice.setRng(null);
+});
+
+test('Stabilität DG: Breaking Point', () => {
+  const d = R.createCharacter('dg', {});
+  d.stats.POW = 10; d.san.cur = 50; d.san.bp = 45;
+  Dice.setRng(() => 0.999);
+  const r = R.sanityCheck(d, '1/1d6');
+  assert.equal(r.loss, 6);
+  assert.ok(r.effects.includes('temporary'));
+  assert.ok(r.effects.includes('breaking_point'));
+  assert.equal(d.san.bp, 34);
+  Dice.setRng(null);
+});
+
+test('Schaden: schwere Wunde, Tod', () => {
+  const c = R.createCharacter('coc', {});
+  c.stats.CON = 99; c.hp.max = 12; c.hp.cur = 12;
+  Dice.setRng(() => 0.01);
+  const r = R.damage(c, '6');
+  assert.ok(r.effects.includes('major_wound'));
+  assert.equal(r.after, 6);
+  const k = R.damage(c, 12);
+  assert.ok(k.effects.includes('dead'));
+  Dice.setRng(null);
+});
+
+test('Vergleichende Probe', () => {
+  const c = R.createCharacter('coc', {});
+  c.skills.stealth = 60;
+  forceD100([1], 0, ); // Spieler 10 -> extrem; NSC danach
+  const q = [0.05, 0.15, 0.95, 0.95]; let i = 0; Dice.setRng(() => q[i++]);
+  const r = R.opposed(c, { name: 'stealth', npcValue: 50, vs: 'Listen' });
+  assert.equal(r.winner, 'player');
+  Dice.setRng(null);
+});
+
+test('Entwicklung', () => {
+  const d = R.createCharacter('dg', {});
+  d.skills.search = 20; d.marks = { search: true };
+  const r = R.improve(d);
+  assert.ok(d.skills.search > 20 && d.skills.search <= 24);
+  assert.equal(r.skills.length, 1);
+});
+
+test('Berichte', () => {
+  const c = R.createCharacter('coc', { name: 'Ada' });
+  const r = R.check(c, { name: 'library' });
+  assert.match(R.reportCheck(r, 'de'), /Bibliotheksnutzung/);
+  assert.match(R.summary(c, 'de'), /Ada/);
+});

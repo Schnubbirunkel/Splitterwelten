@@ -1,0 +1,96 @@
+name: splitterwelten
+services:
+  splitterwelten:
+    image: ghcr.io/schnubbirunkel/splitterwelten:1.0.0
+    container_name: splitterwelten
+    restart: unless-stopped
+    network_mode: bridge
+    ports:
+      - target: 8080
+        published: "8090"
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: /DATA/AppData/$AppID/data
+        target: /data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      TZ: $TZ
+      REGISTRATION: invite
+      INVITE_CODE: bitte-aendern
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    x-casaos:
+      envs:
+        - container: TZ
+          description:
+            en_US: Time zone
+            de_DE: Zeitzone
+        - container: REGISTRATION
+          description:
+            en_US: "Who may register: open, invite (with invite code) or closed. The first account is always allowed and becomes admin."
+            de_DE: "Wer sich registrieren darf: open, invite (mit Einladungscode) oder closed. Das erste Konto darf immer und wird Admin."
+        - container: INVITE_CODE
+          description:
+            en_US: Invite code your friends need to register – please change it
+            de_DE: Einladungscode, den deine Freunde zum Registrieren brauchen – bitte ändern
+      ports:
+        - container: "8080"
+          description:
+            en_US: Web interface
+            de_DE: Weboberfläche
+      volumes:
+        - container: /data
+          description:
+            en_US: App data (accounts, campaigns, encrypted API keys)
+            de_DE: App-Daten (Konten, Kampagnen, verschlüsselte API-Keys)
+
+x-casaos:
+  id: io.github.schnubbirunkel.splitterwelten
+  main: splitterwelten
+  index: /
+  port_map: "8090"
+  scheme: http
+  icon: https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@main/appstore/Apps/Splitterwelten/icon.svg
+  thumbnail: https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@main/docs/screenshot-spiel.png
+  screenshot_link:
+    - https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@main/docs/screenshot-spiel.png
+    - https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@main/docs/screenshot-uebersicht.png
+    - https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@main/docs/screenshot-neue-kampagne.png
+  category: Games
+  version: "1.0.0"
+  architectures:
+    - amd64
+    - arm64
+  author: Schnubbirunkel
+  developer: Schnubbirunkel
+  website: https://github.com/Schnubbirunkel/Splitterwelten
+  repo: https://github.com/Schnubbirunkel/Splitterwelten
+  support: https://github.com/Schnubbirunkel/Splitterwelten/issues
+  title:
+    en_US: Splitterwelten
+    de_DE: Splitterwelten
+  tagline:
+    en_US: Solo horror RPG with an AI game master and a real rules engine
+    de_DE: Solo-Horrorrollenspiel mit KI-Spielleitung und echter Regel-Engine
+  description:
+    en_US: |
+      Solo horror roleplaying in the style of Call of Cthulhu and Delta Green: an AI narrates, a real d100 rules engine rolls the dice.
+
+      Accounts keep your campaigns on the server, so you can continue on any device. Bring your own AI through any OpenAI-compatible API (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude …). As admin you can share one server AI with all users.
+    de_DE: |
+      Solo-Horrorrollenspiel im Stil von Cthulhu und Delta Green: Eine KI erzählt, eine echte d100-Regel-Engine würfelt.
+
+      Mit Konten liegen deine Kampagnen auf dem Server, du spielst auf jedem Gerät weiter. Eigene KI über jede OpenAI-kompatible Schnittstelle (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude …). Als Admin kannst du eine Server-KI für alle freigeben.
+  tips:
+    before_install:
+      en_US: |
+        Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.
+      de_DE: |
+        Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
+  release_notes:
+    en_US: First version in the app store. Updates are delivered through this store source from now on.
+    de_DE: Erste Version im App-Store. Updates kommen ab jetzt über diese Store-Quelle.

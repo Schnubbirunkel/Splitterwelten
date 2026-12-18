@@ -1,0 +1,535 @@
+'use strict';
+/* Splitterwelten – Server
+ * Konten & Sitzungen, Kampagnen-Speicher, KI-Proxy (OpenAI-kompatibel), statische Dateien.
+ * Keine externen Abhängigkeiten: Node ≥ 22.13.
+ */
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const dns = require('node:dns').promises;
+const net = require('node:net');
+const D = require('./db.js');
+const APP_VERSION = require('../package.json').version;
+
+const PORT = +(process.env.PORT || 8080);
+const HOST = process.env.HOST || '0.0.0.0';
+const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, '..', 'data'));
+const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
+const SESSION_DAYS = +(process.env.SESSION_DAYS || 60);
+const INVITE_CODE = process.env.INVITE_CODE || '';
+// open | invite | closed   (Standard: invite, wenn ein Code gesetzt ist, sonst open)
+const REGISTRATION = (process.env.REGISTRATION || (INVITE_CODE ? 'invite' : 'open')).toLowerCase();
+const COOKIE_SECURE = process.env.COOKIE_SECURE; // 'true' | 'false' | unset (automatisch)
+const ALLOW_PRIVATE_HOSTS = process.env.ALLOW_PRIVATE_HOSTS === 'true';
+const TRUST_PROXY = process.env.TRUST_PROXY !== 'false';
+const MAX_BODY = 8 * 1024 * 1024;
+const COOKIE = 'sw_sess';
+
+const db = D.open(DATA_DIR);
+const SECRET = D.loadSecret(DATA_DIR);
+
+// ---------------------------------------------------------------- Hilfsfunktionen
+const now = () => Date.now();
+const sha256 = s => crypto.createHash('sha256').update(s).digest('hex');
+
+function send(res, status, obj, headers) {
+  const body = obj === undefined ? '' : JSON.stringify(obj);
+  res.writeHead(status, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, headers || {}));
+  res.end(body);
+}
+const fail = (res, status, code, extra) => send(res, status, Object.assign({ error: code }, extra || {}));
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => { size += c.length; if (size > MAX_BODY) { reject(Object.assign(new Error('too_large'), { status: 413 })); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => {
+      if (!chunks.length) return resolve({});
+      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
+      catch { reject(Object.assign(new Error('bad_json'), { status: 400 })); }
+    });
+    req.on('error', reject);
+  });
+}
+
+function parseCookies(req) {
+  const out = {};
+  for (const part of (req.headers.cookie || '').split(';')) {
+    const i = part.indexOf('='); if (i < 0) continue;
+    out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+
+function clientIp(req) {
+  if (TRUST_PROXY) {
+    const cf = req.headers['cf-connecting-ip'];
+    if (cf) return String(cf);
+    const xf = req.headers['x-forwarded-for'];
+    if (xf) return String(xf).split(',')[0].trim();
+  }
+  return req.socket.remoteAddress || '?';
+}
+
+function isHttps(req) {
+  if (COOKIE_SECURE === 'true') return true;
+  if (COOKIE_SECURE === 'false') return false;
+  return req.socket.encrypted || (TRUST_PROXY && String(req.headers['x-forwarded-proto'] || '').includes('https'));
+}
+
+function sessionCookie(req, token, maxAge) {
+  const parts = [`${COOKIE}=${token}`, 'Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${maxAge}`];
+  if (isHttps(req)) parts.push('Secure');
+  return parts.join('; ');
+}
+
+// ---------------------------------------------------------------- Ratenbegrenzung (Login/Registrierung)
+const attempts = new Map();
+function limited(key, max, windowMs) {
+  const t = now();
+  const list = (attempts.get(key) || []).filter(x => t - x < windowMs);
+  attempts.set(key, list);
+  return list.length >= max;
+}
+function noteAttempt(key) { const l = attempts.get(key) || []; l.push(now()); attempts.set(key, l); }
+setInterval(() => { const t = now(); for (const [k, l] of attempts) if (!l.some(x => t - x < 3600e3)) attempts.delete(k); }, 600e3).unref();
+
+// ---------------------------------------------------------------- Sitzungen
+const qUserBySession = db.prepare(`SELECT u.id, u.username, u.is_admin, s.token_hash FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?`);
+function currentUser(req) {
+  const tok = parseCookies(req)[COOKIE];
+  if (!tok || tok.length < 20) return null;
+  const row = qUserBySession.get(sha256(tok), now());
+  return row ? { id: row.id, username: row.username, isAdmin: !!row.is_admin, tokenHash: row.token_hash } : null;
+}
+function createSession(req, res, userId) {
+  const tok = crypto.randomBytes(32).toString('base64url');
+  const maxAge = SESSION_DAYS * 86400;
+  db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at, user_agent) VALUES (?,?,?,?,?)')
+    .run(sha256(tok), userId, now(), now() + maxAge * 1000, String(req.headers['user-agent'] || '').slice(0, 200));
+  res.setHeader('Set-Cookie', sessionCookie(req, tok, maxAge));
+}
+setInterval(() => db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(now()), 3600e3).unref();
+
+// ---------------------------------------------------------------- Einstellungen
+function serverSetting(key) {
+  const r = db.prepare('SELECT value FROM server_settings WHERE key = ?').get(key);
+  return r ? JSON.parse(r.value) : null;
+}
+function setServerSetting(key, val) {
+  db.prepare('INSERT INTO server_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, JSON.stringify(val));
+}
+
+/** Serverweite Standard-KI: in der Oberfläche gesetzt (Admin) oder über Umgebungsvariablen */
+function serverLlm() {
+  const s = serverSetting('llm') || {};
+  const baseUrl = s.baseUrl || process.env.LLM_BASE_URL || '';
+  const keyEnc = s.apiKeyEnc;
+  const apiKey = keyEnc ? D.decrypt(SECRET, keyEnc) : (process.env.LLM_API_KEY || '');
+  return {
+    baseUrl,
+    apiKey,
+    model: s.model || process.env.LLM_MODEL || '',
+    extraHeaders: s.extraHeaders || {},
+    shared: s.shared !== undefined ? !!s.shared : process.env.LLM_SHARED !== 'false',
+    hasKey: !!apiKey,
+  };
+}
+
+const DEFAULT_SETTINGS = {
+  llm: { mode: 'server', baseUrl: '', model: '', temperature: 0.85, maxTokens: 1200, stream: true, extraHeaders: {} },
+  ui: { lang: 'de', narrLang: 'de', autoRoll: false, fontSize: 17 },
+};
+function userSettings(userId) {
+  const r = db.prepare('SELECT settings, api_key_enc FROM users WHERE id = ?').get(userId);
+  const s = JSON.parse(r.settings || '{}');
+  return {
+    llm: Object.assign({}, DEFAULT_SETTINGS.llm, s.llm || {}),
+    ui: Object.assign({}, DEFAULT_SETTINGS.ui, s.ui || {}),
+    _keyEnc: r.api_key_enc,
+  };
+}
+
+/** Welche KI-Verbindung gilt für diesen Nutzer? */
+function effectiveLlm(user) {
+  const s = userSettings(user.id);
+  const srv = serverLlm();
+  if (s.llm.mode === 'own') {
+    return { source: 'own', baseUrl: s.llm.baseUrl, apiKey: D.decrypt(SECRET, s._keyEnc) || '', model: s.llm.model, extraHeaders: s.llm.extraHeaders || {}, settings: s.llm };
+  }
+  if (!srv.baseUrl || (!srv.shared && !user.isAdmin)) return { source: 'none', settings: s.llm };
+  return { source: 'server', baseUrl: srv.baseUrl, apiKey: srv.apiKey, model: s.llm.model || srv.model, extraHeaders: srv.extraHeaders, settings: s.llm, trusted: true };
+}
+
+// ---------------------------------------------------------------- SSRF-Schutz für eigene KI-Adressen
+function isPrivateIp(ip) {
+  if (net.isIPv4(ip)) {
+    const [a, b] = ip.split('.').map(Number);
+    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+  }
+  const l = ip.toLowerCase();
+  if (l.startsWith('::ffff:')) return isPrivateIp(l.slice(7));
+  return l === '::1' || l === '::' || l.startsWith('fc') || l.startsWith('fd') || l.startsWith('fe80');
+}
+
+async function checkTarget(baseUrl, user, trusted) {
+  let u;
+  try { u = new URL(baseUrl); } catch { return 'bad_url'; }
+  if (!/^https?:$/.test(u.protocol)) return 'bad_url';
+  if (trusted || user.isAdmin || ALLOW_PRIVATE_HOSTS) return null;
+  try {
+    const addrs = await dns.lookup(u.hostname, { all: true });
+    if (addrs.some(a => isPrivateIp(a.address))) return 'private_host';
+  } catch { return 'dns_failed'; }
+  return null;
+}
+
+function llmUrl(base, p) { return base.replace(/\/+$/, '') + p; }
+
+function llmHeaders(cfg) {
+  const h = { 'Content-Type': 'application/json' };
+  if (cfg.apiKey) h.Authorization = 'Bearer ' + cfg.apiKey;
+  for (const [k, v] of Object.entries(cfg.extraHeaders || {})) {
+    if (/^[A-Za-z0-9-]{1,64}$/.test(k) && typeof v === 'string' && !/[\r\n]/.test(v)) h[k] = v;
+  }
+  // OpenRouter freut sich über eine Kennung
+  if (/openrouter\.ai/.test(cfg.baseUrl)) { h['X-Title'] = 'Splitterwelten'; }
+  return h;
+}
+
+// ---------------------------------------------------------------- Routen
+const routes = [];
+function route(method, pattern, opts, handler) {
+  const keys = [];
+  const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$');
+  routes.push({ method, re, keys, auth: opts.auth !== false, admin: !!opts.admin, handler });
+}
+
+const USERNAME_RE = /^[A-Za-z0-9_.-]{3,32}$/;
+
+route('GET', '/api/config', { auth: false }, (req, res) => {
+  const userCount = db.prepare('SELECT COUNT(*) n FROM users').get().n;
+  send(res, 200, { registration: userCount === 0 ? 'open' : REGISTRATION, firstUser: userCount === 0, version: APP_VERSION });
+});
+
+route('POST', '/api/auth/register', { auth: false }, async (req, res, body) => {
+  const ip = clientIp(req);
+  if (limited('reg:' + ip, 5, 3600e3)) return fail(res, 429, 'rate_limited');
+  const userCount = db.prepare('SELECT COUNT(*) n FROM users').get().n;
+  const first = userCount === 0;
+  if (!first) {
+    if (REGISTRATION === 'closed') return fail(res, 403, 'registration_closed');
+    if (REGISTRATION === 'invite') {
+      const code = String(body.invite || '');
+      const ok = INVITE_CODE && code.length === INVITE_CODE.length && crypto.timingSafeEqual(Buffer.from(code), Buffer.from(INVITE_CODE));
+      if (!ok) { noteAttempt('reg:' + ip); return fail(res, 403, 'bad_invite'); }
+    }
+  }
+  const username = String(body.username || '').trim();
+  const password = String(body.password || '');
+  if (!USERNAME_RE.test(username)) return fail(res, 400, 'bad_username');
+  if (password.length < 8 || password.length > 200) return fail(res, 400, 'weak_password');
+  if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) return fail(res, 409, 'username_taken');
+  noteAttempt('reg:' + ip);
+  const r = db.prepare('INSERT INTO users (username, pw_hash, is_admin, created_at) VALUES (?,?,?,?)').run(username, D.hashPassword(password), first ? 1 : 0, now());
+  createSession(req, res, Number(r.lastInsertRowid));
+  send(res, 201, { user: { id: Number(r.lastInsertRowid), username, isAdmin: first } });
+});
+
+route('POST', '/api/auth/login', { auth: false }, async (req, res, body) => {
+  const ip = clientIp(req);
+  const username = String(body.username || '').trim();
+  const kIp = 'login:' + ip, kUser = 'login-u:' + username.toLowerCase();
+  if (limited(kIp, 10, 15 * 60e3) || limited(kUser, 8, 15 * 60e3)) return fail(res, 429, 'rate_limited');
+  const u = db.prepare('SELECT id, username, pw_hash, is_admin FROM users WHERE username = ?').get(username);
+  // Auch bei unbekanntem Namen hashen, damit die Antwortzeit nichts verrät
+  const ok = u ? D.verifyPassword(String(body.password || ''), u.pw_hash) : (D.verifyPassword('x', 'scrypt$16384$8$1$AAAA$AAAA'), false);
+  if (!ok) { noteAttempt(kIp); noteAttempt(kUser); return fail(res, 401, 'bad_credentials'); }
+  attempts.delete(kUser);
+  createSession(req, res, u.id);
+  send(res, 200, { user: { id: u.id, username: u.username, isAdmin: !!u.is_admin } });
+});
+
+route('POST', '/api/auth/logout', { auth: false }, (req, res) => {
+  const u = currentUser(req);
+  if (u) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(u.tokenHash);
+  res.setHeader('Set-Cookie', sessionCookie(req, '', 0));
+  send(res, 200, { ok: true });
+});
+
+route('POST', '/api/auth/logout-all', {}, (req, res, body, user) => {
+  db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?').run(user.id, user.tokenHash);
+  send(res, 200, { ok: true });
+});
+
+route('GET', '/api/auth/me', { auth: false }, (req, res) => {
+  const u = currentUser(req);
+  if (!u) return send(res, 200, { user: null });
+  const srv = serverLlm();
+  send(res, 200, {
+    user: { id: u.id, username: u.username, isAdmin: u.isAdmin },
+    serverLlm: { available: !!srv.baseUrl && (srv.shared || u.isAdmin), model: srv.model },
+  });
+});
+
+route('POST', '/api/auth/password', {}, (req, res, body, user) => {
+  const row = db.prepare('SELECT pw_hash FROM users WHERE id = ?').get(user.id);
+  if (!D.verifyPassword(String(body.current || ''), row.pw_hash)) return fail(res, 401, 'bad_credentials');
+  const pw = String(body.password || '');
+  if (pw.length < 8 || pw.length > 200) return fail(res, 400, 'weak_password');
+  db.prepare('UPDATE users SET pw_hash = ? WHERE id = ?').run(D.hashPassword(pw), user.id);
+  db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?').run(user.id, user.tokenHash);
+  send(res, 200, { ok: true });
+});
+
+route('DELETE', '/api/auth/account', {}, (req, res, body, user) => {
+  const row = db.prepare('SELECT pw_hash FROM users WHERE id = ?').get(user.id);
+  if (!D.verifyPassword(String(body.password || ''), row.pw_hash)) return fail(res, 401, 'bad_credentials');
+  if (user.isAdmin && db.prepare('SELECT COUNT(*) n FROM users WHERE is_admin = 1').get().n <= 1 &&
+      db.prepare('SELECT COUNT(*) n FROM users').get().n > 1) return fail(res, 400, 'last_admin');
+  db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
+  res.setHeader('Set-Cookie', sessionCookie(req, '', 0));
+  send(res, 200, { ok: true });
+});
+
+// ----- Einstellungen
+route('GET', '/api/settings', {}, (req, res, body, user) => {
+  const s = userSettings(user.id);
+  const srv = serverLlm();
+  const out = { llm: Object.assign({}, s.llm, { hasKey: !!s._keyEnc }), ui: s.ui };
+  if (user.isAdmin) {
+    const ss = serverSetting('llm') || {};
+    out.server = { baseUrl: srv.baseUrl, model: srv.model, hasKey: srv.hasKey, shared: srv.shared, extraHeaders: srv.extraHeaders, fromEnv: !ss.baseUrl && !!process.env.LLM_BASE_URL };
+  }
+  send(res, 200, out);
+});
+
+function cleanLlm(inp, base) {
+  const o = Object.assign({}, base);
+  if (inp.mode === 'own' || inp.mode === 'server') o.mode = inp.mode;
+  if (typeof inp.baseUrl === 'string') o.baseUrl = inp.baseUrl.trim().slice(0, 300);
+  if (typeof inp.model === 'string') o.model = inp.model.trim().slice(0, 200);
+  if (inp.temperature !== undefined) o.temperature = Math.max(0, Math.min(2, +inp.temperature || 0));
+  if (inp.maxTokens !== undefined) o.maxTokens = Math.max(100, Math.min(16000, inp.maxTokens | 0));
+  if (inp.stream !== undefined) o.stream = !!inp.stream;
+  if (inp.extraHeaders && typeof inp.extraHeaders === 'object') {
+    o.extraHeaders = {};
+    for (const [k, v] of Object.entries(inp.extraHeaders).slice(0, 10)) if (typeof v === 'string') o.extraHeaders[String(k).slice(0, 64)] = v.slice(0, 500);
+  }
+  return o;
+}
+
+route('PUT', '/api/settings', {}, (req, res, body, user) => {
+  const s = userSettings(user.id);
+  const llm = body.llm ? cleanLlm(body.llm, s.llm) : s.llm;
+  const ui = Object.assign({}, s.ui);
+  if (body.ui) {
+    if (['de', 'en'].includes(body.ui.lang)) ui.lang = body.ui.lang;
+    if (['de', 'en'].includes(body.ui.narrLang)) ui.narrLang = body.ui.narrLang;
+    if (body.ui.autoRoll !== undefined) ui.autoRoll = !!body.ui.autoRoll;
+    if (body.ui.fontSize !== undefined) ui.fontSize = Math.max(13, Math.min(24, body.ui.fontSize | 0));
+  }
+  db.prepare('UPDATE users SET settings = ? WHERE id = ?').run(JSON.stringify({ llm, ui }), user.id);
+  if (body.llm && typeof body.llm.apiKey === 'string' && body.llm.apiKey.trim()) {
+    db.prepare('UPDATE users SET api_key_enc = ? WHERE id = ?').run(D.encrypt(SECRET, body.llm.apiKey.trim()), user.id);
+  }
+  if (body.llm && body.llm.clearKey) db.prepare('UPDATE users SET api_key_enc = NULL WHERE id = ?').run(user.id);
+  if (user.isAdmin && body.server) {
+    const cur = serverSetting('llm') || {};
+    const n = Object.assign({}, cur);
+    if (typeof body.server.baseUrl === 'string') n.baseUrl = body.server.baseUrl.trim().slice(0, 300);
+    if (typeof body.server.model === 'string') n.model = body.server.model.trim().slice(0, 200);
+    if (body.server.shared !== undefined) n.shared = !!body.server.shared;
+    if (body.server.extraHeaders && typeof body.server.extraHeaders === 'object') n.extraHeaders = cleanLlm({ extraHeaders: body.server.extraHeaders }, {}).extraHeaders;
+    if (typeof body.server.apiKey === 'string' && body.server.apiKey.trim()) n.apiKeyEnc = D.encrypt(SECRET, body.server.apiKey.trim());
+    if (body.server.clearKey) delete n.apiKeyEnc;
+    setServerSetting('llm', n);
+  }
+  send(res, 200, { ok: true });
+});
+
+// ----- Kampagnen
+const newId = () => crypto.randomBytes(9).toString('base64url');
+
+route('GET', '/api/campaigns', {}, (req, res, body, user) => {
+  const rows = db.prepare('SELECT id, title, system, version, created_at, updated_at, length(data) size FROM campaigns WHERE user_id = ? ORDER BY updated_at DESC').all(user.id);
+  send(res, 200, { campaigns: rows.map(r => ({ id: r.id, title: r.title, system: r.system, version: r.version, createdAt: r.created_at, updatedAt: r.updated_at, size: r.size })) });
+});
+
+route('POST', '/api/campaigns', {}, (req, res, body, user) => {
+  if (!body.data || typeof body.data !== 'object') return fail(res, 400, 'bad_data');
+  const count = db.prepare('SELECT COUNT(*) n FROM campaigns WHERE user_id = ?').get(user.id).n;
+  if (count >= 200) return fail(res, 400, 'too_many_campaigns');
+  const id = newId();
+  const title = String(body.title || 'Unbenannt').slice(0, 120);
+  const system = ['coc', 'dg'].includes(body.system) ? body.system : 'coc';
+  db.prepare('INSERT INTO campaigns (id, user_id, title, system, data, version, created_at, updated_at) VALUES (?,?,?,?,?,1,?,?)')
+    .run(id, user.id, title, system, JSON.stringify(body.data), now(), now());
+  send(res, 201, { id, version: 1 });
+});
+
+route('GET', '/api/campaigns/:id', {}, (req, res, body, user, p) => {
+  const r = db.prepare('SELECT * FROM campaigns WHERE id = ? AND user_id = ?').get(p.id, user.id);
+  if (!r) return fail(res, 404, 'not_found');
+  send(res, 200, { id: r.id, title: r.title, system: r.system, version: r.version, updatedAt: r.updated_at, data: JSON.parse(r.data) });
+});
+
+route('PUT', '/api/campaigns/:id', {}, (req, res, body, user, p) => {
+  const r = db.prepare('SELECT version FROM campaigns WHERE id = ? AND user_id = ?').get(p.id, user.id);
+  if (!r) return fail(res, 404, 'not_found');
+  if (!body.force && (body.version | 0) !== r.version) return fail(res, 409, 'version_conflict', { version: r.version });
+  if (!body.data || typeof body.data !== 'object') return fail(res, 400, 'bad_data');
+  const v = r.version + 1;
+  db.prepare('UPDATE campaigns SET data = ?, title = COALESCE(?, title), version = ?, updated_at = ? WHERE id = ?')
+    .run(JSON.stringify(body.data), body.title ? String(body.title).slice(0, 120) : null, v, now(), p.id);
+  send(res, 200, { version: v });
+});
+
+route('DELETE', '/api/campaigns/:id', {}, (req, res, body, user, p) => {
+  const r = db.prepare('DELETE FROM campaigns WHERE id = ? AND user_id = ?').run(p.id, user.id);
+  if (!r.changes) return fail(res, 404, 'not_found');
+  send(res, 200, { ok: true });
+});
+
+// ----- Admin
+route('GET', '/api/admin/users', { admin: true }, (req, res) => {
+  const rows = db.prepare(`SELECT u.id, u.username, u.is_admin, u.created_at,
+    (SELECT COUNT(*) FROM campaigns c WHERE c.user_id = u.id) campaigns,
+    (SELECT MAX(created_at) FROM sessions s WHERE s.user_id = u.id) last_login
+    FROM users u ORDER BY u.created_at`).all();
+  send(res, 200, { users: rows.map(r => ({ id: r.id, username: r.username, isAdmin: !!r.is_admin, createdAt: r.created_at, campaigns: r.campaigns, lastLogin: r.last_login })), registration: REGISTRATION });
+});
+
+route('DELETE', '/api/admin/users/:id', { admin: true }, (req, res, body, user, p) => {
+  if (+p.id === user.id) return fail(res, 400, 'cannot_delete_self');
+  db.prepare('DELETE FROM users WHERE id = ?').run(+p.id);
+  send(res, 200, { ok: true });
+});
+
+route('POST', '/api/admin/users/:id/password', { admin: true }, (req, res, body, user, p) => {
+  const pw = String(body.password || '');
+  if (pw.length < 8) return fail(res, 400, 'weak_password');
+  db.prepare('UPDATE users SET pw_hash = ? WHERE id = ?').run(D.hashPassword(pw), +p.id);
+  db.prepare('DELETE FROM sessions WHERE user_id = ?').run(+p.id);
+  send(res, 200, { ok: true });
+});
+
+// ----- KI-Proxy
+route('GET', '/api/llm/models', {}, async (req, res, body, user) => {
+  const cfg = effectiveLlm(user);
+  if (cfg.source === 'none' || !cfg.baseUrl) return fail(res, 400, 'no_llm');
+  const bad = await checkTarget(cfg.baseUrl, user, cfg.trusted);
+  if (bad) return fail(res, 400, bad);
+  try {
+    const r = await fetch(llmUrl(cfg.baseUrl, '/models'), { headers: llmHeaders(cfg), signal: AbortSignal.timeout(15000) });
+    const txt = await r.text();
+    if (!r.ok) return fail(res, 502, 'upstream', { status: r.status, detail: txt.slice(0, 500) });
+    let j; try { j = JSON.parse(txt); } catch { return fail(res, 502, 'upstream_json'); }
+    const list = (j.data || j.models || []).map(m => (typeof m === 'string' ? m : m.id || m.name)).filter(Boolean).sort();
+    send(res, 200, { models: list });
+  } catch (e) { fail(res, 502, 'upstream_unreachable', { detail: String(e.message || e) }); }
+});
+
+route('POST', '/api/llm/chat', {}, async (req, res, body, user) => {
+  const cfg = effectiveLlm(user);
+  if (cfg.source === 'none' || !cfg.baseUrl) return fail(res, 400, 'no_llm');
+  if (!cfg.model) return fail(res, 400, 'no_model');
+  const bad = await checkTarget(cfg.baseUrl, user, cfg.trusted);
+  if (bad) return fail(res, 400, bad);
+  if (limited('llm:' + user.id, 60, 60e3)) return fail(res, 429, 'rate_limited');
+  noteAttempt('llm:' + user.id);
+
+  const messages = Array.isArray(body.messages) ? body.messages.filter(m => m && typeof m.content === 'string' && ['system', 'user', 'assistant'].includes(m.role)).map(m => ({ role: m.role, content: m.content })) : [];
+  if (!messages.length) return fail(res, 400, 'no_messages');
+  const stream = body.stream !== undefined ? !!body.stream : cfg.settings.stream !== false;
+  const payload = {
+    model: cfg.model,
+    messages,
+    temperature: body.temperature !== undefined ? Math.max(0, Math.min(2, +body.temperature)) : cfg.settings.temperature,
+    max_tokens: Math.max(50, Math.min(16000, (body.max_tokens | 0) || cfg.settings.maxTokens)),
+    stream,
+  };
+
+  const ctrl = new AbortController();
+  res.on('close', () => { if (!res.writableFinished) ctrl.abort(); });
+  let upstream;
+  try {
+    upstream = await fetch(llmUrl(cfg.baseUrl, '/chat/completions'), { method: 'POST', headers: llmHeaders(cfg), body: JSON.stringify(payload), signal: ctrl.signal });
+  } catch (e) {
+    if (ctrl.signal.aborted) return;
+    return fail(res, 502, 'upstream_unreachable', { detail: String(e.message || e) });
+  }
+  if (!upstream.ok) {
+    const txt = await upstream.text().catch(() => '');
+    return fail(res, 502, 'upstream', { status: upstream.status, detail: txt.slice(0, 800) });
+  }
+  const ct = upstream.headers.get('content-type') || '';
+  res.writeHead(200, {
+    'Content-Type': stream && ct.includes('event-stream') ? 'text/event-stream; charset=utf-8' : 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', 'X-LLM-Model': encodeURIComponent(cfg.model),
+  });
+  try {
+    for await (const chunk of upstream.body) res.write(chunk);
+  } catch (e) { /* Abbruch durch Client */ }
+  res.end();
+});
+
+// ---------------------------------------------------------------- Statische Dateien
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'same-origin',
+  'X-Frame-Options': 'DENY',
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+};
+
+function serveStatic(req, res, pathname) {
+  let p = decodeURIComponent(pathname);
+  if (p === '/' || !path.extname(p)) p = '/index.html';
+  const file = path.normalize(path.join(PUBLIC_DIR, p));
+  if (!file.startsWith(PUBLIC_DIR + path.sep)) { res.writeHead(403); return res.end(); }
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) { res.writeHead(404, SECURITY_HEADERS); return res.end('Not found'); }
+    const ext = path.extname(file);
+    res.writeHead(200, Object.assign({ 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300' }, SECURITY_HEADERS));
+    fs.createReadStream(file).pipe(res);
+  });
+}
+
+// ---------------------------------------------------------------- Server
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  const pathname = url.pathname;
+  if (!pathname.startsWith('/api/')) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
+    return serveStatic(req, res, pathname);
+  }
+  for (const k of Object.keys(SECURITY_HEADERS)) res.setHeader(k, SECURITY_HEADERS[k]);
+  const r = routes.find(x => x.method === req.method && x.re.test(pathname));
+  if (!r) return fail(res, 404, 'not_found');
+  // CSRF-Schutz: verändernde Anfragen nur mit eigenem Header (Browser senden ihn nicht seitenübergreifend ohne CORS)
+  if (req.method !== 'GET' && req.headers['x-splitterwelten'] !== '1') return fail(res, 403, 'csrf');
+  const m = pathname.match(r.re);
+  const params = {}; r.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1]); });
+  let user = null;
+  if (r.auth) {
+    user = currentUser(req);
+    if (!user) return fail(res, 401, 'unauthorized');
+    if (r.admin && !user.isAdmin) return fail(res, 403, 'forbidden');
+  }
+  try {
+    const body = (req.method === 'GET' || req.method === 'HEAD') ? {} : await readBody(req);
+    await r.handler(req, res, body, user, params);
+  } catch (e) {
+    if (!res.headersSent) fail(res, e.status || 500, e.status ? e.message : 'server_error');
+    if (!e.status) console.error(e);
+  }
+});
+
+server.listen(PORT, HOST, () => {
+  const srv = serverLlm();
+  console.log(`Splitterwelten ${APP_VERSION} läuft auf http://${HOST}:${PORT}  (Daten: ${DATA_DIR}, Registrierung: ${REGISTRATION}, Server-KI: ${srv.baseUrl || 'keine'})`);
+});
+
+module.exports = server;

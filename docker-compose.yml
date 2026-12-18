@@ -1,0 +1,21 @@
+services:
+  splitterwelten:
+    image: ghcr.io/schnubbirunkel/splitterwelten:latest
+    # build: .   # statt des fertigen Images selbst bauen
+    container_name: splitterwelten
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # damit Ollama/LM Studio auf dem Host erreichbar ist
+    environment:
+      # Registrierung: open | invite | closed  (das erste Konto darf sich immer registrieren und wird Admin)
+      REGISTRATION: invite
+      INVITE_CODE: "bitte-aendern"
+      # Optional: Standard-KI für alle Nutzer (kann auch später in der Oberfläche gesetzt werden)
+      # LLM_BASE_URL: "http://host.docker.internal:11434/v1"
+      # LLM_API_KEY: ""
+      # LLM_MODEL: "qwen3:14b"
+      # SECRET_KEY: "langer-zufaelliger-wert"   # sonst wird /data/secret.key erzeugt

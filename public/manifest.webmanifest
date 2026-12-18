@@ -1,0 +1,10 @@
+{
+  "name": "Splitterwelten",
+  "short_name": "Splitterwelten",
+  "description": "Solo-Horrorrollenspiel mit KI-Spielleitung und echter Regel-Engine",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f1513",
+  "theme_color": "#0f1513",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

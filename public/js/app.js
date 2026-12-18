@@ -1,0 +1,1204 @@
+/* Splitterwelten – Oberfläche */
+(function () {
+  'use strict';
+  const { Rules, Keeper, API, I18N, Dice } = window;
+
+  // ---------------------------------------------------------------- Grundlagen
+  const $ = (s, el) => (el || document).querySelector(s);
+  const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+  const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  const app = $('#app');
+
+  const S = {
+    config: null, user: null, serverLlm: null, settings: null,
+    view: 'loading', tab: 'story', sideTab: 'sheet',
+    campaign: null, campaignId: null, version: 0,
+    dirty: false, saving: false, saveTimer: null, saveError: false, conflict: false,
+    busy: false, abort: null, streamText: '',
+    draft: null, editSheet: false, showSecret: false,
+  };
+
+  const lang = () => (S.settings && S.settings.ui && S.settings.ui.lang) || localStorage.getItem('sw_lang') || ((navigator.language || 'de').startsWith('en') ? 'en' : 'de');
+  const t = (k, vars) => I18N.t(lang(), k, vars);
+  const narrLang = () => (S.campaign && S.campaign.settings.narrLang) || (S.settings && S.settings.ui.narrLang) || 'de';
+
+  function toast(msg, kind) {
+    const el = document.createElement('div');
+    el.className = 'toast' + (kind ? ' ' + kind : '');
+    el.textContent = msg;
+    $('#toasts').appendChild(el);
+    setTimeout(() => el.classList.add('out'), 3600);
+    setTimeout(() => el.remove(), 4200);
+  }
+
+  function errText(e) {
+    const k = 'err.' + (e && e.message || 'unknown');
+    const txt = I18N.has(lang(), k) ? t(k) : t('err.generic', { code: e && e.message });
+    const det = e && e.data && (e.data.detail || (e.data.status ? 'HTTP ' + e.data.status : ''));
+    return det ? `${txt} (${String(det).slice(0, 220)})` : txt;
+  }
+
+  /** Mini-Markdown: Absätze, *kursiv*, **fett** – vorher escapen */
+  function md(s) {
+    return esc(s).split(/\n{2,}/).map(p => '<p>' + p
+      .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+      .replace(/\n/g, '<br>') + '</p>').join('');
+  }
+
+  // ---------------------------------------------------------------- Modal
+  function modal(title, html, opts) {
+    opts = opts || {};
+    closeModal();
+    const wrap = document.createElement('div');
+    wrap.className = 'modal-wrap';
+    wrap.innerHTML = `<div class="modal ${opts.wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+      <div class="modal-head"><h2 id="mtitle">${esc(title)}</h2><button class="icon-btn" data-close aria-label="${esc(t('close'))}">✕</button></div>
+      <div class="modal-body">${html}</div></div>`;
+    wrap.addEventListener('click', e => { if (e.target === wrap || e.target.closest('[data-close]')) closeModal(); });
+    document.body.appendChild(wrap);
+    const f = wrap.querySelector('input,select,textarea,button:not([data-close])');
+    if (f) setTimeout(() => f.focus(), 30);
+    return wrap.querySelector('.modal');
+  }
+  function closeModal() { $$('.modal-wrap').forEach(m => m.remove()); }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+  function confirmBox(text, okLabel, danger) {
+    return new Promise(res => {
+      const m = modal(t('confirm'), `<p>${esc(text)}</p><div class="row end"><button class="btn ghost" data-no>${esc(t('cancel'))}</button><button class="btn ${danger ? 'danger' : 'primary'}" data-yes>${esc(okLabel || t('ok'))}</button></div>`);
+      m.querySelector('[data-yes]').onclick = () => { closeModal(); res(true); };
+      m.querySelector('[data-no]').onclick = () => { closeModal(); res(false); };
+    });
+  }
+
+  // ---------------------------------------------------------------- Start
+  async function boot() {
+    try {
+      const [cfg, me] = await Promise.all([API.config(), API.me()]);
+      S.config = cfg;
+      if (me.user) await afterLogin(me);
+      else { S.view = 'auth'; render(); }
+    } catch (e) {
+      app.innerHTML = `<div class="center-msg"><h1>Splitterwelten</h1><p>${esc(t('err.offline'))}</p><button class="btn primary" onclick="location.reload()">${esc(t('retry'))}</button></div>`;
+    }
+  }
+
+  async function afterLogin(me) {
+    S.user = me.user;
+    S.serverLlm = me.serverLlm;
+    S.settings = await API.getSettings();
+    applyUi();
+    const last = localStorage.getItem('sw_last_' + S.user.id);
+    const hash = location.hash.replace('#', '');
+    if (hash.startsWith('c-')) return openCampaign(hash.slice(2));
+    if (last && sessionStorage.getItem('sw_resume') !== 'no') { sessionStorage.setItem('sw_resume', 'no'); return openCampaign(last, true); }
+    showHome();
+  }
+
+  function applyUi() {
+    document.documentElement.lang = lang();
+    document.documentElement.style.setProperty('--story-size', (S.settings.ui.fontSize || 17) + 'px');
+  }
+
+  function render() {
+    document.body.dataset.view = S.view;
+    if (S.view === 'auth') return renderAuth();
+    if (S.view === 'home') return renderHome();
+    if (S.view === 'new') return renderNew();
+    if (S.view === 'game') return renderGame();
+  }
+
+  // ---------------------------------------------------------------- Anmeldung
+  function renderAuth(mode) {
+    mode = mode || (S.config.firstUser ? 'register' : 'login');
+    const reg = mode === 'register';
+    const needInvite = reg && S.config.registration === 'invite';
+    const closed = reg && S.config.registration === 'closed';
+    app.innerHTML = `
+    <div class="auth">
+      <div class="auth-art" aria-hidden="true">${ART_LIGHTHOUSE}</div>
+      <div class="auth-card">
+        <h1 class="logo">Splitterwelten</h1>
+        <p class="tag">${esc(t('auth.tagline'))}</p>
+        ${S.config.firstUser ? `<p class="note">${esc(t('auth.first'))}</p>` : ''}
+        <div class="seg" role="tablist">
+          <button role="tab" class="${!reg ? 'on' : ''}" data-mode="login" aria-selected="${!reg}">${esc(t('auth.login'))}</button>
+          <button role="tab" class="${reg ? 'on' : ''}" data-mode="register" aria-selected="${reg}">${esc(t('auth.register'))}</button>
+        </div>
+        ${closed ? `<p class="note">${esc(t('auth.closed'))}</p>` : `
+        <form id="authForm" autocomplete="on">
+          <label>${esc(t('auth.username'))}<input id="au" name="username" autocomplete="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\\-]+" autocapitalize="none" spellcheck="false"></label>
+          <label>${esc(t('auth.password'))}<input id="ap" name="password" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" required minlength="${reg ? 8 : 1}"></label>
+          ${needInvite ? `<label>${esc(t('auth.invite'))}<input id="ai" name="invite" autocomplete="off" required></label>` : ''}
+          <p class="form-err" id="aerr" role="alert"></p>
+          <button class="btn primary block" type="submit">${esc(reg ? t('auth.create') : t('auth.enter'))}</button>
+          ${reg ? `<p class="hint">${esc(t('auth.pwhint'))}</p>` : ''}
+        </form>`}
+        <div class="lang-switch">${['de', 'en'].map(l => `<button data-lang="${l}" class="${lang() === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div>
+      </div>
+    </div>`;
+    $$('[data-mode]').forEach(b => (b.onclick = () => renderAuth(b.dataset.mode)));
+    $$('[data-lang]').forEach(b => (b.onclick = () => { S.settings = S.settings || { ui: { lang: b.dataset.lang } }; S.settings.ui.lang = b.dataset.lang; localStorage.setItem('sw_lang', b.dataset.lang); renderAuth(mode); }));
+    const f = $('#authForm');
+    if (f) f.onsubmit = async e => {
+      e.preventDefault();
+      const btn = f.querySelector('button[type=submit]');
+      btn.disabled = true; $('#aerr').textContent = '';
+      try {
+        const u = $('#au').value.trim(), p = $('#ap').value;
+        if (reg) await API.register(u, p, needInvite ? $('#ai').value.trim() : undefined);
+        else await API.login(u, p);
+        const me = await API.me();
+        S.config = await API.config();
+        await afterLogin(me);
+      } catch (err) {
+        $('#aerr').textContent = errText(err);
+        btn.disabled = false;
+      }
+    };
+  }
+
+  // ---------------------------------------------------------------- Übersicht
+  async function showHome() {
+    S.view = 'home'; S.campaign = null; S.campaignId = null;
+    if (location.hash) history.replaceState(null, '', location.pathname);
+    render();
+    try {
+      const { campaigns } = await API.listCampaigns();
+      renderCampaignList(campaigns);
+    } catch (e) { $('#clist').innerHTML = `<p class="form-err">${esc(errText(e))}</p>`; }
+  }
+
+  function topBar(center, extra) {
+    return `<header class="bar">
+      <button class="logo-btn" id="homeBtn" title="${esc(t('home'))}" aria-label="Splitterwelten – ${esc(t('home'))}"><img src="icon.svg" class="logo-ic" alt="" width="30" height="30"><span class="logo small">Splitterwelten</span></button>
+      <div class="bar-center">${center || ''}</div>
+      ${extra || ''}
+      <button class="icon-btn" id="setBtn" aria-label="${esc(t('settings'))}" title="${esc(t('settings'))}">${ICON_GEAR}</button>
+    </header>`;
+  }
+  function bindTopBar() {
+    $('#homeBtn').onclick = async () => { if (S.view === 'game') await flushSave(); showHome(); };
+    $('#setBtn').onclick = openSettings;
+  }
+
+  function renderHome() {
+    const llmOk = S.settings.llm.mode === 'own' ? !!S.settings.llm.baseUrl : S.serverLlm && S.serverLlm.available;
+    app.innerHTML = `${topBar(`<span class="who">${esc(S.user.username)}</span>`)}
+    <main class="home">
+      <section class="home-hero">
+        <div>
+          <h1>${esc(t('home.title'))}</h1>
+          <p>${esc(t('home.lead'))}</p>
+          <button class="btn primary big" id="newBtn">${esc(t('home.new'))}</button>
+          ${!llmOk ? `<p class="warn">${esc(t('home.nollm'))} <button class="link" id="goSet">${esc(t('home.setup'))}</button></p>` : ''}
+        </div>
+        <div class="hero-art" aria-hidden="true">${artFiles()}</div>
+      </section>
+      <section>
+        <div class="row between"><h2>${esc(t('home.campaigns'))}</h2>
+        <label class="btn ghost small file-btn">${esc(t('home.import'))}<input type="file" id="impFile" accept=".json,application/json"></label></div>
+        <div id="clist" class="clist"><p class="muted">${esc(t('loading'))}</p></div>
+      </section>
+    </main>`;
+    bindTopBar();
+    $('#newBtn').onclick = startNew;
+    if ($('#goSet')) $('#goSet').onclick = openSettings;
+    $('#impFile').onchange = importCampaign;
+  }
+
+  function renderCampaignList(list) {
+    const el = $('#clist'); if (!el) return;
+    if (!list.length) { el.innerHTML = `<p class="muted">${esc(t('home.empty'))}</p>`; return; }
+    el.innerHTML = list.map(c => `
+      <article class="case ${esc(c.system)}">
+        <button class="case-open" data-open="${esc(c.id)}">
+          <span class="case-sys">${esc(Rules.system(c.system).name[lang()])}</span>
+          <span class="case-title">${esc(c.title)}</span>
+          <span class="case-date">${esc(new Date(c.updatedAt).toLocaleString(lang()))}</span>
+        </button>
+        <div class="case-actions">
+          <button class="icon-btn" data-export="${esc(c.id)}" title="${esc(t('home.export'))}" aria-label="${esc(t('home.export'))}">${ICON_DOWN}</button>
+          <button class="icon-btn" data-del="${esc(c.id)}" title="${esc(t('delete'))}" aria-label="${esc(t('delete'))}">${ICON_TRASH}</button>
+        </div>
+      </article>`).join('');
+    $$('[data-open]', el).forEach(b => (b.onclick = () => openCampaign(b.dataset.open)));
+    $$('[data-del]', el).forEach(b => (b.onclick = async () => {
+      const c = list.find(x => x.id === b.dataset.del);
+      if (!(await confirmBox(t('home.confirmDel', { title: c.title }), t('delete'), true))) return;
+      try { await API.deleteCampaign(c.id); showHome(); } catch (e) { toast(errText(e), 'bad'); }
+    }));
+    $$('[data-export]', el).forEach(b => (b.onclick = () => exportCampaign(b.dataset.export)));
+  }
+
+  async function exportCampaign(id) {
+    try {
+      const c = await API.getCampaign(id);
+      const blob = new Blob([JSON.stringify({ splitterwelten: 1, title: c.title, system: c.system, data: c.data }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = (c.title || 'kampagne').replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_') + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    } catch (e) { toast(errText(e), 'bad'); }
+  }
+
+  async function importCampaign(e) {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const j = JSON.parse(await f.text());
+      if (!j.splitterwelten || !j.data || !j.data.character) throw new Error('bad_import');
+      await API.createCampaign(j.title || 'Import', j.system || j.data.system, j.data);
+      toast(t('home.imported'));
+      showHome();
+    } catch (err) { toast(errText(err.message === 'bad_import' ? err : new Error('bad_import')), 'bad'); }
+  }
+
+  // ---------------------------------------------------------------- Neue Kampagne
+  const ERAS = {
+    coc: ['era.coc1', 'era.coc2', 'era.coc3', 'era.coc4'],
+    dg: ['era.dg1', 'era.dg2', 'era.dg3', 'era.dg4'],
+  };
+  const TONES = { coc: ['tone.coc1', 'tone.coc2', 'tone.coc3'], dg: ['tone.dg1', 'tone.dg2', 'tone.dg3'] };
+
+  function startNew() {
+    const sys = 'coc';
+    S.draft = { system: sys, era: 0, eraCustom: '', tone: 0, idea: '', narrLang: S.settings.ui.narrLang || 'de', name: '', occupation: Rules.system(sys).occupations[0].id, age: 30, bonds: ['', ''] };
+    S.draft.character = Rules.createCharacter(sys, { occupation: S.draft.occupation });
+    S.view = 'new'; render();
+  }
+
+  function renderNew() {
+    const d = S.draft; const L = lang(); const sys = Rules.system(d.system);
+    const ch = d.character;
+    const res = ch.system === 'coc'
+      ? [['TP', ch.hp.max], [t('sheet.san'), ch.san.cur], [t('sheet.luck'), ch.luck], ['MP', ch.mp.max], [t('sheet.db'), ch.damageBonus]]
+      : [['TP', ch.hp.max], [t('sheet.san'), ch.san.cur], ['BP', ch.san.bp], ['WP', ch.wp.max]];
+    const occ = sys.occupations.find(o => o.id === d.occupation);
+    const top = Object.entries(occ.bonus).map(([k]) => [Rules.skillLabel(d.system, k, L), ch.skills[k]]).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    app.innerHTML = `${topBar(`<span>${esc(t('new.title'))}</span>`)}
+    <main class="wizard">
+      <form id="newForm">
+        <section class="step"><h2><span class="num">1</span>${esc(t('new.system'))}</h2>
+          <div class="sys-pick">
+            ${['coc', 'dg'].map(id => `<label class="sys-card ${id} ${d.system === id ? 'on' : ''}"><input type="radio" name="sys" value="${id}" ${d.system === id ? 'checked' : ''}>
+              <span class="sys-name">${esc(Rules.system(id).name[L])}</span><span class="sys-desc">${esc(t('new.desc.' + id))}</span></label>`).join('')}
+          </div>
+        </section>
+        <section class="step"><h2><span class="num">2</span>${esc(t('new.setting'))}</h2>
+          <div class="grid2">
+            <label>${esc(t('new.era'))}<select id="era">${ERAS[d.system].map((k, i) => `<option value="${i}" ${d.era == i ? 'selected' : ''}>${esc(t(k))}</option>`).join('')}<option value="custom" ${d.era === 'custom' ? 'selected' : ''}>${esc(t('new.custom'))}</option></select></label>
+            <label>${esc(t('new.tone'))}<select id="tone">${TONES[d.system].map((k, i) => `<option value="${i}" ${d.tone == i ? 'selected' : ''}>${esc(t(k))}</option>`).join('')}</select></label>
+          </div>
+          <label class="${d.era === 'custom' ? '' : 'hidden'}" id="eraCustomWrap">${esc(t('new.eraCustom'))}<input id="eraCustom" value="${esc(d.eraCustom)}" maxlength="120"></label>
+          <label>${esc(t('new.idea'))}<textarea id="idea" rows="3" maxlength="1500" placeholder="${esc(t('new.ideaPh.' + d.system))}">${esc(d.idea)}</textarea></label>
+          <label class="inline">${esc(t('new.narr'))}<select id="narr"><option value="de" ${d.narrLang === 'de' ? 'selected' : ''}>Deutsch</option><option value="en" ${d.narrLang === 'en' ? 'selected' : ''}>English</option></select></label>
+        </section>
+        <section class="step"><h2><span class="num">3</span>${esc(t(d.system === 'dg' ? 'new.agent' : 'new.investigator'))}</h2>
+          <div class="grid3">
+            <label>${esc(t('new.name'))}<input id="cname" value="${esc(d.name)}" required maxlength="60" placeholder="${esc(t('new.namePh.' + d.system))}"></label>
+            <label>${esc(t('new.occupation'))}<select id="occ">${sys.occupations.map(o => `<option value="${o.id}" ${o.id === d.occupation ? 'selected' : ''}>${esc(o[L])}</option>`).join('')}</select></label>
+            <label>${esc(t('new.age'))}<input id="age" type="number" min="15" max="90" value="${d.age}"></label>
+          </div>
+          <div class="statblock">
+            <div class="stats">${sys.stats.map(k => `<div class="stat"><span class="k" title="${esc(sys.statNames[L][k])}">${k}</span><span class="v">${ch.stats[k]}</span></div>`).join('')}</div>
+            <div class="derived">${res.map(([k, v]) => `<span><b>${esc(k)}</b> ${esc(v)}</span>`).join('')}</div>
+            <button type="button" class="btn ghost small" id="reroll">${ICON_DIE} ${esc(t('new.reroll'))}</button>
+          </div>
+          <p class="muted small">${esc(t('new.topSkills'))}: ${top.map(([k, v]) => `${esc(k)} ${v}`).join(' · ')}</p>
+          ${d.system === 'dg' ? `<div class="grid2">${d.bonds.map((b, i) => `<label>${esc(t('new.bond'))} ${i + 1}<input data-bond="${i}" value="${esc(b)}" maxlength="80" placeholder="${esc(t('new.bondPh'))}"></label>`).join('')}</div>` : ''}
+        </section>
+        <div class="row end sticky-actions">
+          <button type="button" class="btn ghost" id="cancelNew">${esc(t('cancel'))}</button>
+          <button type="submit" class="btn primary big" id="beginBtn">${esc(t('new.begin'))}</button>
+        </div>
+      </form>
+    </main>`;
+    bindTopBar();
+    const keep = () => {
+      d.era = $('#era').value === 'custom' ? 'custom' : +$('#era').value;
+      d.eraCustom = $('#eraCustom').value; d.tone = +$('#tone').value; d.idea = $('#idea').value;
+      d.narrLang = $('#narr').value; d.name = $('#cname').value; d.age = +$('#age').value || 30;
+      $$('[data-bond]').forEach(i => (d.bonds[+i.dataset.bond] = i.value));
+    };
+    $$('input[name=sys]').forEach(r => (r.onchange = () => {
+      keep(); d.system = r.value; d.era = 0; d.tone = 0;
+      d.occupation = Rules.system(d.system).occupations[0].id; d.age = d.system === 'coc' ? 30 : 35;
+      d.character = Rules.createCharacter(d.system, { occupation: d.occupation }); renderNew();
+    }));
+    $('#era').onchange = () => { keep(); $('#eraCustomWrap').classList.toggle('hidden', d.era !== 'custom'); };
+    $('#occ').onchange = () => { keep(); d.occupation = $('#occ').value; d.character = Rules.createCharacter(d.system, { occupation: d.occupation, stats: d.character.stats }); d.character.luck = d.character.luck; renderNew(); };
+    $('#reroll').onclick = () => { keep(); d.character = Rules.createCharacter(d.system, { occupation: d.occupation }); renderNew(); };
+    $('#cancelNew').onclick = showHome;
+    $('#newForm').onsubmit = e => { e.preventDefault(); keep(); beginCampaign(); };
+  }
+
+  async function beginCampaign() {
+    const d = S.draft;
+    const L = d.narrLang;
+    const ch = Rules.createCharacter(d.system, { occupation: d.occupation, stats: d.character.stats, name: d.name.trim(), age: d.age });
+    ch.luck = d.character.luck;
+    if (d.system === 'dg') ch.bonds = d.bonds.filter(b => b.trim()).map(b => ({ name: b.trim(), score: ch.stats.CHA }));
+    const era = d.era === 'custom' ? d.eraCustom.trim() : I18N.t(L, ERAS[d.system][d.era]);
+    const tone = I18N.t(L, TONES[d.system][d.tone]);
+    const c = {
+      v: 1, system: d.system, title: d.name ? `${d.name}` : 'Splitterwelten', createdAt: Date.now(),
+      settings: { era, tone, idea: d.idea.trim(), narrLang: L },
+      character: ch, scene: { title: '', time: '' }, secret: '', notes: [], clues: [], npcs: [],
+      chronicle: '', messages: [], pending: [], rollLog: [], started: false,
+    };
+    $('#beginBtn').disabled = true;
+    try {
+      const r = await API.createCampaign(c.title, c.system, c);
+      S.campaign = c; S.campaignId = r.id; S.version = r.version;
+      localStorage.setItem('sw_last_' + S.user.id, r.id);
+      S.view = 'game'; S.tab = 'story'; history.replaceState(null, '', '#c-' + r.id);
+      render();
+      runScenarioStart();
+    } catch (e) { toast(errText(e), 'bad'); $('#beginBtn').disabled = false; }
+  }
+
+  // ---------------------------------------------------------------- Kampagne laden & speichern
+  async function openCampaign(id, quiet) {
+    try {
+      const r = await API.getCampaign(id);
+      S.campaign = migrate(r.data); S.campaignId = r.id; S.version = r.version;
+      S.dirty = false; S.conflict = false; S.showSecret = false; S.editSheet = false;
+      localStorage.setItem('sw_last_' + S.user.id, r.id);
+      history.replaceState(null, '', '#c-' + r.id);
+      S.view = 'game'; render();
+      if (!S.campaign.started && !S.campaign.messages.some(m => m.role === 'gm')) runScenarioStart();
+    } catch (e) {
+      if (quiet) { localStorage.removeItem('sw_last_' + S.user.id); showHome(); }
+      else { toast(errText(e), 'bad'); showHome(); }
+    }
+  }
+
+  function migrate(c) {
+    c.notes = c.notes || []; c.clues = c.clues || []; c.npcs = c.npcs || []; c.pending = c.pending || []; c.rollLog = c.rollLog || []; c.messages = c.messages || [];
+    c.scene = c.scene || {}; c.settings = c.settings || { narrLang: 'de' };
+    return c;
+  }
+
+  function markDirty() {
+    S.dirty = true;
+    renderSync();
+    clearTimeout(S.saveTimer);
+    S.saveTimer = setTimeout(save, 1200);
+  }
+
+  async function save(force) {
+    if (!S.campaign || !S.campaignId || S.saving || (S.conflict && !force)) return;
+    if (!S.dirty && !force) return;
+    S.saving = true; renderSync();
+    const snapshotDirty = S.dirty;
+    S.dirty = false;
+    try {
+      const r = await API.saveCampaign(S.campaignId, S.version, S.campaign, S.campaign.title, !!force);
+      S.version = r.version; S.saveError = false; S.conflict = false;
+    } catch (e) {
+      S.dirty = snapshotDirty || S.dirty;
+      if (e.status === 409) { S.conflict = true; showConflict(); }
+      else { S.saveError = true; clearTimeout(S.saveTimer); S.saveTimer = setTimeout(save, 5000); }
+    }
+    S.saving = false; renderSync();
+    if (S.dirty && !S.conflict && !S.saveError) { clearTimeout(S.saveTimer); S.saveTimer = setTimeout(save, 400); }
+  }
+  async function flushSave() { clearTimeout(S.saveTimer); if (S.dirty) await save(); }
+
+  function showConflict() {
+    const m = modal(t('sync.conflictTitle'), `<p>${esc(t('sync.conflict'))}</p>
+      <div class="row end wrap"><button class="btn ghost" data-load>${esc(t('sync.loadServer'))}</button><button class="btn danger" data-keep>${esc(t('sync.keepMine'))}</button></div>`);
+    m.querySelector('[data-load]').onclick = () => { closeModal(); S.conflict = false; S.dirty = false; openCampaign(S.campaignId); };
+    m.querySelector('[data-keep]').onclick = () => { closeModal(); save(true); };
+  }
+
+  function renderSync() {
+    const el = $('#sync'); if (!el) return;
+    let k = 'saved', cls = 'ok';
+    if (S.conflict) { k = 'conflict'; cls = 'bad'; }
+    else if (S.saveError) { k = 'offline'; cls = 'bad'; }
+    else if (S.saving) { k = 'saving'; cls = 'busy'; }
+    else if (S.dirty) { k = 'unsaved'; cls = 'busy'; }
+    el.className = 'sync ' + cls; el.title = t('sync.' + k); el.innerHTML = `<span class="dot"></span><span class="lbl">${esc(t('sync.' + k))}</span>`;
+  }
+
+  // Beim Zurückkehren auf den Tab prüfen, ob ein anderes Gerät weitergespielt hat
+  async function checkRemote() {
+    if (S.view !== 'game' || !S.campaignId || S.busy || S.dirty || S.saving || document.hidden) return;
+    try {
+      const { campaigns } = await API.listCampaigns();
+      const c = campaigns.find(x => x.id === S.campaignId);
+      if (c && c.version > S.version && !S.dirty && !S.busy) {
+        const r = await API.getCampaign(S.campaignId);
+        S.campaign = migrate(r.data); S.version = r.version;
+        renderGame(); toast(t('sync.updated'));
+      }
+    } catch (e) { /* still */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkRemote(); else flushSave(); });
+  setInterval(checkRemote, 45000);
+  window.addEventListener('beforeunload', e => { if (S.dirty || S.busy) { flushSave(); e.preventDefault(); e.returnValue = ''; } });
+
+  // ---------------------------------------------------------------- Spielansicht
+  function renderGame() {
+    const c = S.campaign; if (!c) return;
+    const gm = Rules.system(c.system).gm[lang()];
+    app.innerHTML = `${topBar(`<span class="game-title" title="${esc(c.title)}">${esc(c.title)}</span><span id="sync" class="sync"></span>`)}
+    <main class="game sys-${c.system}" data-tab="${S.tab}">
+      <section class="pane story-pane" id="storyPane" aria-label="${esc(t('tab.story'))}">
+        <div class="scene-line" id="sceneLine"></div>
+        <div class="log" id="log" aria-live="polite"></div>
+        <div id="pending" class="pending"></div>
+        <form id="composer" class="composer">
+          <textarea id="input" rows="2" maxlength="4000" placeholder="${esc(t('game.inputPh', { gm }))}" aria-label="${esc(t('game.input'))}"></textarea>
+          <div class="composer-actions">
+            <button type="button" class="btn ghost small" id="stopBtn" hidden>${esc(t('game.stop'))}</button>
+            <button type="button" class="btn ghost small" id="retryBtn" hidden>${esc(t('game.retry'))}</button>
+            <button type="submit" class="btn primary" id="sendBtn">${esc(t('game.send'))}</button>
+          </div>
+        </form>
+      </section>
+      <aside class="pane side-pane" id="sidePane">
+        <div class="side-tabs" role="tablist">
+          ${['sheet', 'file', 'dice'].map(k => `<button role="tab" data-side="${k}" class="${S.sideTab === k ? 'on' : ''}">${esc(t('tab.' + k))}</button>`).join('')}
+        </div>
+        <div id="side" class="side"></div>
+      </aside>
+    </main>
+    <nav class="mobtabs" role="tablist">
+      ${[['story', ICON_BOOK], ['sheet', ICON_USER], ['file', ICON_FOLDER], ['dice', ICON_DIE]].map(([k, ic]) => `<button role="tab" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${ic}<span>${esc(t('tab.' + k))}</span></button>`).join('')}
+    </nav>`;
+    bindTopBar();
+    renderSync();
+    renderScene(); renderLog(); renderPending(); renderSide();
+    $$('[data-side]').forEach(b => (b.onclick = () => { S.sideTab = b.dataset.side; $$('[data-side]').forEach(x => x.classList.toggle('on', x === b)); renderSide(); }));
+    $$('[data-tab]').forEach(b => (b.onclick = () => {
+      S.tab = b.dataset.tab; if (S.tab !== 'story') S.sideTab = S.tab;
+      $('.game').dataset.tab = S.tab; $$('[data-tab]').forEach(x => x.classList.toggle('on', x === b));
+      $$('[data-side]').forEach(x => x.classList.toggle('on', x.dataset.side === S.sideTab));
+      renderSide(); if (S.tab === 'story') scrollLog();
+    }));
+    const inp = $('#input');
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia('(pointer:fine)').matches) { e.preventDefault(); $('#composer').requestSubmit(); } });
+    inp.addEventListener('input', () => { inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 200) + 'px'; });
+    $('#composer').onsubmit = e => { e.preventDefault(); sendPlayer(); };
+    $('#stopBtn').onclick = () => { if (S.abort) S.abort.abort(); };
+    $('#retryBtn').onclick = retryGM;
+    updateComposer();
+  }
+
+  function renderScene() {
+    const el = $('#sceneLine'); if (!el) return;
+    const s = S.campaign.scene || {};
+    el.innerHTML = s.title || s.time ? `<span>${esc(s.title || '')}</span>${s.time ? `<span class="time">${esc(s.time)}</span>` : ''}` : '';
+    el.hidden = !(s.title || s.time);
+  }
+
+  function msgHtml(m) {
+    if (m.role === 'gm') return `<div class="msg gm">${md(m.text)}</div>`;
+    if (m.role === 'player') return `<div class="msg player"><div class="bubble">${esc(m.text).replace(/\n/g, '<br>')}</div></div>`;
+    if (m.role === 'engine') return `<div class="msg engine">${ICON_DIE}<div>${esc(m.text).replace(/\n/g, '<br>')}</div></div>`;
+    if (m.role === 'error') return `<div class="msg error">${esc(m.text)}</div>`;
+    return `<div class="msg sys">${esc(m.text)}</div>`;
+  }
+
+  function renderLog() {
+    const el = $('#log'); if (!el) return;
+    const msgs = S.campaign.messages;
+    const start = Math.max(0, msgs.length - 200);
+    let html = start > 0 ? `<p class="muted small center">${esc(t('game.older', { n: start }))}</p>` : '';
+    html += msgs.slice(start).map(msgHtml).join('');
+    if (S.busy) html += `<div class="msg gm streaming" id="streamMsg">${S.streamText ? md(S.streamText) : `<p class="typing"><span></span><span></span><span></span></p>`}</div>`;
+    el.innerHTML = html;
+    scrollLog();
+  }
+
+  function scrollLog(soft) {
+    const el = $('#log'); if (!el) return;
+    if (soft && el.scrollHeight - el.scrollTop - el.clientHeight > 220) return;
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function updateComposer() {
+    const c = S.campaign; if (!c || !$('#sendBtn')) return;
+    const open = c.pending.some(p => p.state !== 'done');
+    $('#sendBtn').disabled = S.busy || open;
+    $('#input').disabled = S.busy;
+    $('#stopBtn').hidden = !S.busy;
+    const last = c.messages[c.messages.length - 1];
+    $('#retryBtn').hidden = S.busy || !(last && last.role === 'error');
+  }
+
+  function pushMsg(role, text, extra) {
+    S.campaign.messages.push(Object.assign({ id: uid(), role, text, t: Date.now() }, extra || {}));
+  }
+
+  // ---------------------------------------------------------------- Spielzüge
+  async function runScenarioStart() {
+    const c = S.campaign;
+    const messages = Keeper.buildMessages(c, { extra: Keeper.scenarioTask(c), window: 0 });
+    const raw = await streamGM(messages);
+    if (raw === null) return;
+    const p = Keeper.parse(raw);
+    if (p.title) c.title = p.title.slice(0, 120);
+    if (p.secret) c.secret = p.secret;
+    c.started = true;
+    pushMsg('gm', p.narration || raw, { raw: p.narration + (p.commands.length ? '\n<engine>' + JSON.stringify(p.commands) + '</engine>' : '') });
+    applyCommands(p.commands);
+    markDirty();
+    renderGame();
+  }
+
+  async function sendPlayer() {
+    const inp = $('#input');
+    const text = inp.value.trim();
+    if (!text || S.busy) return;
+    if (S.campaign.pending.some(p => p.state !== 'done')) return;
+    inp.value = ''; inp.style.height = '';
+    pushMsg('player', text);
+    markDirty();
+    renderLog();
+    await gmTurn();
+  }
+
+  async function gmTurn() {
+    const c = S.campaign;
+    const raw = await streamGM(Keeper.buildMessages(c));
+    if (raw === null) return;
+    const p = Keeper.parse(raw);
+    const narration = p.narration || (p.commands.length ? '' : raw);
+    if (narration || p.commands.length) pushMsg('gm', narration, { raw: Keeper.stripThink(raw).replace(/<secret>[\s\S]*?<\/secret>/i, '').trim() });
+    applyCommands(p.commands);
+    markDirty();
+    renderLog(); renderScene(); renderPending(); renderSide(); updateComposer();
+    maybeChronicle();
+    if (S.settings.ui.autoRoll) autoResolve();
+  }
+
+  async function retryGM() {
+    const c = S.campaign;
+    const last = c.messages[c.messages.length - 1];
+    if (last && last.role === 'error') c.messages.pop();
+    renderLog();
+    if (!c.started) return runScenarioStart();
+    await gmTurn();
+  }
+
+  /** KI-Antwort streamen. Gibt Rohtext oder null (Fehler/Abbruch) zurück. */
+  async function streamGM(messages) {
+    S.busy = true; S.streamText = ''; S.abort = new AbortController();
+    renderLog(); updateComposer();
+    let raw = '';
+    let frame = 0;
+    try {
+      raw = await API.chat(messages, {
+        signal: S.abort.signal,
+        onDelta: full => {
+          raw = full;
+          if (frame) return;
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            S.streamText = Keeper.visible(raw);
+            const el = $('#streamMsg');
+            if (el && S.streamText) { el.innerHTML = md(S.streamText); scrollLog(true); }
+          });
+        },
+      });
+      if (!raw.trim()) throw new Error('empty_reply');
+      return raw;
+    } catch (e) {
+      if (e.name === 'AbortError') {
+        if (raw.trim()) return raw; // abgebrochen, aber Text vorhanden -> behalten
+        pushMsg('error', t('game.aborted'));
+      } else {
+        pushMsg('error', errText(e));
+      }
+      return null;
+    } finally {
+      if (frame) cancelAnimationFrame(frame);
+      S.busy = false; S.abort = null; S.streamText = '';
+      renderLog(); updateComposer();
+    }
+  }
+
+  // ---------------------------------------------------------------- Befehle der KI anwenden
+  function applyCommands(cmds) {
+    const c = S.campaign; const ch = c.character; const L = narrLang();
+    const engineLines = [];
+    for (const cmd of cmds) {
+      try {
+        switch (cmd.cmd) {
+          case 'check': case 'opposed': case 'sanity':
+            c.pending.push({ id: uid(), cmd, state: 'open' });
+            break;
+          case 'damage': {
+            const r = Rules.damage(ch, cmd.amount, { source: cmd.source });
+            if (!r.error) { const line = Rules.reportDamage(r, L); engineLines.push(line); logRoll(line); }
+            break;
+          }
+          case 'heal': {
+            const r = Rules.heal(ch, cmd.amount);
+            if (!r.error) { const line = `${L === 'de' ? 'Heilung' : 'Healing'}${cmd.source ? ' (' + cmd.source + ')' : ''}: +${r.amount} → ${r.after}/${ch.hp.max}`; engineLines.push(line); logRoll(line); }
+            break;
+          }
+          case 'item_add': if (cmd.item && !ch.inventory.includes(cmd.item)) { ch.inventory.push(String(cmd.item).slice(0, 80)); pushMsg('sys', t('sys.item', { x: cmd.item })); } break;
+          case 'item_remove': { const i = ch.inventory.findIndex(x => x.toLowerCase() === String(cmd.item || '').toLowerCase()); if (i >= 0) ch.inventory.splice(i, 1); break; }
+          case 'clue': if (cmd.text && !c.clues.some(x => x.text === cmd.text)) { c.clues.push({ text: String(cmd.text).slice(0, 400), t: Date.now() }); pushMsg('sys', t('sys.clue', { x: cmd.text })); } break;
+          case 'npc': if (cmd.name) {
+            const n = c.npcs.find(x => x.name.toLowerCase() === String(cmd.name).toLowerCase());
+            if (n) { if (cmd.note) n.note = String(cmd.note).slice(0, 300); } else c.npcs.push({ name: String(cmd.name).slice(0, 80), note: String(cmd.note || '').slice(0, 300) });
+          } break;
+          case 'scene': c.scene = { title: String(cmd.title || c.scene.title || '').slice(0, 120), time: String(cmd.time || c.scene.time || '').slice(0, 120) }; break;
+          case 'mythos': { const r = Rules.gainMythos(ch, cmd.amount); const line = `${Rules.skillLabel(c.system, r.skill, L)} +${r.amount} → ${r.value} (max. ${L === 'de' ? 'Stabilität' : 'SAN'} ${r.sanMax})`; engineLines.push(line); logRoll(line); break; }
+          case 'condition': if (cmd.add) Rules.addCondition(ch, String(cmd.add).slice(0, 60)); if (cmd.remove) Rules.removeCondition(ch, String(cmd.remove)); break;
+          case 'note': if (cmd.text) c.notes.push(String(cmd.text).slice(0, 500)); break;
+        }
+      } catch (e) { console.warn('Befehl fehlgeschlagen', cmd, e); }
+    }
+    if (engineLines.length) pushMsg('engine', engineLines.join('\n'));
+  }
+
+  function logRoll(text) {
+    S.campaign.rollLog.push({ t: Date.now(), text });
+    if (S.campaign.rollLog.length > 300) S.campaign.rollLog.splice(0, S.campaign.rollLog.length - 300);
+  }
+
+  // ---------------------------------------------------------------- Würfelkarten
+  function allSkillOptions(sel) {
+    const c = S.campaign; const sys = Rules.system(c.system); const L = lang();
+    const opts = sys.stats.map(k => [k, `${sys.statNames[L][k]} (${k})`]);
+    if (c.system === 'coc') opts.push(['luck', t('sheet.luck')]);
+    sys.skills.forEach(([id]) => opts.push([id, `${Rules.skillLabel(c.system, id, L)} ${c.character.skills[id]}%`]));
+    return opts.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
+  }
+
+  function pendingTitle(p) {
+    const cmd = p.cmd; const L = lang();
+    if (cmd.cmd === 'sanity') return `${t('roll.sanity')} <span class="loss">${esc(cmd.loss)}</span>`;
+    const ref = Rules.resolve(S.campaign.character, p.chosen || cmd.skill, L);
+    const name = ref ? `${esc(ref.label)} <span class="pct">${ref.value}%</span>` : `<span class="unknown">${esc(cmd.skill || '?')}</span>`;
+    const diff = cmd.difficulty && cmd.difficulty !== 'regular' ? ` · ${esc(Rules.diffText(cmd.difficulty, L))}` : '';
+    const bp = (cmd.bonus | 0) ? ` · +${cmd.bonus | 0} ${esc(t('roll.bonus'))}` : (cmd.penalty | 0) ? ` · −${cmd.penalty | 0} ${esc(t('roll.penalty'))}` : '';
+    if (cmd.cmd === 'opposed') return `${name} <span class="vs">${esc(t('roll.vs'))} ${esc(cmd.npc || 'NSC')} ${esc(cmd.vs || '')} ${cmd.npcValue | 0 || 50}%</span>`;
+    return name + diff + bp;
+  }
+
+  function resultHtml(p) {
+    const r = p.result; if (!r) return '';
+    const L = lang();
+    if (p.cmd.cmd === 'sanity') {
+      return `<div class="res ${r.success ? 'ok' : 'bad'}"><span class="big-roll">${r.roll}</span><span>${esc(Rules.levelText(r.level, L))} · ${esc(t('roll.loss'))} <b>${r.loss}</b> (${r.before} → ${r.after})</span>
+      ${r.effects.length ? `<span class="effects">${r.effects.map(e => esc(Rules.effectText(e, L))).join(' · ')}</span>` : ''}</div>`;
+    }
+    if (r.error) return `<div class="res bad">${esc(t('roll.unknown'))}</div>`;
+    let s = `<div class="res ${r.success ? 'ok' : 'bad'} lvl-${r.level}"><span class="big-roll">${r.roll}</span><span>${esc(Rules.levelText(r.level, L))}</span>`;
+    if (r.system === 'coc' && r.dice.tens.length > 1) s += `<span class="muted small">${esc(t('roll.tens'))}: ${r.dice.tens.map(x => (x + r.dice.units) || 100).join(' / ')}</span>`;
+    if (r.opposed) s += `<span class="small">${esc(r.npc.name)}: ${r.npc.roll} (${esc(Rules.levelText(r.npc.level, L))}) ⇒ <b>${esc(t('roll.win.' + r.winner))}</b></span>`;
+    if (r.luckSpent) s += `<span class="small">${esc(t('roll.luckUsed', { n: r.luckSpent }))}</span>`;
+    return s + '</div>';
+  }
+
+  function renderPending() {
+    const el = $('#pending'); if (!el) return;
+    const c = S.campaign;
+    const list = c.pending.filter(p => p.state !== 'done');
+    if (!list.length) { el.innerHTML = ''; el.hidden = true; updateComposer(); return; }
+    el.hidden = false;
+    el.innerHTML = `<div class="pending-head">${esc(t('roll.requested', { gm: Rules.system(c.system).gm[lang()] }))}</div>` + list.map(p => {
+      const r = p.result;
+      const ref = p.cmd.cmd !== 'sanity' ? Rules.resolve(c.character, p.chosen || p.cmd.skill, lang()) : true;
+      let actions = '';
+      if (!r) {
+        actions = ref ? `<button class="btn primary" data-roll="${p.id}">${ICON_DIE} ${esc(t('roll.roll'))}</button>`
+          : `<label class="inline">${esc(t('roll.pick'))}<select data-pick="${p.id}"><option value=""></option>${allSkillOptions('')}</select></label>`;
+      } else {
+        if (r.canPush) actions += `<button class="btn ghost small" data-push="${p.id}">${esc(t('roll.push'))}</button>`;
+        if (r.canLuck) actions += `<button class="btn ghost small" data-luck="${p.id}">${esc(t('roll.useLuck', { n: r.luckCost }))}</button>`;
+        if (r.canWillpower) actions += `<button class="btn ghost small" data-wp="${p.id}">${esc(t('roll.useWp'))}</button>`;
+        actions += `<button class="btn primary small" data-accept="${p.id}">${esc(t('roll.accept'))}</button>`;
+      }
+      return `<div class="roll-card ${p.cmd.cmd}" id="card-${p.id}">
+        <div class="rc-title">${pendingTitle(p)}</div>
+        ${p.cmd.reason || p.cmd.source ? `<div class="rc-reason">${esc(p.cmd.reason || p.cmd.source)}</div>` : ''}
+        ${resultHtml(p)}
+        <div class="rc-push hidden" id="push-${p.id}"><input maxlength="200" placeholder="${esc(t('roll.pushPh'))}"><button class="btn danger small" data-dopush="${p.id}">${esc(t('roll.pushGo'))}</button></div>
+        <div class="rc-actions">${actions}</div></div>`;
+    }).join('');
+    $$('[data-roll]', el).forEach(b => (b.onclick = () => doRoll(b.dataset.roll)));
+    $$('[data-pick]', el).forEach(s => (s.onchange = () => { const p = findP(s.dataset.pick); if (s.value) { p.chosen = s.value; renderPending(); } }));
+    $$('[data-accept]', el).forEach(b => (b.onclick = () => accept(b.dataset.accept)));
+    $$('[data-luck]', el).forEach(b => (b.onclick = () => { const p = findP(b.dataset.luck); Rules.spendLuck(S.campaign.character, p.result); markDirty(); renderPending(); renderSide(); }));
+    $$('[data-wp]', el).forEach(b => (b.onclick = () => { const p = findP(b.dataset.wp); const again = Rules.spendWillpower(S.campaign.character, p.result); if (again) { p.result = again; logRoll(Rules.reportCheck(again, narrLang())); } markDirty(); renderPending(); renderSide(); }));
+    $$('[data-push]', el).forEach(b => (b.onclick = () => { $('#push-' + b.dataset.push).classList.remove('hidden'); $('#push-' + b.dataset.push + ' input').focus(); }));
+    $$('[data-dopush]', el).forEach(b => (b.onclick = () => doPush(b.dataset.dopush, $('#push-' + b.dataset.dopush + ' input').value.trim())));
+    updateComposer();
+    if (S.tab === 'story') el.scrollIntoView({ block: 'nearest' });
+  }
+
+  const findP = id => S.campaign.pending.find(p => p.id === id);
+
+  function doRoll(id) {
+    const p = findP(id); const c = S.campaign; const ch = c.character; const L = narrLang();
+    const cmd = p.cmd;
+    if (cmd.cmd === 'sanity') {
+      p.result = Rules.sanityCheck(ch, cmd.loss, { source: cmd.source });
+      p.report = Rules.reportSanity(p.result, L);
+      if (p.result.error) { p.result = null; p.report = ''; toast(t('roll.badLoss'), 'bad'); accept(id, Rules.reportSanity({ error: 1, loss: cmd.loss }, L)); return; }
+    } else {
+      const ref = Rules.resolve(ch, p.chosen || cmd.skill, L);
+      const spec = { ref, difficulty: cmd.difficulty, bonus: cmd.bonus, penalty: cmd.penalty };
+      p.result = cmd.cmd === 'opposed' ? Rules.opposed(ch, Object.assign(spec, { npcValue: cmd.npcValue, npcName: cmd.npc, vs: cmd.vs }), L) : Rules.check(ch, spec, L);
+    }
+    p.state = 'rolled';
+    animateDie(id);
+    markDirty(); renderPending(); renderSide();
+  }
+
+  function doPush(id, how) {
+    const p = findP(id); const ch = S.campaign.character; const L = narrLang();
+    const prev = p.result;
+    const r = Rules.check(ch, { ref: prev.ref, difficulty: prev.difficulty, bonus: p.cmd.bonus, penalty: p.cmd.penalty, pushed: true }, L);
+    r.pushHow = how;
+    p.firstRoll = Rules.reportCheck(prev, L);
+    p.result = r;
+    markDirty(); renderPending();
+  }
+
+  function accept(id, forcedReport) {
+    const p = findP(id); const L = narrLang();
+    if (!forcedReport && p.result) {
+      p.report = p.cmd.cmd === 'sanity' ? Rules.reportSanity(p.result, L) : Rules.reportCheck(p.result, L);
+      if (p.result.pushed) p.report = (p.firstRoll ? p.firstRoll + '\n' : '') + p.report + (p.result.pushHow ? (L === 'de' ? ` – Wie: „${p.result.pushHow}“` : ` – How: "${p.result.pushHow}"`) : '');
+    } else if (forcedReport) p.report = forcedReport;
+    p.state = 'done';
+    logRoll(p.report);
+    markDirty();
+    const c = S.campaign;
+    if (!c.pending.some(x => x.state !== 'done')) {
+      const lines = c.pending.map(x => x.report).filter(Boolean);
+      c.pending = [];
+      pushMsg('engine', lines.join('\n'));
+      renderLog(); renderPending(); renderSide();
+      gmTurn();
+    } else renderPending();
+  }
+
+  function autoResolve() {
+    for (const p of S.campaign.pending.filter(x => x.state === 'open')) {
+      const ref = p.cmd.cmd === 'sanity' || Rules.resolve(S.campaign.character, p.cmd.skill, narrLang());
+      if (!ref) return; // unbekannte Fertigkeit: Spieler muss wählen
+      doRoll(p.id);
+    }
+    const ids = S.campaign.pending.filter(x => x.state === 'rolled').map(x => x.id);
+    setTimeout(() => ids.forEach(id => { const p = findP(id); if (p && p.state === 'rolled') accept(id); }), 900);
+  }
+
+  function animateDie(id) {
+    const el = $('#card-' + id);
+    if (el) { el.classList.remove('rolled'); void el.offsetWidth; el.classList.add('rolled'); }
+  }
+
+  // ---------------------------------------------------------------- Seitenleiste
+  function renderSide() {
+    const el = $('#side'); if (!el) return;
+    if (S.sideTab === 'sheet') return renderSheet(el);
+    if (S.sideTab === 'file') return renderFile(el);
+    return renderDice(el);
+  }
+
+  function bar(label, cur, max, cls, extra) {
+    const pct = max ? Math.max(0, Math.min(100, (cur / max) * 100)) : 0;
+    return `<div class="res-bar ${cls}"><div class="rb-head"><span>${esc(label)}</span><b>${cur}<small>/${max}</small></b></div><div class="rb-track"><div style="width:${pct}%"></div>${extra || ''}</div></div>`;
+  }
+
+  function renderSheet(el) {
+    const c = S.campaign; const ch = c.character; const sys = Rules.system(c.system); const L = lang();
+    const occ = sys.occupations.find(o => o.id === ch.occupation);
+    const ed = S.editSheet;
+    const bpMark = c.system === 'dg' ? `<i class="bp" style="left:${(ch.san.bp / ch.san.max) * 100}%" title="Breaking Point ${ch.san.bp}"></i>` : '';
+    const marks = Object.keys(ch.marks).filter(k => ch.marks[k]).length;
+    el.innerHTML = `
+      <div class="sheet">
+        <div class="sheet-head">
+          ${ed ? `<input class="name-edit" id="edName" value="${esc(ch.name)}">` : `<h2>${esc(ch.name || '—')}</h2>`}
+          <p>${esc(occ ? occ[L] : ch.occupation)}, ${esc(ch.age)}</p>
+          <button class="btn ghost small" id="editBtn">${esc(ed ? t('sheet.done') : t('sheet.edit'))}</button>
+        </div>
+        ${bar(t('sheet.hp'), ch.hp.cur, ch.hp.max, 'hp')}
+        ${bar(t('sheet.san'), ch.san.cur, ch.san.max, 'san', bpMark)}
+        ${c.system === 'coc' ? bar(t('sheet.luck'), ch.luck, 99, 'luck') + bar('MP', ch.mp.cur, ch.mp.max, 'mp') : bar(t('sheet.wp'), ch.wp.cur, ch.wp.max, 'wp')}
+        ${ed ? `<div class="grid3 small-inputs">
+          <label>${esc(t('sheet.hp'))}<input type="number" data-res="hp" value="${ch.hp.cur}"></label>
+          <label>${esc(t('sheet.san'))}<input type="number" data-res="san" value="${ch.san.cur}"></label>
+          ${c.system === 'coc' ? `<label>${esc(t('sheet.luck'))}<input type="number" data-res="luck" value="${ch.luck}"></label>` : `<label>WP<input type="number" data-res="wp" value="${ch.wp.cur}"></label>`}
+        </div>` : ''}
+        ${ch.conditions.length ? `<div class="chips">${ch.conditions.map(x => `<span class="chip bad">${esc(I18N.has(L, 'cond.' + x) ? t('cond.' + x) : x)}<button data-uncond="${esc(x)}" aria-label="${esc(t('remove'))}">✕</button></span>`).join('')}</div>` : ''}
+        <h3>${esc(t('sheet.stats'))}</h3>
+        <div class="stats">${sys.stats.map(k => `<button class="stat" data-free="${k}" title="${esc(sys.statNames[L][k])} – ${esc(t('sheet.clickRoll'))}" ${ed ? 'disabled' : ''}><span class="k">${k}</span>${ed ? `<input type="number" data-stat="${k}" value="${ch.stats[k]}">` : `<span class="v">${ch.stats[k]}${c.system === 'dg' ? `<small>${ch.stats[k] * 5}%</small>` : ''}</span>`}</button>`).join('')}</div>
+        <p class="muted small">${c.system === 'coc' ? `${esc(t('sheet.db'))} ${esc(ch.damageBonus)} · ${esc(t('sheet.build'))} ${ch.build} · ${esc(t('sheet.move'))} ${ch.move}` : `${esc(t('sheet.db'))} ${esc(ch.damageBonus)} · Breaking Point ${ch.san.bp}`}</p>
+        <h3>${esc(t('sheet.skills'))} <span class="muted small">${esc(t('sheet.clickRoll'))}</span></h3>
+        <div class="skills">${sys.skills.map(([id]) => {
+          const v = ch.skills[id] || 0;
+          return `<button class="skill ${v >= 50 ? 'high' : v === 0 ? 'zero' : ''}" data-free="${id}" ${ed ? 'disabled' : ''}>
+            <span class="sk-name">${ch.marks[id] ? '<i class="mark" title="' + esc(t('sheet.marked')) + '"></i>' : ''}${esc(Rules.skillLabel(c.system, id, L))}</span>
+            ${ed ? `<input type="number" data-skill="${id}" value="${v}" min="0" max="99">` : `<span class="sk-v">${v}</span>`}</button>`;
+        }).join('')}</div>
+        ${c.system === 'dg' ? `<h3>${esc(t('sheet.bonds'))}</h3><div class="bonds">${(ch.bonds || []).map((b, i) => `<div class="bond">${ed ? `<input data-bondname="${i}" value="${esc(b.name)}"><input type="number" data-bondscore="${i}" value="${b.score}">` : `<span>${esc(b.name)}</span><b>${b.score}</b>`}</div>`).join('') || `<p class="muted small">—</p>`}</div>` : ''}
+        <h3>${esc(t('sheet.inventory'))}</h3>
+        <ul class="inv">${ch.inventory.map((x, i) => `<li><span>${esc(x)}</span><button class="icon-btn small" data-uninv="${i}" aria-label="${esc(t('remove'))}">✕</button></li>`).join('')}</ul>
+        <form id="invForm" class="row"><input id="invIn" maxlength="80" placeholder="${esc(t('sheet.addItem'))}"><button class="btn ghost small">+</button></form>
+        <div class="sheet-foot">
+          <button class="btn ghost" id="sessEnd">${esc(t('sheet.sessionEnd'))}${marks ? ` (${marks})` : ''}</button>
+        </div>
+      </div>`;
+    $('#editBtn').onclick = () => {
+      if (S.editSheet) saveSheetEdits();
+      S.editSheet = !S.editSheet; renderSheet(el);
+    };
+    $$('[data-free]', el).forEach(b => (b.onclick = () => freeRoll(b.dataset.free)));
+    $$('[data-uncond]', el).forEach(b => (b.onclick = e => { e.stopPropagation(); Rules.removeCondition(ch, b.dataset.uncond); markDirty(); renderSheet(el); }));
+    $$('[data-uninv]', el).forEach(b => (b.onclick = () => { ch.inventory.splice(+b.dataset.uninv, 1); markDirty(); renderSheet(el); }));
+    $('#invForm').onsubmit = e => { e.preventDefault(); const v = $('#invIn').value.trim(); if (v) { ch.inventory.push(v); pushMsg('sys', t('sys.item', { x: v })); markDirty(); renderSheet(el); } };
+    $('#sessEnd').onclick = sessionEnd;
+  }
+
+  function saveSheetEdits() {
+    const ch = S.campaign.character;
+    const num = (v, lo, hi) => Math.max(lo, Math.min(hi, parseInt(v, 10) || 0));
+    if ($('#edName')) ch.name = $('#edName').value.trim().slice(0, 60);
+    $$('[data-stat]').forEach(i => (ch.stats[i.dataset.stat] = num(i.value, 1, ch.system === 'coc' ? 99 : 18)));
+    $$('[data-skill]').forEach(i => (ch.skills[i.dataset.skill] = num(i.value, 0, 99)));
+    $$('[data-bondname]').forEach(i => (ch.bonds[+i.dataset.bondname].name = i.value.trim()));
+    $$('[data-bondscore]').forEach(i => (ch.bonds[+i.dataset.bondscore].score = num(i.value, 0, 99)));
+    Rules.derive(ch);
+    $$('[data-res]').forEach(i => {
+      const k = i.dataset.res;
+      if (k === 'hp') ch.hp.cur = num(i.value, 0, ch.hp.max);
+      if (k === 'san') ch.san.cur = num(i.value, 0, ch.san.max);
+      if (k === 'luck') ch.luck = num(i.value, 0, 99);
+      if (k === 'wp') ch.wp.cur = num(i.value, 0, ch.wp.max);
+    });
+    if (S.campaign.title === '' && ch.name) S.campaign.title = ch.name;
+    markDirty();
+  }
+
+  function freeRoll(id) {
+    if (S.editSheet) return;
+    const c = S.campaign; const L = narrLang();
+    const ref = Rules.resolve(c.character, id, L);
+    const r = Rules.check(c.character, { ref }, L);
+    const line = (L === 'de' ? 'Freie Probe: ' : 'Free roll: ') + Rules.reportCheck(r, L);
+    pushMsg('engine', line, { free: true });
+    logRoll(line);
+    markDirty();
+    toast(`${ref.label}: ${r.roll} – ${Rules.levelText(r.level, lang())}`, r.success ? 'ok' : 'bad');
+    renderLog(); renderSide();
+  }
+
+  async function sessionEnd() {
+    if (!(await confirmBox(t('sheet.sessionEndQ'), t('sheet.sessionEndGo')))) return;
+    const c = S.campaign; const L = narrLang();
+    const r = Rules.improve(c.character);
+    const ups = r.skills.filter(x => x.gain > 0).map(x => `${Rules.skillLabel(c.system, x.id, L)} ${x.from}→${x.to}`);
+    let line = (L === 'de' ? 'Sitzungsende – Entwicklung: ' : 'End of session – improvement: ') + (ups.length ? ups.join(', ') : (L === 'de' ? 'keine Steigerung' : 'no improvement'));
+    if (r.sanGain) line += L === 'de' ? `; Stabilität +${r.sanGain.amount}` : `; SAN +${r.sanGain.amount}`;
+    pushMsg('engine', line);
+    logRoll(line);
+    markDirty();
+    renderLog(); renderSide();
+    toast(line);
+  }
+
+  function renderFile(el) {
+    const c = S.campaign; const L = lang();
+    el.innerHTML = `<div class="casefile">
+      <h3>${esc(t('file.scene'))}</h3>
+      <p>${esc(c.scene.title || '—')}${c.scene.time ? `<br><span class="muted">${esc(c.scene.time)}</span>` : ''}</p>
+      <h3>${esc(t('file.clues'))} <span class="count">${c.clues.length}</span></h3>
+      ${c.clues.length ? `<ol class="clues">${c.clues.map((x, i) => `<li><span>${esc(x.text)}</span><button class="icon-btn small" data-unclue="${i}" aria-label="${esc(t('remove'))}">✕</button></li>`).join('')}</ol>` : `<p class="muted small">${esc(t('file.noClues'))}</p>`}
+      <form id="clueForm" class="row"><input id="clueIn" maxlength="300" placeholder="${esc(t('file.addClue'))}"><button class="btn ghost small">+</button></form>
+      <h3>${esc(t('file.npcs'))} <span class="count">${c.npcs.length}</span></h3>
+      ${c.npcs.length ? `<dl class="npcs">${c.npcs.map(n => `<dt>${esc(n.name)}</dt><dd>${esc(n.note || '')}</dd>`).join('')}</dl>` : `<p class="muted small">—</p>`}
+      <h3>${esc(t('file.chronicle'))}</h3>
+      <p class="chronicle">${c.chronicle ? esc(c.chronicle) : `<span class="muted small">${esc(t('file.noChronicle'))}</span>`}</p>
+      <h3>${esc(t('file.setup'))}</h3>
+      <p class="small">${esc(Rules.system(c.system).name[L])} · ${esc(c.settings.era || '')} · ${esc(c.settings.tone || '')}</p>
+      ${c.settings.idea ? `<p class="small muted">${esc(c.settings.idea)}</p>` : ''}
+      <div class="secret ${S.showSecret ? 'open' : ''}">
+        ${S.showSecret ? `<h3>${esc(t('file.secret'))}</h3><p>${esc(c.secret || '—')}</p>${c.notes.length ? `<h3>${esc(t('file.notes'))}</h3><ul>${c.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}<button class="btn ghost small" id="hideSecret">${esc(t('file.hide'))}</button>`
+          : `<button class="btn ghost small" id="showSecret">${esc(t('file.reveal'))}</button><p class="muted small">${esc(t('file.revealHint'))}</p>`}
+      </div>
+    </div>`;
+    $$('[data-unclue]', el).forEach(b => (b.onclick = () => { c.clues.splice(+b.dataset.unclue, 1); markDirty(); renderFile(el); }));
+    $('#clueForm').onsubmit = e => { e.preventDefault(); const v = $('#clueIn').value.trim(); if (v) { c.clues.push({ text: v, t: Date.now() }); markDirty(); renderFile(el); } };
+    if ($('#showSecret')) $('#showSecret').onclick = async () => { if (await confirmBox(t('file.revealQ'), t('file.revealGo'), true)) { S.showSecret = true; renderFile(el); } };
+    if ($('#hideSecret')) $('#hideSecret').onclick = () => { S.showSecret = false; renderFile(el); };
+  }
+
+  function renderDice(el) {
+    const c = S.campaign;
+    el.innerHTML = `<div class="dicetab">
+      <form id="diceForm" class="row"><input id="diceIn" value="1d100" aria-label="${esc(t('dice.expr'))}" autocapitalize="none" spellcheck="false"><button class="btn primary small">${esc(t('roll.roll'))}</button></form>
+      <div class="quick">${['1d100', '1d20', '1d10', '1d8', '1d6', '1d4', '3d6', '2d6+6'].map(x => `<button class="chip" data-q="${x}">${x}</button>`).join('')}</div>
+      <p class="muted small">${esc(t('dice.private'))}</p>
+      <h3>${esc(t('dice.log'))}</h3>
+      <ol class="rolllog" reversed>${c.rollLog.slice().reverse().slice(0, 120).map(r => `<li><time>${esc(new Date(r.t).toLocaleTimeString(lang(), { hour: '2-digit', minute: '2-digit' }))}</time><span>${esc(r.text)}</span></li>`).join('')}</ol>
+    </div>`;
+    const roll = expr => {
+      try { const r = Dice.roll(expr); const line = `${t('dice.manual')}: ${Dice.describe(r)}`; logRoll(line); markDirty(); renderDice(el); toast(line); }
+      catch (e) { toast(t('dice.bad'), 'bad'); }
+    };
+    $('#diceForm').onsubmit = e => { e.preventDefault(); roll($('#diceIn').value); };
+    $$('[data-q]', el).forEach(b => (b.onclick = () => roll(b.dataset.q)));
+  }
+
+  // ---------------------------------------------------------------- Chronik (Zusammenfassung alter Züge)
+  let chronicleRunning = false;
+  async function maybeChronicle() {
+    const c = S.campaign;
+    const live = c.messages.filter(m => !m.summarized && ['player', 'gm', 'engine'].includes(m.role));
+    if (live.length < 44 || chronicleRunning) return;
+    chronicleRunning = true;
+    const chunk = live.slice(0, 26);
+    const transcript = chunk.map(m => (m.role === 'player' ? 'PLAYER: ' : m.role === 'engine' ? 'ENGINE: ' : 'GM: ') + m.text).join('\n');
+    try {
+      const msgs = [{ role: 'system', content: 'You write concise, accurate chronicles of tabletop roleplaying sessions.' }, { role: 'user', content: Keeper.chronicleTask(c, transcript) }];
+      const out = await API.chat(msgs, { stream: false, temperature: 0.3, max_tokens: 700 });
+      const txt = Keeper.stripThink(out).trim();
+      if (txt && S.campaign === c) {
+        c.chronicle = txt.slice(0, 4000);
+        const ids = new Set(chunk.map(m => m.id));
+        c.messages.forEach(m => { if (ids.has(m.id)) m.summarized = true; });
+        markDirty();
+      }
+    } catch (e) { /* nächster Versuch beim nächsten Zug */ }
+    chronicleRunning = false;
+  }
+
+  // ---------------------------------------------------------------- Einstellungen
+  const PRESETS = [
+    ['openai', 'OpenAI', 'https://api.openai.com/v1'],
+    ['openrouter', 'OpenRouter', 'https://openrouter.ai/api/v1'],
+    ['gemini', 'Google Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai'],
+    ['anthropic', 'Anthropic (Claude)', 'https://api.anthropic.com/v1'],
+    ['mistral', 'Mistral', 'https://api.mistral.ai/v1'],
+    ['groq', 'Groq', 'https://api.groq.com/openai/v1'],
+    ['deepseek', 'DeepSeek', 'https://api.deepseek.com/v1'],
+    ['ollama', 'Ollama', 'http://host.docker.internal:11434/v1'],
+    ['lmstudio', 'LM Studio', 'http://host.docker.internal:1234/v1'],
+  ];
+
+  async function openSettings() {
+    try { S.settings = await API.getSettings(); } catch (e) { /* alte Werte */ }
+    const s = S.settings; const L = s.llm;
+    const own = L.mode === 'own';
+    const m = modal(t('settings'), `
+      <div class="seg" role="tablist" id="setTabs">
+        <button data-st="ai" class="on">${esc(t('set.ai'))}</button><button data-st="ui">${esc(t('set.ui'))}</button><button data-st="acc">${esc(t('set.account'))}</button>${S.user.isAdmin ? `<button data-st="admin">${esc(t('set.admin'))}</button>` : ''}
+      </div>
+      <section data-sp="ai">
+        <form id="aiForm">
+          <fieldset class="radio-row">
+            <label class="radio ${!own ? 'on' : ''}"><input type="radio" name="mode" value="server" ${!own ? 'checked' : ''} ${S.serverLlm && S.serverLlm.available ? '' : 'disabled'}><span><b>${esc(t('set.serverAi'))}</b><small>${esc(S.serverLlm && S.serverLlm.available ? t('set.serverAiOn', { m: S.serverLlm.model || '?' }) : t('set.serverAiOff'))}</small></span></label>
+            <label class="radio ${own ? 'on' : ''}"><input type="radio" name="mode" value="own" ${own ? 'checked' : ''}><span><b>${esc(t('set.ownAi'))}</b><small>${esc(t('set.ownAiHint'))}</small></span></label>
+          </fieldset>
+          <div id="ownBox" class="${own ? '' : 'hidden'}">
+            <label>${esc(t('set.preset'))}<select id="preset"><option value="">${esc(t('set.choose'))}</option>${PRESETS.map(p => `<option value="${p[2]}">${esc(p[1])}</option>`).join('')}</select></label>
+            <label>${esc(t('set.baseUrl'))}<input id="baseUrl" value="${esc(L.baseUrl)}" placeholder="https://…/v1" autocapitalize="none" spellcheck="false" inputmode="url"></label>
+            <label>${esc(t('set.apiKey'))}<input id="apiKey" type="password" autocomplete="off" placeholder="${esc(L.hasKey ? t('set.keySaved') : t('set.keyNone'))}"></label>
+            ${L.hasKey ? `<label class="check"><input type="checkbox" id="clearKey"> ${esc(t('set.clearKey'))}</label>` : ''}
+            <label>${esc(t('set.headers'))}<input id="headers" value="${esc(Object.keys(L.extraHeaders || {}).length ? JSON.stringify(L.extraHeaders) : '')}" placeholder='{"HTTP-Referer":"https://…"}' spellcheck="false"></label>
+          </div>
+          <label>${esc(t('set.model'))}<div class="row"><input id="model" value="${esc(L.model)}" list="modelList" placeholder="${esc(!own && S.serverLlm ? S.serverLlm.model || '' : 'gpt-4o, gemini-2.5-flash, …')}" autocapitalize="none" spellcheck="false"><button type="button" class="btn ghost small" id="loadModels">${esc(t('set.loadModels'))}</button></div><datalist id="modelList"></datalist></label>
+          <p class="muted small" id="modelHint">${esc(!own ? t('set.modelServerHint') : '')}</p>
+          <div class="grid3">
+            <label>${esc(t('set.temp'))}<input id="temp" type="number" min="0" max="2" step="0.05" value="${L.temperature}"></label>
+            <label>${esc(t('set.maxTokens'))}<input id="maxTok" type="number" min="100" max="16000" step="50" value="${L.maxTokens}"></label>
+            <label class="check"><input type="checkbox" id="stream" ${L.stream ? 'checked' : ''}> ${esc(t('set.stream'))}</label>
+          </div>
+          <p class="hint">${esc(t('set.keyInfo'))}</p>
+          <div class="row end"><button class="btn primary">${esc(t('save'))}</button></div>
+        </form>
+      </section>
+      <section data-sp="ui" class="hidden">
+        <form id="uiForm">
+          <div class="grid2">
+            <label>${esc(t('set.uiLang'))}<select id="uiLang"><option value="de">Deutsch</option><option value="en">English</option></select></label>
+            <label>${esc(t('set.narrLang'))}<select id="narrLang"><option value="de">Deutsch</option><option value="en">English</option></select></label>
+          </div>
+          <label>${esc(t('set.fontSize'))} <input id="fontSize" type="range" min="14" max="22" value="${s.ui.fontSize || 17}"></label>
+          <label class="check"><input type="checkbox" id="autoRoll" ${s.ui.autoRoll ? 'checked' : ''}> ${esc(t('set.autoRoll'))}</label>
+          <div class="row end"><button class="btn primary">${esc(t('save'))}</button></div>
+        </form>
+      </section>
+      <section data-sp="acc" class="hidden">
+        <p>${esc(t('set.loggedIn', { u: S.user.username }))}</p>
+        <div class="row wrap"><button class="btn ghost" id="logoutBtn">${esc(t('set.logout'))}</button><button class="btn ghost" id="logoutAllBtn">${esc(t('set.logoutAll'))}</button></div>
+        <h3>${esc(t('set.changePw'))}</h3>
+        <form id="pwForm"><input type="text" name="username" value="${esc(S.user.username)}" autocomplete="username" hidden>
+          <label>${esc(t('set.curPw'))}<input id="pwCur" type="password" autocomplete="current-password" required></label>
+          <label>${esc(t('set.newPw'))}<input id="pwNew" type="password" autocomplete="new-password" minlength="8" required></label>
+          <div class="row end"><button class="btn primary">${esc(t('save'))}</button></div></form>
+        <details class="danger-zone"><summary>${esc(t('set.deleteAcc'))}</summary>
+          <form id="delForm"><p class="small">${esc(t('set.deleteAccHint'))}</p><label>${esc(t('auth.password'))}<input id="delPw" type="password" autocomplete="current-password" required></label><div class="row end"><button class="btn danger">${esc(t('set.deleteAccGo'))}</button></div></form>
+        </details>
+      </section>
+      ${S.user.isAdmin ? `<section data-sp="admin" class="hidden"><div id="adminBox"><p class="muted">${esc(t('loading'))}</p></div></section>` : ''}
+    `, { wide: true });
+
+    $('#uiLang', m).value = s.ui.lang; $('#narrLang', m).value = s.ui.narrLang;
+    $$('[data-st]', m).forEach(b => (b.onclick = () => {
+      $$('[data-st]', m).forEach(x => x.classList.toggle('on', x === b));
+      $$('[data-sp]', m).forEach(x => x.classList.toggle('hidden', x.dataset.sp !== b.dataset.st));
+      if (b.dataset.st === 'admin') renderAdmin();
+    }));
+    $$('input[name=mode]', m).forEach(r => (r.onchange = () => {
+      const o = r.value === 'own' && r.checked;
+      $('#ownBox', m).classList.toggle('hidden', !o);
+      $$('.radio', m).forEach(x => x.classList.toggle('on', x.querySelector('input').checked));
+      $('#modelHint', m).textContent = o ? '' : t('set.modelServerHint');
+    }));
+    $('#preset', m).onchange = e => { if (e.target.value) $('#baseUrl', m).value = e.target.value; };
+    const collectAi = () => {
+      let headers = {};
+      const h = $('#headers', m).value.trim();
+      if (h) { try { headers = JSON.parse(h); } catch (e) { throw new Error('bad_headers'); } }
+      return {
+        mode: $('input[name=mode]:checked', m).value,
+        baseUrl: $('#baseUrl', m).value.trim(), apiKey: $('#apiKey', m).value, clearKey: $('#clearKey', m) ? $('#clearKey', m).checked : false,
+        extraHeaders: headers, model: $('#model', m).value.trim(),
+        temperature: +$('#temp', m).value, maxTokens: +$('#maxTok', m).value, stream: $('#stream', m).checked,
+      };
+    };
+    $('#loadModels', m).onclick = async () => {
+      const btn = $('#loadModels', m); btn.disabled = true;
+      try {
+        await API.saveSettings({ llm: collectAi() });
+        $('#apiKey', m).value = '';
+        const { models } = await API.models();
+        $('#modelList', m).innerHTML = models.map(x => `<option value="${esc(x)}">`).join('');
+        toast(t('set.modelsLoaded', { n: models.length }));
+        $('#model', m).focus();
+      } catch (e) { toast(errText(e), 'bad'); }
+      btn.disabled = false;
+    };
+    $('#aiForm', m).onsubmit = async e => {
+      e.preventDefault();
+      try {
+        await API.saveSettings({ llm: collectAi() });
+        S.settings = await API.getSettings();
+        toast(t('saved')); closeModal(); if (S.view === 'home') showHome();
+      } catch (err) { toast(errText(err), 'bad'); }
+    };
+    $('#uiForm', m).onsubmit = async e => {
+      e.preventDefault();
+      const ui = { lang: $('#uiLang', m).value, narrLang: $('#narrLang', m).value, fontSize: +$('#fontSize', m).value, autoRoll: $('#autoRoll', m).checked };
+      try {
+        await API.saveSettings({ ui });
+        Object.assign(S.settings.ui, ui);
+        if (S.campaign && S.campaign.settings.narrLang !== ui.narrLang && S.campaign.messages.length) {
+          if (await confirmBox(t('set.narrChangeQ'), t('ok'))) { S.campaign.settings.narrLang = ui.narrLang; markDirty(); }
+        }
+        applyUi(); closeModal(); render(); if (S.view === 'home') showHome();
+      } catch (err) { toast(errText(err), 'bad'); }
+    };
+    $('#logoutBtn', m).onclick = async () => { await flushSave(); await API.logout().catch(() => {}); location.hash = ''; location.reload(); };
+    $('#logoutAllBtn', m).onclick = async () => { try { await API.logoutAll(); toast(t('set.loggedOutOthers')); } catch (e) { toast(errText(e), 'bad'); } };
+    $('#pwForm', m).onsubmit = async e => {
+      e.preventDefault();
+      try { await API.changePassword($('#pwCur', m).value, $('#pwNew', m).value); toast(t('set.pwChanged')); closeModal(); } catch (err) { toast(errText(err), 'bad'); }
+    };
+    $('#delForm', m).onsubmit = async e => {
+      e.preventDefault();
+      if (!(await confirmBox(t('set.deleteAccQ'), t('set.deleteAccGo'), true))) return;
+      try { await API.deleteAccount($('#delPw') ? $('#delPw').value : ''); location.reload(); } catch (err) { toast(errText(err), 'bad'); }
+    };
+  }
+
+  async function renderAdmin() {
+    const box = $('#adminBox'); if (!box) return;
+    try {
+      const [{ users, registration }, st] = await Promise.all([API.adminUsers(), API.getSettings()]);
+      const srv = st.server || {};
+      box.innerHTML = `
+        <h3>${esc(t('admin.serverAi'))}</h3>
+        <p class="hint">${esc(t('admin.serverAiHint'))}</p>
+        <form id="srvForm">
+          <label>${esc(t('set.preset'))}<select id="sPreset"><option value="">${esc(t('set.choose'))}</option>${PRESETS.map(p => `<option value="${p[2]}">${esc(p[1])}</option>`).join('')}</select></label>
+          <label>${esc(t('set.baseUrl'))}<input id="sBase" value="${esc(srv.baseUrl || '')}" autocapitalize="none" spellcheck="false"></label>
+          <label>${esc(t('set.apiKey'))}<input id="sKey" type="password" autocomplete="off" placeholder="${esc(srv.hasKey ? t('set.keySaved') : t('set.keyNone'))}"></label>
+          <label>${esc(t('set.model'))}<input id="sModel" value="${esc(srv.model || '')}" autocapitalize="none" spellcheck="false"></label>
+          <label class="check"><input type="checkbox" id="sShared" ${srv.shared ? 'checked' : ''}> ${esc(t('admin.shared'))}</label>
+          ${srv.fromEnv ? `<p class="muted small">${esc(t('admin.fromEnv'))}</p>` : ''}
+          <div class="row end"><button class="btn primary">${esc(t('save'))}</button></div>
+        </form>
+        <h3>${esc(t('admin.users'))} <span class="count">${users.length}</span></h3>
+        <p class="muted small">${esc(t('admin.registration'))}: <b>${esc(registration)}</b> · ${esc(t('admin.regHint'))}</p>
+        <table class="users stack"><thead><tr><th>${esc(t('auth.username'))}</th><th>${esc(t('admin.campaigns'))}</th><th>${esc(t('admin.lastLogin'))}</th><th></th></tr></thead><tbody>
+        ${users.map(u => `<tr><td>${esc(u.username)}${u.isAdmin ? ' <span class="chip">Admin</span>' : ''}</td><td>${u.campaigns}</td><td>${u.lastLogin ? esc(new Date(u.lastLogin).toLocaleDateString(lang())) : '—'}</td>
+          <td class="actions">${u.id !== S.user.id ? `<button class="btn ghost small" data-reset="${u.id}">${esc(t('admin.resetPw'))}</button><button class="btn danger small" data-deluser="${u.id}" data-name="${esc(u.username)}">${esc(t('delete'))}</button>` : ''}</td></tr>`).join('')}
+        </tbody></table>`;
+      $('#sPreset').onchange = e => { if (e.target.value) $('#sBase').value = e.target.value; };
+      $('#srvForm').onsubmit = async e => {
+        e.preventDefault();
+        try {
+          await API.saveSettings({ server: { baseUrl: $('#sBase').value.trim(), apiKey: $('#sKey').value, model: $('#sModel').value.trim(), shared: $('#sShared').checked } });
+          const me = await API.me(); S.serverLlm = me.serverLlm;
+          toast(t('saved')); renderAdmin();
+        } catch (err) { toast(errText(err), 'bad'); }
+      };
+      $$('[data-deluser]', box).forEach(b => (b.onclick = async () => {
+        if (!(await confirmBox(t('admin.delUserQ', { u: b.dataset.name }), t('delete'), true))) return openSettings();
+        try { await API.adminDeleteUser(b.dataset.deluser); toast(t('saved')); } catch (e) { toast(errText(e), 'bad'); }
+        openSettings();
+      }));
+      $$('[data-reset]', box).forEach(b => (b.onclick = async () => {
+        const pw = Array.from(crypto.getRandomValues(new Uint8Array(9))).map(x => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');
+        try {
+          await API.adminResetPassword(b.dataset.reset, pw);
+          modal(t('admin.resetPw'), `<p>${esc(t('admin.newPw'))}</p><p class="pw-show"><code>${esc(pw)}</code></p><div class="row end"><button class="btn primary" data-close>${esc(t('ok'))}</button></div>`);
+        } catch (e) { toast(errText(e), 'bad'); }
+      }));
+    } catch (e) { box.innerHTML = `<p class="form-err">${esc(errText(e))}</p>`; }
+  }
+
+  // ---------------------------------------------------------------- Symbole & Grafiken
+  const ICON_GEAR = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+  const ICON_DIE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" class="ic"><path d="M12 2 21 7v10l-9 5-9-5V7z"/><path d="M12 22V12M21 7l-9 5-9-5"/><circle cx="12" cy="7" r="1" fill="currentColor"/><circle cx="7.5" cy="14" r="1" fill="currentColor"/><circle cx="16.5" cy="14" r="1" fill="currentColor"/></svg>';
+  const ICON_BOOK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/></svg>';
+  const ICON_USER = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>';
+  const ICON_FOLDER = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M8 12h8M8 15h5"/></svg>';
+  const ICON_TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+  const ICON_DOWN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>';
+  const ART_LIGHTHOUSE = `<svg viewBox="0 0 400 600" preserveAspectRatio="xMidYMid slice" width="100%" height="100%">
+    <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1211"/><stop offset="1" stop-color="#1d2b27"/></linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e8d9a8" stop-opacity=".55"/><stop offset="1" stop-color="#e8d9a8" stop-opacity="0"/></linearGradient></defs>
+    <rect width="400" height="600" fill="url(#sky)"/>
+    <g fill="#e8e3d3" opacity=".5"><circle cx="40" cy="60" r="1"/><circle cx="120" cy="30" r="1.3"/><circle cx="300" cy="80" r="1"/><circle cx="350" cy="40" r="1.2"/><circle cx="220" cy="110" r=".8"/><circle cx="80" cy="150" r=".9"/></g>
+    <circle cx="320" cy="110" r="34" fill="#d8ceb0" opacity=".85"/><circle cx="332" cy="102" r="34" fill="#13201d"/>
+    <polygon class="beam" points="205,212 400,150 400,290" fill="url(#beam)"/>
+    <path d="M190 470 L196 230 L214 230 L220 470 Z" fill="#cfc6ae"/><path d="M192 330h26M193 290h24M191 380h28M190 430h30" stroke="#8a2a2a" stroke-width="10"/>
+    <rect x="188" y="206" width="34" height="26" fill="#2b2a26"/><rect x="194" y="210" width="22" height="18" fill="#f2df9e"/><path d="M184 206 L205 186 L226 206Z" fill="#2b2a26"/>
+    <path d="M0 520 C60 470 120 480 170 462 L250 462 C300 470 340 500 400 490 L400 600 L0 600Z" fill="#0c1513"/>
+    <path d="M0 560 C80 545 160 575 240 556 S360 548 400 560 L400 600 L0 600Z" fill="#081010"/>
+    <g stroke="#3d5a52" stroke-width="1.5" fill="none" opacity=".7"><path d="M20 575c20-6 40-6 60 0M150 585c20-6 40-6 60 0M290 578c20-6 40-6 60 0"/></g>
+    <g fill="#081010"><path d="M300 560 q8-60 4-110 q10 50 2 110z"/><path d="M318 562 q14-48 10-92 q8 46 0 92z"/></g>
+  </svg>`;
+  const artFiles = () => `<svg viewBox="0 0 360 260" width="100%" height="100%">
+    <g transform="rotate(-6 180 130)"><rect x="40" y="40" width="250" height="180" rx="4" fill="#cdbf99"/><rect x="40" y="40" width="96" height="24" rx="4" fill="#bfae84"/></g>
+    <g transform="rotate(3 180 130)"><rect x="60" y="46" width="250" height="180" rx="3" fill="#e9e1c9"/>
+      <rect x="84" y="70" width="96" height="120" fill="#2c3330"/><circle cx="132" cy="112" r="22" fill="#56615c"/><path d="M98 190c6-30 24-42 34-42s28 12 34 42" fill="#56615c"/>
+      <g fill="#7a6e55"><rect x="196" y="76" width="92" height="6"/><rect x="196" y="92" width="80" height="6"/><rect x="196" y="108" width="88" height="6"/><rect x="196" y="124" width="64" height="6"/><rect x="196" y="150" width="86" height="6"/><rect x="196" y="166" width="70" height="6"/></g>
+      <g transform="rotate(-14 240 200)"><rect x="196" y="184" width="104" height="30" fill="none" stroke="#a3262a" stroke-width="3"/><text x="248" y="205" text-anchor="middle" font-family="Special Elite, monospace" font-size="15" fill="#a3262a">${lang() === 'en' ? 'CONFIDENTIAL' : 'VERTRAULICH'}</text></g>
+    </g>
+    <path d="M300 30 l10 40 -6 2z" fill="#a3262a"/><circle cx="303" cy="28" r="7" fill="#a3262a"/>
+  </svg>`;
+
+  // ---------------------------------------------------------------- los
+  const stored = localStorage.getItem('sw_lang');
+  if (stored) S.settings = { ui: { lang: stored }, llm: {} };
+  boot();
+})();
