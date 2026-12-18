@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "Cleaner side tab bar in all themes (inside the D&D/DSA frame, no overlap with many tabs).",
+  "release_note": "Smooth scrolling: the story keeps your reading position, new narration is shown from its start, plus a New messages button.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.15.1",
+  "version": "1.15.2",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62647765,
-    "arm64": 62293006
+    "amd64": 62648818,
+    "arm64": 62294051
   }
 }
