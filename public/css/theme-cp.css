@@ -1,0 +1,127 @@
+/* ================================================================ CYBERPUNK-STIL
+   Schwarz, Warngelb, Cyan und Signalrot. Gefahrenstreifen, HUD-Elemente, Glitches,
+   ein Neon-Gitterboden, Datenregen, Holo-Werbung und eine Drohne. Alles hinter dem Text. */
+body[data-theme=cp] {
+  --bg: #07060a; --bg2: #0e0c14; --bg3: #17141f; --line: #2a2533;
+  --ink: #f1eee6; --ink2: #aaa4b6; --ink3: #6d6779;
+  --paper: #0e0c14; --paper2: #17141f; --paper-ink: #f1eee6; --paper-ink2: #aaa4b6;
+  --accent: #fcee0a; --accent-ink: #0a0a0a; --brass: #00f0ff; --ok: #3cffb0; --bad: #ff003c; --san: #c05cff; --hud: #fcee0a;
+  --ui: 'Rajdhani', 'Segoe UI', sans-serif; --serif: 'IBM Plex Sans', system-ui, sans-serif; --type: 'Share Tech Mono', monospace; --head: 'Rajdhani', sans-serif;
+  --hazard: repeating-linear-gradient(-45deg, #fcee0a 0 10px, #0a0a0a 10px 20px);
+  background: radial-gradient(ellipse at 50% 130%, rgba(255, 0, 60, .25), transparent 60%), #07060a;
+  font-weight: 500;
+}
+@keyframes cp-glitch { 0%, 90%, 100% { text-shadow: 0 0 10px rgba(252, 238, 10, .45); transform: none; } 91% { text-shadow: -3px 0 #00f0ff, 3px 0 #ff003c; transform: translateX(2px) skewX(-8deg); } 93% { text-shadow: 3px 0 #00f0ff, -3px 0 #ff003c; transform: translateX(-2px); } 95% { text-shadow: 0 0 10px rgba(252, 238, 10, .45); transform: none; } }
+@keyframes cp-in { 0% { opacity: 0; clip-path: inset(0 0 100% 0); transform: translateX(-6px); filter: drop-shadow(-3px 0 #00f0ff) drop-shadow(3px 0 #ff003c); } 40% { opacity: 1; clip-path: inset(0 0 40% 0); transform: translateX(4px); } 70% { clip-path: inset(0 0 0 0); transform: translateX(-2px); } 100% { opacity: 1; clip-path: inset(0 0 0 0); transform: none; filter: none; } }
+
+body[data-theme=cp] .bar { background: #050407; border-bottom: 3px solid transparent; border-image: var(--hazard) 3; box-shadow: 0 6px 24px rgba(0, 0, 0, .6); }
+body[data-theme=cp] .logo, body[data-theme=cp] .game-title { font-family: var(--ui); font-weight: 700; text-transform: uppercase; letter-spacing: .2em; color: #fcee0a; animation: cp-glitch 6s infinite; }
+body[data-theme=cp] .sync, body[data-theme=cp] .who { font-family: var(--type); }
+
+/* Erzählfläche */
+body[data-theme=cp] .story-pane { background: linear-gradient(180deg, #0b0910 0%, #07060a 60%, #120610 100%); border-left: 1px solid #1d1a24; }
+body[data-theme=cp] .story-pane::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 3px); }
+body[data-theme=cp] .story-pane::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: var(--hazard); opacity: .9; }
+body[data-theme=cp] .log { background: linear-gradient(180deg, transparent 70%, rgba(7, 6, 10, .6)); }
+body[data-theme=cp] .msg.gm { font-family: var(--serif); font-size: calc(var(--story-size) + 1px); line-height: 1.6; color: #ece9f2; text-shadow: 0 1px 2px #000, 0 0 14px rgba(0, 0, 0, .9); }
+body[data-theme=cp] .msg.gm.fresh { animation: cp-in .7s steps(8) both; }
+body[data-theme=cp] .msg.gm em { color: #00f0ff; font-style: normal; }
+body[data-theme=cp] .msg.gm strong { color: #fcee0a; }
+body[data-theme=cp] .msg.gm:first-of-type p:first-child::first-letter { float: left; font-family: var(--ui); font-weight: 700; font-size: 3.1em; line-height: .9; padding: 4px 8px 2px; margin: 4px 10px 0 0; background: #fcee0a; color: #0a0a0a; clip-path: polygon(0 0, 100% 0, 100% 78%, 78% 100%, 0 100%); }
+body[data-theme=cp] .msg.player .bubble { background: rgba(10, 9, 14, .92); color: #fff7b0; border: 0; border-left: 4px solid #fcee0a; border-radius: 0; font-family: var(--type); font-size: 14px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); box-shadow: inset 0 0 0 1px rgba(252, 238, 10, .25); }
+body[data-theme=cp] .msg.player.other .bubble { color: #c9fbff; border-left-color: #00f0ff; box-shadow: inset 0 0 0 1px rgba(0, 240, 255, .25); }
+body[data-theme=cp] .msg.engine { color: #00f0ff; }
+body[data-theme=cp] .msg.engine > div { background: rgba(4, 10, 14, .9); border: 1px solid rgba(0, 240, 255, .35); border-radius: 0; font-family: var(--type); font-size: 13px; }
+body[data-theme=cp] .msg.engine > div::before { content: '>> '; color: #ff003c; }
+body[data-theme=cp] .msg.sys { font-family: var(--type); color: #fcee0a; }
+body[data-theme=cp] .scene-line { background: #fcee0a; color: #0a0a0a; font-family: var(--ui); font-weight: 700; text-transform: uppercase; letter-spacing: .14em; font-size: 14px; border: 0; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+body[data-theme=cp] .scene-line .time { color: #3a3500; }
+body[data-theme=cp] .scene-line::before { content: '▲ '; }
+
+/* Bedienelemente */
+body[data-theme=cp] .btn { border-radius: 0; text-transform: uppercase; letter-spacing: .12em; font-weight: 700; font-family: var(--ui); }
+body[data-theme=cp] .btn.primary { background: #fcee0a; color: #0a0a0a; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%); }
+body[data-theme=cp] .btn.primary:hover:not(:disabled) { background: #fff45c; box-shadow: -3px 0 0 #00f0ff, 3px 0 0 #ff003c; }
+body[data-theme=cp] .btn.ghost { border-color: rgba(0, 240, 255, .5); color: #8ff8ff; }
+body[data-theme=cp] .roll-card, body[data-theme=cp] .modal, body[data-theme=cp] .step { background: #0c0a11; border: 1px solid #2a2533; border-radius: 0; position: relative; }
+body[data-theme=cp] .roll-card::before, body[data-theme=cp] .step::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--hazard); }
+body[data-theme=cp] .roll-card { box-shadow: 0 0 0 1px rgba(252, 238, 10, .2), 0 20px 40px rgba(0, 0, 0, .7); }
+body[data-theme=cp] .rc-title { text-transform: uppercase; letter-spacing: .08em; color: #fcee0a; }
+body[data-theme=cp] .rc-reason { font-family: var(--serif); font-style: normal; color: #aaa4b6; }
+body[data-theme=cp] .big-roll { font-family: var(--type); color: #fcee0a; text-shadow: -2px 0 #ff003c, 2px 0 #00f0ff; }
+body[data-theme=cp] .opt { background: rgba(10, 9, 14, .9); border-radius: 0; border: 1px solid #2a2533; border-left: 4px solid #3a3540; font-family: var(--ui); font-size: 17px; font-weight: 600; transition: transform .15s, border-color .15s; }
+body[data-theme=cp] .opt-n { border-radius: 0; background: #fcee0a; color: #0a0a0a; border: 0; font-family: var(--type); }
+body[data-theme=cp] .opt:hover { border-left-color: #fcee0a; transform: translateX(4px); box-shadow: -3px 0 0 #00f0ff; }
+body[data-theme=cp] .opt.needs-roll { border-left-color: #ff003c; background: linear-gradient(90deg, rgba(255, 0, 60, .14), rgba(10, 9, 14, .9) 70%); }
+
+/* Seitenleiste */
+body[data-theme=cp] .side-pane { background: #09080d url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cg fill='none' stroke='%2300f0ff' stroke-opacity='.09' stroke-width='1'%3E%3Cpath d='M0 20h30l10 10h40M60 0v20l10 10v30M120 70h-30l-10 10v40M20 120v-30l10-10h20M90 0v14'/%3E%3C/g%3E%3Cg fill='%2300f0ff' fill-opacity='.18'%3E%3Ccircle cx='80' cy='30' r='2'/%3E%3Ccircle cx='70' cy='60' r='2'/%3E%3Ccircle cx='50' cy='80' r='2'/%3E%3Ccircle cx='90' cy='14' r='2'/%3E%3C/g%3E%3C/svg%3E"); border-left: 1px solid #1d1a24; }
+body[data-theme=cp] .side-pane::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 20%; background: linear-gradient(180deg, transparent, rgba(252, 238, 10, .05), transparent); animation: cp-scan 7s linear infinite; }
+@keyframes cp-scan { from { transform: translateY(-100%); } to { transform: translateY(600%); } }
+body[data-theme=cp] .side-tabs button { font-family: var(--ui); font-weight: 700; text-transform: uppercase; letter-spacing: .12em; font-size: 14px; }
+body[data-theme=cp] .side-tabs button.on { border-bottom-color: #fcee0a; color: #fcee0a; }
+body[data-theme=cp] .stat { background: #0e0c14; border: 1px solid #2a2533; border-radius: 0; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
+body[data-theme=cp] .stat .k { font-family: var(--type); color: #00f0ff; }
+body[data-theme=cp] .stat .v { color: #fcee0a; font-family: var(--type); }
+body[data-theme=cp] .sheet-head h2 { font-family: var(--ui); font-weight: 700; text-transform: uppercase; letter-spacing: .14em; color: #fcee0a; }
+body[data-theme=cp] .role-ability b { color: #00f0ff; }
+body[data-theme=cp] .skill { border-radius: 0; } body[data-theme=cp] .sk-v { color: #fcee0a; font-family: var(--type); }
+body[data-theme=cp] .rb-track, body[data-theme=cp] .rb-track > div { border-radius: 0; }
+body[data-theme=cp] .res-bar.hp .rb-track > div { background: #ff003c; } body[data-theme=cp] .res-bar.luck .rb-track > div { background: #fcee0a; } body[data-theme=cp] .res-bar.san .rb-track > div { background: #c05cff; } body[data-theme=cp] .res-bar.mp .rb-track > div { background: #00f0ff; }
+body[data-theme=cp] input, body[data-theme=cp] select, body[data-theme=cp] textarea { border-radius: 0; background: rgba(5, 4, 8, .92); border-color: #2a2533; font-family: var(--type); font-size: 15px; }
+body[data-theme=cp] input:focus, body[data-theme=cp] textarea:focus, body[data-theme=cp] select:focus { border-color: #fcee0a; box-shadow: 0 0 0 2px rgba(252, 238, 10, .2); }
+body[data-theme=cp] .mobtabs { background: #050407; border-top: 3px solid transparent; border-image: var(--hazard) 3; }
+body[data-theme=cp] .mobtabs button { font-family: var(--ui); font-weight: 700; text-transform: uppercase; }
+body[data-theme=cp] .mobtabs button.on svg { color: #fcee0a; }
+body[data-theme=cp] .chip, body[data-theme=cp] .pm { border-radius: 0; font-family: var(--type); }
+body[data-theme=cp] .party { background: rgba(5, 4, 8, .92); }
+body[data-theme=cp] .toast { background: #0e0c14; color: #f1eee6; border-radius: 0; border-left: 4px solid #fcee0a; }
+body[data-theme=cp] .msg.ooc .ooc-box { border-radius: 0; }
+
+/* Systemwahl und Kampagnenkarte */
+.sys-card.cp .sys-name { font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 20px; letter-spacing: .14em; text-transform: uppercase; color: #fcee0a; text-shadow: -1px 0 #ff003c, 1px 0 #00f0ff; }
+.sys-card.cp.on { border-color: #fcee0a; background: #0c0a11; box-shadow: 0 0 18px rgba(252, 238, 10, .25); }
+.clist .case.cp .case-title { font-family: 'Rajdhani', sans-serif; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+
+/* ---------------------------------------------------------------- Effekte (alle hinter dem Text) */
+/* 1: Neon-Gitterboden, der auf dich zufährt */
+body[data-theme=cp] #fx .fx1 { left: -50%; right: -50%; bottom: -10%; height: 55%; background:
+    linear-gradient(90deg, rgba(0, 240, 255, .35) 1px, transparent 1px) 0 0 / 60px 60px,
+    linear-gradient(0deg, rgba(255, 0, 60, .35) 1px, transparent 1px) 0 0 / 60px 60px;
+  transform: perspective(260px) rotateX(62deg); transform-origin: 50% 100%; -webkit-mask: linear-gradient(transparent, #000 60%); mask: linear-gradient(transparent, #000 60%);
+  animation: cp-grid 2.4s linear infinite; opacity: .55; }
+@keyframes cp-grid { to { background-position: 0 60px, 0 60px; } }
+/* 2: Datenregen an beiden Rändern */
+body[data-theme=cp] #fx .fx2 { left: 6px; top: 0; bottom: 0; width: 18px; overflow: hidden; font: 13px/1.1 'Share Tech Mono', monospace; color: rgba(0, 240, 255, .32); }
+body[data-theme=cp] #fx .fx2::before, body[data-theme=cp] #fx .fx2::after { content: '7F 3A 0C E1 9B 44 D0 2E 5F A8 13 C6 71 0D 8E B2 4F 26 E9 5A 07 C3 98 1B 6E F4 30 AD 52 8C 1F E7 49 B6 02 DA 65 3C 97 F0 28 7B C1 5E 0A 84 D3 36 E2 1D 9F 6A 43 B8 0F'; position: absolute; left: 0; top: 0; width: 18px; word-break: break-all; white-space: normal; animation: cp-rain 16s linear infinite; }
+body[data-theme=cp] #fx .fx2::after { top: -100%; }
+@keyframes cp-rain { from { transform: translateY(0); } to { transform: translateY(100%); } }
+/* 3: Holo-Werbung oben rechts */
+body[data-theme=cp] #fx .fx3 { right: 16px; top: 46%; width: 170px; padding: 10px 10px 12px; border: 1px solid rgba(0, 240, 255, .55); background: linear-gradient(180deg, rgba(0, 240, 255, .14), rgba(0, 240, 255, .03)), repeating-linear-gradient(0deg, rgba(0, 240, 255, .12) 0 1px, transparent 1px 3px); color: #8ff8ff; font: 700 13px/1.1 'Rajdhani', sans-serif; letter-spacing: .08em; text-transform: uppercase; text-align: center; text-shadow: 0 0 8px #00f0ff; opacity: .55; transform: perspective(500px) rotateY(-18deg); animation: cp-holo 5s steps(1) infinite; }
+body[data-theme=cp] #fx .fx3::before { content: 'NEURA·MAX\A ◢ DEIN HIRN, NUR BESSER ◣'; white-space: pre; display: block; }
+body[data-theme=cp] #fx .fx3::after { content: '-30%'; display: block; margin-top: 6px; font-size: 26px; color: #fcee0a; text-shadow: 0 0 10px #fcee0a; }
+@keyframes cp-holo { 0%, 40%, 44%, 76%, 100% { opacity: .4; transform: perspective(500px) rotateY(-18deg); } 42% { opacity: .15; } 78% { opacity: .4; transform: perspective(500px) rotateY(-18deg) translateX(3px) skewX(6deg); } 80% { transform: perspective(500px) rotateY(-18deg); } }
+/* 4: Überwachungsdrohne */
+body[data-theme=cp] #fx .fx4 { left: 0; top: 34px; width: 54px; height: 22px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='22' viewBox='0 0 54 22'%3E%3Cg fill='%23141218' stroke='%23413c4a'%3E%3Crect x='17' y='8' width='20' height='8' rx='2'/%3E%3Cpath d='M4 6h14M36 6h14' stroke-width='2'/%3E%3Cellipse cx='8' cy='5' rx='7' ry='1.5'/%3E%3Cellipse cx='46' cy='5' rx='7' ry='1.5'/%3E%3C/g%3E%3Ccircle cx='27' cy='17' r='2.5' fill='%2300f0ff'/%3E%3C/svg%3E") no-repeat; animation: cp-drone 26s linear infinite; opacity: .8; }
+body[data-theme=cp] #fx .fx4::after { content: ''; position: absolute; left: 25px; top: 9px; width: 5px; height: 5px; border-radius: 50%; background: #ff003c; box-shadow: 0 0 8px #ff003c; animation: wBlink 1s steps(1) infinite; }
+body[data-theme=cp] #fx .fx4::before { content: ''; position: absolute; left: 12px; top: 20px; width: 30px; height: 160px; background: linear-gradient(rgba(0, 240, 255, .18), transparent); clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%); }
+@keyframes cp-drone { 0% { transform: translate(-80px, 0); } 45% { transform: translate(calc(var(--paneW) * .55), 26px); } 55% { transform: translate(calc(var(--paneW) * .55), 26px); } 100% { transform: translate(calc(var(--paneW) + 80px), 8px); } }
+/* 5: Absperrband unten links */
+body[data-theme=cp] #fx .fx5 { left: -40px; bottom: 70px; width: 300px; height: 22px; background: var(--hazard); transform: rotate(-9deg); opacity: .35; box-shadow: 0 4px 14px rgba(0, 0, 0, .6); }
+body[data-theme=cp] #fx .fx5::after { content: 'SPERRZONE  //  SPERRZONE'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 12px 'Rajdhani', sans-serif; letter-spacing: .3em; color: #0a0a0a; background: #fcee0a; margin: 4px 60px; }
+/* 6: Glitch-Streifen, die kurz aufblitzen */
+body[data-theme=cp] #fx .fx6 { inset: 0; background: linear-gradient(180deg, transparent 22%, rgba(0, 240, 255, .16) 22% 23.5%, transparent 23.5% 61%, rgba(255, 0, 60, .14) 61% 62%, transparent 62%); mix-blend-mode: screen; opacity: 0; animation: cp-slices 7s steps(1) infinite; }
+@keyframes cp-slices { 0%, 86%, 100% { opacity: 0; transform: none; } 87% { opacity: 1; transform: translateX(-12px); } 88% { opacity: .6; transform: translate(10px, 30px); } 89% { opacity: 1; transform: translateY(-80px); } 90% { opacity: 0; } }
+/* 7: Zielerfassung unten rechts */
+body[data-theme=cp] #fx .fx7 { right: 26px; bottom: 150px; width: 120px; height: 120px; border-radius: 50%; border: 1px dashed rgba(252, 238, 10, .35); opacity: .6; animation: cp-reticle 18s linear infinite; }
+body[data-theme=cp] #fx .fx7::before { content: ''; position: absolute; inset: 18px; border-radius: 50%; border: 2px solid rgba(252, 238, 10, .3); border-left-color: transparent; border-right-color: transparent; animation: cp-reticle 5s linear infinite reverse; }
+body[data-theme=cp] #fx .fx7::after { content: 'ZIEL ERFASST'; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 10px 'Share Tech Mono', monospace; color: rgba(252, 238, 10, .6); white-space: nowrap; animation: wBlink 2s steps(1) infinite; }
+@keyframes cp-reticle { to { rotate: 360deg; } }
+/* 8: Smog, rote Glut von unten, Randabdunklung */
+body[data-theme=cp] #fx .fx8 { inset: 0; background: radial-gradient(ellipse 80% 40% at 50% 110%, rgba(255, 0, 60, .22), transparent 70%), radial-gradient(ellipse at 50% 40%, transparent 55%, rgba(0, 0, 0, .55)); animation: cp-smog 9s ease-in-out infinite alternate; }
+@keyframes cp-smog { to { opacity: .7; } }
+
+@media (max-width: 900px) {
+  body[data-theme=cp] #fx .fx3, body[data-theme=cp] #fx .fx7, body[data-theme=cp] #fx .fx2 { display: none; }
+  body[data-theme=cp] #fx .fx5 { width: 200px; bottom: 40px; }
+}

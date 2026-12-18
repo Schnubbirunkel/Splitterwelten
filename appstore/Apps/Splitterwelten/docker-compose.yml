@@ -78,11 +78,11 @@ x-casaos:
     de_DE: Solo-Rollenspiel mit KI-Spielleitung und echter Regel-Engine
   description:
     en_US: |
-      Solo roleplaying with an AI game master: horror in the style of Call of Cthulhu and Delta Green, fantasy in the style of The Dark Eye and D&D, neo-noir in the style of Blade Runner. The AI narrates, a real rules engine rolls the dice. Multiplayer with friends via invite link, animated 3D dice, three suggested actions every turn and a music player with Internet Archive and YouTube.
+      Solo roleplaying with an AI game master: horror in the style of Call of Cthulhu and Delta Green, fantasy in the style of The Dark Eye and D&D, neo-noir in the style of Blade Runner, cyberpunk in the style of Cyberpunk RED. The AI narrates, a real rules engine rolls the dice. Multiplayer with friends via invite link, animated 3D dice, three suggested actions every turn and a music player with Internet Archive and YouTube.
 
       Accounts keep your campaigns on the server, so you can continue on any device. Bring your own AI through any OpenAI-compatible API (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude …). As admin you can share one server AI with all users.
     de_DE: |
-      Solo-Rollenspiel mit KI-Spielleitung: Horror im Stil von Cthulhu und Delta Green, Fantasy im Stil von DSA und D&D, Neo-Noir im Stil von Blade Runner. Die KI erzählt, eine echte Regel-Engine würfelt. Mehrspieler mit Freunden per Einladungslink, animierte 3D-Würfel, drei Handlungsoptionen pro Zug und ein Musik-Player mit Internet Archive und YouTube.
+      Solo-Rollenspiel mit KI-Spielleitung: Horror im Stil von Cthulhu und Delta Green, Fantasy im Stil von DSA und D&D, Neo-Noir im Stil von Blade Runner, Cyberpunk im Stil von Cyberpunk RED. Die KI erzählt, eine echte Regel-Engine würfelt. Mehrspieler mit Freunden per Einladungslink, animierte 3D-Würfel, drei Handlungsoptionen pro Zug und ein Musik-Player mit Internet Archive und YouTube.
 
       Mit Konten liegen deine Kampagnen auf dem Server, du spielst auf jedem Gerät weiter. Eigene KI über jede OpenAI-kompatible Schnittstelle (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude …). Als Admin kannst du eine Server-KI für alle freigeben.
   tips:
@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "Write @dm to talk to the AI game master outside the story. It answers out of character and steers the story towards your wishes, which are listed in the journal."
-    de_DE: "Mit @dm sprichst du außerhalb der Geschichte mit der KI-Spielleitung. Sie antwortet außerhalb der Rolle und lenkt die Geschichte zu deinen Wünschen, die im Journal stehen."
+    en_US: "New rule system: Cyberpunk style (stat + skill + d10 vs DV, exploding 10s, ten roles, armor, luck, humanity) with its own animated hazard-yellow neon theme."
+    de_DE: "Neues Regelsystem Cyberpunk-Stil (Attribut + Fertigkeit + W10 gegen SW, explodierende 10, zehn Rollen, Panzerung, Glück, Menschlichkeit) mit eigenem animiertem Theme in Warngelb und Neon."

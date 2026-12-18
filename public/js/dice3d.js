@@ -305,6 +305,7 @@
     if (!r) return [];
     if (r.system === 'br' && Array.isArray(r.rolls)) return r.rolls.map((d, i) => ({ sides: d.n, value: d.v, color: i === 0 ? 'a' : 'b', hit: d.v >= 6 }));
     if (r.kind === 'npcattack') return [{ sides: 20, value: r.d20, color: 'c' }];
+    if (r.system === 'cp' && r.d10) { const out = [{ sides: 10, value: r.d10.d % 10, color: 'a', hit: r.success }]; if (r.d10.extra) out.push({ sides: 10, value: Math.abs(r.d10.extra) % 10, color: r.d10.extra > 0 ? 'b' : 'c' }); if (r.npcD10) out.push({ sides: 10, value: r.npcD10.d % 10, color: 'c' }); return out; }
     if (r.system === 'dsa' && r.dice && r.dice.rolls) return r.dice.rolls.map((v, i) => ({ sides: 20, value: v, hit: r.dice.targets ? v <= r.dice.targets[i] : undefined }));
     if (r.system === 'dnd' && r.dice && r.dice.rolls) return r.dice.rolls.map(v => ({ sides: 20, value: v }));
     const d = r.dice && r.dice.tens ? r.dice : null;

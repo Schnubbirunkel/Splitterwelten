@@ -1,6 +1,6 @@
 # Splitterwelten
 
-**Solo-Rollenspiel mit KI-Spielleitung und echter Regel-Engine: Horror im Stil von *Call of Cthulhu* und *Delta Green*, Fantasy im Stil von *Das Schwarze Auge* und *D&D*, Neo-Noir im Stil von *Blade Runner*. Die KI erzählt, die Engine würfelt.** Mit Konten, damit du auf jedem Gerät weiterspielst, und deiner eigenen KI über jede OpenAI-kompatible Schnittstelle (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude, Mistral …).
+**Solo-Rollenspiel mit KI-Spielleitung und echter Regel-Engine: Horror im Stil von *Call of Cthulhu* und *Delta Green*, Fantasy im Stil von *Das Schwarze Auge* und *D&D*, Neo-Noir im Stil von *Blade Runner* und Cyberpunk im Stil von *Cyberpunk RED*. Die KI erzählt, die Engine würfelt.** Mit Konten, damit du auf jedem Gerät weiterspielst, und deiner eigenen KI über jede OpenAI-kompatible Schnittstelle (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude, Mistral …).
 
 *English version below.*
 
@@ -18,6 +18,7 @@
   - **DSA-Stil (Aventurien-Fantasy):** 3W20-Proben gegen drei Eigenschaften, Fertigkeitswert als Puffer, Qualitätsstufen, Schicksalspunkte zum Neuwürfeln, LeP mit Schmerzstufen, AsP/KaP.
   - **D&D-Stil (5e-Fantasy):** W20 + Modifikator gegen Schwierigkeitsgrad, Vorteil/Nachteil, Übungsbonus, Rettungswürfe, Inspiration, Rüstungsklasse, Stufenaufstieg.
   - **Neo-Noir im Stil von Blade Runner:** Würfelpool aus Eigenschafts- und Fertigkeitswürfel (W6 bis W12), 6+ ist ein Erfolg, 10+ zwei. Proben pushen kostet bei jeder 1 Gesundheit oder Willenskraft. Neon-Theme in Orange und Cyan.
+  - **Cyberpunk im Stil von Cyberpunk RED:** Attribut + Fertigkeit + W10 gegen einen Schwierigkeitswert, die 10 explodiert, die 1 geht nach hinten los. Zehn Rollen, Panzerung (SP), Glück und Menschlichkeit. Theme in Schwarz, Warngelb und Cyan mit Glitches.
 - **Mehrspieler:** Über „Einladen“ in der Kampagne entsteht ein Link. Freunde registrieren sich damit (auch wenn die Registrierung sonst nur mit Einladungscode geht), erstellen eine eigene Figur und spielen mit, bis zu acht Spieler. Die Geschichte erscheint live bei allen, jeder würfelt seine eigenen Proben, und die KI erzählt weiter, wenn alle gehandelt haben. Eingeladene nutzen die KI des Kampagnen-Erstellers. Im Tab „Chat“ sprecht ihr euch untereinander ab, die KI liest dort nicht mit. Mit @Name sprechen sich die Figuren in der Geschichte direkt an: Die KI wartet, bis das Gespräch vorbei ist, und lässt das Gesagte dann einfließen. Der Link lässt sich jederzeit zurückziehen, Mitspieler können entfernt werden.
 - **3D-Würfel** mit Wurfanimation (W4 bis W20) im Farbschema des Regelwerks, abschaltbar.
 - **Eigene Klassen (DSA, D&D):** Klasse oder Profession frei beschreiben, die KI erstellt daraus Werte, Fertigkeiten und Ausrüstung innerhalb der Regeln.
@@ -108,15 +109,15 @@ Aufbau: `public/js/dice.js` (Würfel), `rules.js` (Regel-Engine), `keeper.js` (P
 
 ## Rechtliches
 
-Splitterwelten ist ein Fanprojekt und steht in keiner Verbindung zu Chaosium Inc. (*Call of Cthulhu*), Arc Dream Publishing (*Delta Green*), Ulisses Spiele (*Das Schwarze Auge*), Wizards of the Coast (*Dungeons & Dragons*), Fria Ligan oder Alcon Entertainment (*Blade Runner*). Die Namen sind Marken ihrer Inhaber. Das Projekt enthält keine Regeltexte aus deren Büchern. Die Mechaniken sind eigenständig nachgebaut, alle Beschreibungen sind eigene Texte. Code unter MIT-Lizenz, Schriften unter SIL Open Font License.
+Splitterwelten ist ein Fanprojekt und steht in keiner Verbindung zu Chaosium Inc. (*Call of Cthulhu*), Arc Dream Publishing (*Delta Green*), Ulisses Spiele (*Das Schwarze Auge*), Wizards of the Coast (*Dungeons & Dragons*), Fria Ligan oder Alcon Entertainment (*Blade Runner*), R. Talsorian Games oder CD Projekt (*Cyberpunk*). Die Namen sind Marken ihrer Inhaber. Das Projekt enthält keine Regeltexte aus deren Büchern. Die Mechaniken sind eigenständig nachgebaut, alle Beschreibungen sind eigene Texte. Code unter MIT-Lizenz, Schriften unter SIL Open Font License.
 
 ---
 
 ## English
 
-**Solo roleplaying with an AI game master and a real rules engine: horror in the style of *Call of Cthulhu* and *Delta Green*, fantasy in the style of *The Dark Eye* and *D&D*, neo-noir in the style of *Blade Runner*.** Accounts let you continue on any device. Bring your own AI via any OpenAI-compatible API (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude, Mistral …).
+**Solo roleplaying with an AI game master and a real rules engine: horror in the style of *Call of Cthulhu* and *Delta Green*, fantasy in the style of *The Dark Eye* and *D&D*, neo-noir in the style of *Blade Runner* and cyberpunk in the style of *Cyberpunk RED*.** Accounts let you continue on any device. Bring your own AI via any OpenAI-compatible API (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude, Mistral …).
 
-- Five rules systems, each with its own theme: Cthulhu style, Delta Green style, The Dark Eye style (3d20 checks, quality levels, fate points), D&D 5e style (d20 + modifier vs DC, advantage, proficiency, levels) and Blade Runner style neo-noir (d6–d12 dice pools, pushing).
+- Six rules systems, each with its own theme: Cthulhu style, Delta Green style, The Dark Eye style (3d20 checks, quality levels, fate points), D&D 5e style (d20 + modifier vs DC, advantage, proficiency, levels) Blade Runner style neo-noir (d6–d12 dice pools, pushing) and Cyberpunk RED style (stat + skill + d10 vs DV, exploding 10s, armor SP, luck, humanity).
 - Multiplayer: invite friends with a link; everyone plays their own character, rolls their own checks and sees the story live. The AI continues once everyone has acted.
 - Animated 3D dice, custom classes for The Dark Eye and D&D created by the AI, and a distinct themed look with its own fonts for every rules system.
 - Three suggested actions every turn, or type your own; actions that need a roll are highlighted with the target value.

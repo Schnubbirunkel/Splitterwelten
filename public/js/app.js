@@ -411,17 +411,19 @@
     dsa: ['era.dsa1', 'era.dsa2', 'era.dsa3', 'era.dsa4'],
     dnd: ['era.dnd1', 'era.dnd2', 'era.dnd3', 'era.dnd4'],
     br: ['era.br1', 'era.br2', 'era.br3', 'era.br4'],
+    cp: ['era.cp1', 'era.cp2', 'era.cp3', 'era.cp4'],
   };
-  const TONES = { coc: ['tone.coc1', 'tone.coc2', 'tone.coc3'], dg: ['tone.dg1', 'tone.dg2', 'tone.dg3'], dsa: ['tone.dsa1', 'tone.dsa2', 'tone.dsa3'], dnd: ['tone.dnd1', 'tone.dnd2', 'tone.dnd3'], br: ['tone.br1', 'tone.br2', 'tone.br3'] };
-  const SYSTEM_IDS = ['coc', 'dg', 'br', 'dsa', 'dnd'];
+  const TONES = { coc: ['tone.coc1', 'tone.coc2', 'tone.coc3'], dg: ['tone.dg1', 'tone.dg2', 'tone.dg3'], dsa: ['tone.dsa1', 'tone.dsa2', 'tone.dsa3'], dnd: ['tone.dnd1', 'tone.dnd2', 'tone.dnd3'], br: ['tone.br1', 'tone.br2', 'tone.br3'], cp: ['tone.cp1', 'tone.cp2', 'tone.cp3'] };
+  const SYSTEM_IDS = ['coc', 'dg', 'br', 'cp', 'dsa', 'dnd'];
   const isF = sys => Rules.isFantasy(sys);
-  const defaultAge = sys => (sys === 'coc' ? 30 : sys === 'dg' ? 35 : sys === 'br' ? 32 : 25);
+  const defaultAge = sys => (sys === 'coc' ? 30 : sys === 'dg' ? 35 : sys === 'br' ? 32 : sys === 'cp' ? 28 : 25);
 
   /** Abgeleitete Werte für Assistent und Bogen */
   function derivedList(ch) {
     if (ch.system === 'coc') return [['TP', ch.hp.max], [t('sheet.san'), ch.san.cur], [t('sheet.luck'), ch.luck], ['MP', ch.mp.max], [t('sheet.db'), ch.damageBonus]];
     if (ch.system === 'dg') return [['TP', ch.hp.max], [t('sheet.san'), ch.san.cur], ['BP', ch.san.bp], ['WP', ch.wp.max]];
     if (ch.system === 'br') return [[t('sheet.health'), ch.hp.max], [t('sheet.resolve'), ch.resolve.max]];
+    if (ch.system === 'cp') return [[t('sheet.hpcp'), ch.hp.max], [t('sheet.armor'), ch.armor.sp], [t('sheet.luckpool'), ch.luckPool.max], [t('sheet.humanity'), ch.hum.max]];
     if (ch.system === 'dsa') return [['LeP', ch.hp.max]].concat(ch.ap ? [[ch.ap.kind === 'asp' ? 'AsP' : 'KaP', ch.ap.max]] : []).concat([['SchiP', ch.fate.max], ['AT', ch.skills.attack], ['PA', ch.skills.parry], ['AW', ch.skills.dodge]]);
     return [['HP', ch.hp.max], [lang() === 'de' ? 'RK' : 'AC', ch.ac], ['Init', Rules.signed(Rules.abilityMod(ch.stats.DEX))], [t('sheet.prof'), '+' + Rules.profBonus(ch.level)]];
   }
@@ -434,6 +436,7 @@
   /** Fertigkeitswert als kurzer Text: 45 / FW 7 / +5 */
   function skillValueText(ch, id) {
     const v = ch.skills[id] || 0;
+    if (ch.system === 'cp') { const def = Rules.system('cp').skills.find(x => x[0] === id); return String((def ? ch.stats[def[3]] || 0 : 0) + v); }
     return ch.system === 'dnd' ? Rules.signed(v) : ch.system === 'br' ? Rules.dieLabel(v) : String(v);
   }
 
@@ -460,7 +463,7 @@
     const ownClass = d.system === 'dsa' || d.system === 'dnd';
     const topIds = occ.bonus ? Object.keys(occ.bonus) : occ.skills ? Object.keys(occ.skills) : occ.prof.filter(id => !id.startsWith('save_'));
     const top = topIds.map(k => [Rules.skillLabel(d.system, k, L), ch.skills[k] || 0, k]).sort((a, b) => b[1] - a[1]).slice(0, 8);
-    const heroLabel = d.system === 'br' ? 'new.character' : isF(d.system) ? 'new.hero' : d.system === 'dg' ? 'new.agent' : 'new.investigator';
+    const heroLabel = d.system === 'br' || d.system === 'cp' ? 'new.character' : isF(d.system) ? 'new.hero' : d.system === 'dg' ? 'new.agent' : 'new.investigator';
     app.innerHTML = `${topBar(`<span>${esc(d.join ? t('mp.joinTitle', { title: S.campaign.title }) : t('new.title'))}</span>`)}
     <main class="wizard ${d.join ? 'joining' : ''}">
       <form id="newForm">
@@ -501,7 +504,7 @@
         </section>
         <div class="row end sticky-actions">
           <button type="button" class="btn ghost" id="cancelNew">${esc(t('cancel'))}</button>
-          <button type="submit" class="btn primary big" id="beginBtn">${esc(t(d.join ? 'mp.joinGo' : d.system === 'br' ? 'new.begin' : isF(d.system) ? 'new.beginFantasy' : 'new.begin'))}</button>
+          <button type="submit" class="btn primary big" id="beginBtn">${esc(t(d.join ? 'mp.joinGo' : d.system === 'cp' ? 'new.beginCp' : d.system === 'br' ? 'new.begin' : isF(d.system) ? 'new.beginFantasy' : 'new.begin'))}</button>
         </div>
       </form>
     </main>`;
@@ -1332,7 +1335,7 @@
           case 'sanity':
             if (fantasy) {
               // Fantasy kennt keine Stabilität: Willensprobe statt Stabilitätswurf
-              c.pending.push({ id: uid(), cmd: { cmd: 'check', skill: c.system === 'dsa' ? 'selfcontrol' : 'save_wis', difficulty: 'regular', reason: cmd.source || '' }, state: 'open', who });
+              c.pending.push({ id: uid(), cmd: { cmd: 'check', skill: c.system === 'dsa' ? 'selfcontrol' : c.system === 'cp' ? 'concentration' : c.system === 'br' ? 'insight' : 'save_wis', difficulty: 'regular', reason: cmd.source || '' }, state: 'open', who });
               break;
             }
             c.pending.push({ id: uid(), cmd, state: 'open', who });
@@ -1376,6 +1379,12 @@
           case 'rest': {
             const r = Rules.restSpells(ch);
             if (r.slots || r.ap !== undefined) { const line = tag(restLine(ch, r, L)); engineLines.push(line); logRoll(line); }
+            break;
+          }
+          case 'humanity': {
+            if (ch.system !== 'cp') break;
+            const r = Rules.cpHumanity(ch, cmd.amount);
+            if (!r.error) { const line = tag(`${L === 'de' ? 'Menschlichkeit' : 'Humanity'}${cmd.source ? ' (' + cmd.source + ')' : ''}: −${r.amount} → ${r.after}/${ch.hum.max}${r.effects.length ? ' ⇒ ' + r.effects.map(e => Rules.effectText(e, L).toUpperCase()).join(', ') : ''}`); engineLines.push(line); logRoll(line); }
             break;
           }
           case 'item_add': if (cmd.item && !ch.inventory.includes(cmd.item)) { ch.inventory.push(String(cmd.item).slice(0, 80)); pushMsg('sys', t('sys.item', { x: cmd.item })); } break;
@@ -1452,9 +1461,12 @@
     if (r.kind === 'npcattack') {
       return `<div class="res ${r.hit ? 'bad' : 'ok'}"><span class="big-roll">${r.roll}</span><span>W20 ${r.d20} ${Rules.signed(r.roll - r.d20)} ${L === 'de' ? 'gegen RK' : 'vs AC'} ${r.target} ⇒ <b>${esc(r.hit ? t('roll.hit') : t('roll.miss'))}</b></span>${p.dmgReport ? `<span class="small">${esc(p.dmgReport)}</span>` : ''}</div>`;
     }
-    if (r.system === 'dsa' || r.system === 'dnd' || r.system === 'br') {
+    if (r.system === 'dsa' || r.system === 'dnd' || r.system === 'br' || r.system === 'cp') {
       let f = `<div class="res ${r.success ? 'ok' : 'bad'} lvl-${r.level}">`;
-      if (r.system === 'br') {
+      if (r.system === 'cp') {
+        const d = r.d10; const dtxt = d.crit ? `10 + ${d.extra}` : d.fumble ? `1 − ${-d.extra}` : `${d.d}`;
+        f += `<span class="big-roll">${r.total}</span><span>${L === 'de' ? 'W10' : 'd10'} ${dtxt} + ${r.base}${r.modifier ? ' ' + Rules.signed(r.modifier) : ''}${r.kind === 'defense' ? ` · ${esc(r.npc)}: ${r.npcRoll}` : r.opposed ? '' : ` · ${L === 'de' ? 'SW' : 'DV'} ${r.dv}`} · ${esc(Rules.levelText(r.level, L))}${r.luckSpent ? ` <span class="muted small">(+${r.luckSpent} ${esc(t('sheet.luckpool'))})</span>` : ''}</span>`;
+      } else if (r.system === 'br') {
         f += `<span class="dice3">${r.rolls.map(d => `<span class="dpool ${d.v >= 10 ? 'two' : d.v >= 6 ? 'one' : d.v === 1 ? 'bane' : ''}" title="W${d.n}"><small>W${d.n}</small>${d.v}</span>`).join('')}</span>`;
         f += `<span>${esc(Rules.levelText(r.level, L))} · <b>${r.successes} ${esc(t(r.successes === 1 ? 'roll.success1' : 'roll.successes'))}</b>${r.pushed && r.firstRoll ? ` <span class="muted small">(${esc(t('roll.before'))} ${esc(r.firstRoll)})</span>` : ''}</span>`;
         if (r.pushCost) f += `<span class="small bad-text">${esc(t(r.pushCost.kind === 'hp' ? 'roll.pushHp' : 'roll.pushRes', { n: r.pushCost.amount }))}</span>`;
@@ -1552,13 +1564,14 @@
   function applyAttackDamage(p) {
     const ch = pc(p); const L = narrLang();
     if (p.cmd.cmd !== 'attack' || !p.result) return;
-    if (p.dmgApplied) { ch.hp.cur = p.dmgApplied.before; ch.conditions = p.dmgApplied.conditions; p.dmgApplied = null; p.dmgReport = ''; }
+    if (p.dmgApplied) { ch.hp.cur = p.dmgApplied.before; ch.conditions = p.dmgApplied.conditions; if (ch.armor && p.dmgApplied.armor !== undefined) ch.armor.sp = p.dmgApplied.armor; p.dmgApplied = null; p.dmgReport = ''; }
     if (!p.result.hit || !p.cmd.damage) return;
     const before = { before: ch.hp.cur, conditions: ch.conditions.slice() };
     let amount = String(p.cmd.damage);
     if (p.result.crit && ch.system === 'dnd') amount = amount.replace(/(\d+)d(\d+)/i, (m, n, d) => `${n * 2}d${d}`);
-    const r = Rules.damage(ch, amount, { source: p.cmd.npc, lang: L });
+    const r = Rules.damage(ch, amount, { source: p.cmd.npc, lang: L, armor: ch.system === 'cp', crit: ch.system === 'cp' && p.result.crit });
     if (r.error) return;
+    if (ch.armor) before.armor = r.armor ? r.armor.sp : ch.armor.sp;
     p.dmgApplied = before;
     p.dmgReport = Rules.reportDamage(r, L);
   }
@@ -1773,40 +1786,41 @@
   function renderFantasySheet(el) {
     const c = S.campaign; const ch = viewChar(); const sys = Rules.system(c.system); const L = lang();
     const occ = Rules.occOf(ch);
-    const ed = S.editSheet; const dsa = c.system === 'dsa'; const br = c.system === 'br';
+    const ed = S.editSheet; const dsa = c.system === 'dsa'; const br = c.system === 'br'; const cp = c.system === 'cp';
     const marks = Object.keys(ch.marks || {}).filter(k => ch.marks[k]).length;
     const skillRow = id => {
       const v = ch.skills[id] || 0;
       const def = sys.skills.find(x => x[0] === id);
-      const sub = br ? def[3] : dsa ? (def[4] ? def[4].join('/') : 'W20') : (ch.prof[id] ? t('sheet.proficient') : '');
-      const cls = br ? (v >= 10 ? 'high' : v === 0 ? 'zero' : '') : dsa ? (v >= 10 ? 'high' : v === 0 ? 'zero' : '') : (ch.prof[id] ? 'high' : '');
+      const sub = br || cp ? def[3] + (cp ? ' ' + ch.stats[def[3]] + ' + ' + v : '') : dsa ? (def[4] ? def[4].join('/') : 'W20') : (ch.prof[id] ? t('sheet.proficient') : '');
+      const cls = cp ? (v >= 6 ? 'high' : v === 0 ? 'zero' : '') : br ? (v >= 10 ? 'high' : v === 0 ? 'zero' : '') : dsa ? (v >= 10 ? 'high' : v === 0 ? 'zero' : '') : (ch.prof[id] ? 'high' : '');
       return `<button class="skill ${cls}" data-free="${id}" ${ed ? 'disabled' : ''}>
         <span class="sk-name">${ch.marks && ch.marks[id] ? '<i class="mark" title="' + esc(t('sheet.marked')) + '"></i>' : ''}${esc(Rules.skillLabel(c.system, id, L))}<small class="sk-sub">${esc(sub)}</small></span>
-        ${ed && br ? `<select data-skill="${id}">${[0, 6, 8, 10, 12].map(n => `<option value="${n}" ${n === v ? 'selected' : ''}>${n ? 'W' + n : '–'}</option>`).join('')}</select>` : ed && dsa ? `<input type="number" data-skill="${id}" value="${v}" min="0" max="25">` : ed && !dsa ? `<input type="checkbox" data-prof="${id}" ${ch.prof[id] ? 'checked' : ''} title="${esc(t('sheet.proficient'))}">` : `<span class="sk-v">${esc(skillValueText(ch, id))}</span>`}</button>`;
+        ${ed && cp ? `<input type="number" data-skill="${id}" value="${v}" min="0" max="10">` : ed && br ? `<select data-skill="${id}">${[0, 6, 8, 10, 12].map(n => `<option value="${n}" ${n === v ? 'selected' : ''}>${n ? 'W' + n : '–'}</option>`).join('')}</select>` : ed && dsa ? `<input type="number" data-skill="${id}" value="${v}" min="0" max="25">` : ed && !dsa ? `<input type="checkbox" data-prof="${id}" ${ch.prof[id] ? 'checked' : ''} title="${esc(t('sheet.proficient'))}">` : `<span class="sk-v">${esc(skillValueText(ch, id))}</span>`}</button>`;
     };
-    const combat = br ? ['closecombat', 'firearms', 'mobility'] : dsa ? ['attack', 'parry', 'ranged', 'dodge'] : ['attack_melee', 'attack_ranged', 'spell_attack'];
-    const saves = dsa || br ? [] : sys.skills.filter(x => x[0].startsWith('save_')).map(x => x[0]);
+    const combat = cp ? ['handgun', 'rifle', 'melee', 'brawling', 'evasion'] : br ? ['closecombat', 'firearms', 'mobility'] : dsa ? ['attack', 'parry', 'ranged', 'dodge'] : ['attack_melee', 'attack_ranged', 'spell_attack'];
+    const saves = dsa || br || cp ? [] : sys.skills.filter(x => x[0].startsWith('save_')).map(x => x[0]);
     const talents = sys.skills.map(x => x[0]).filter(id => !combat.includes(id) && !saves.includes(id));
     el.innerHTML = `
       <div class="sheet">
         <div class="sheet-head">
           ${ed ? `<input class="name-edit" id="edName" value="${esc(ch.name)}">` : `<h2>${esc(ch.name || '—')}</h2>`}
-          <p>${esc(occ ? occ[L] : ch.occupation)}${dsa || br ? '' : `, ${esc(t('sheet.level'))} ${ch.level}`} · ${esc(ch.age)}</p>
+          <p>${esc(occ ? occ[L] : ch.occupation)}${dsa || br || cp ? '' : `, ${esc(t('sheet.level'))} ${ch.level}`} · ${esc(ch.age)}</p>
           <button class="btn ghost small" id="editBtn">${esc(ed ? t('sheet.done') : t('sheet.edit'))}</button>
         </div>
-        ${bar(br ? t('sheet.health') : dsa ? t('sheet.lep') : t('sheet.hp'), ch.hp.cur, ch.hp.max, 'hp')}
+        ${bar(cp ? t('sheet.hpcp') : br ? t('sheet.health') : dsa ? t('sheet.lep') : t('sheet.hp'), ch.hp.cur, ch.hp.max, 'hp')}
         ${ch.ap ? bar(t('sheet.' + ch.ap.kind), ch.ap.cur, ch.ap.max, 'mp') : ''}
-        ${br ? bar(t('sheet.resolve'), ch.resolve.cur, ch.resolve.max, 'san') : bar(dsa ? t('sheet.fate') : t('sheet.insp'), ch.fate.cur, ch.fate.max, 'luck')}
+        ${cp ? bar(t('sheet.luckpool'), ch.luckPool.cur, ch.luckPool.max, 'luck') + bar(t('sheet.humanity'), ch.hum.cur, ch.hum.max, 'san') + bar(t('sheet.armor') + ' (SP)', ch.armor.sp, ch.armor.max, 'mp') : br ? bar(t('sheet.resolve'), ch.resolve.cur, ch.resolve.max, 'san') : bar(dsa ? t('sheet.fate') : t('sheet.insp'), ch.fate.cur, ch.fate.max, 'luck')}
         ${ed ? `<div class="grid3 small-inputs">
           <label>${esc(dsa ? 'LeP' : 'HP')}<input type="number" data-res="hp" value="${ch.hp.cur}"></label>
           ${ch.ap ? `<label>${ch.ap.kind === 'asp' ? 'AsP' : 'KaP'}<input type="number" data-res="ap" value="${ch.ap.cur}"></label>` : ''}
-          ${br ? `<label>${esc(t('sheet.resolve'))}<input type="number" data-res="resolve" value="${ch.resolve.cur}"></label>` : `<label>${esc(dsa ? 'SchiP' : t('sheet.insp'))}<input type="number" data-res="fate" value="${ch.fate.cur}"></label>`}
-          ${dsa || br ? '' : `<label>${esc(t('sheet.level'))}<input type="number" data-res="level" value="${ch.level}" min="1" max="20"></label><label>${esc(t('sheet.ac'))}<input type="number" data-res="ac" value="${ch.ac}" min="5" max="30"></label>`}
+          ${cp ? `<label>${esc(t('sheet.luckpool'))}<input type="number" data-res="luckpool" value="${ch.luckPool.cur}"></label><label>${esc(t('sheet.humanity'))}<input type="number" data-res="hum" value="${ch.hum.cur}"></label><label>SP<input type="number" data-res="sp" value="${ch.armor.sp}" min="0" max="25"></label>` : br ? `<label>${esc(t('sheet.resolve'))}<input type="number" data-res="resolve" value="${ch.resolve.cur}"></label>` : `<label>${esc(dsa ? 'SchiP' : t('sheet.insp'))}<input type="number" data-res="fate" value="${ch.fate.cur}"></label>`}
+          ${dsa || br || cp ? '' : `<label>${esc(t('sheet.level'))}<input type="number" data-res="level" value="${ch.level}" min="1" max="20"></label><label>${esc(t('sheet.ac'))}<input type="number" data-res="ac" value="${ch.ac}" min="5" max="30"></label>`}
         </div>` : ''}
         ${br && ch.replicant ? `<p class="muted small">${esc(t('sheet.replicant'))}</p>` : ''}
-        ${dsa || br ? '' : `<p class="muted small">${esc(t('sheet.ac'))} <b>${ch.ac}</b> · ${esc(t('sheet.prof'))} +${Rules.profBonus(ch.level)} · Init ${Rules.signed(Rules.abilityMod(ch.stats.DEX))}</p>`}
+        ${cp && occ && occ.ability ? `<p class="muted small role-ability"><b>${esc(t('sheet.roleAbility'))}:</b> ${esc(occ.ability[L])}</p>` : ''}
+        ${dsa || br || cp ? '' : `<p class="muted small">${esc(t('sheet.ac'))} <b>${ch.ac}</b> · ${esc(t('sheet.prof'))} +${Rules.profBonus(ch.level)} · Init ${Rules.signed(Rules.abilityMod(ch.stats.DEX))}</p>`}
         ${ch.conditions.length ? `<div class="chips">${ch.conditions.map(x => `<span class="chip bad">${esc(I18N.has(L, 'cond.' + x) ? t('cond.' + x) : x)}<button data-uncond="${esc(x)}" aria-label="${esc(t('remove'))}">✕</button></span>`).join('')}</div>` : ''}
-        <h3>${esc(t(dsa || br ? 'sheet.attrs' : 'sheet.abilities'))}</h3>
+        <h3>${esc(t(dsa || br || cp ? 'sheet.attrs' : 'sheet.abilities'))}</h3>
         <div class="stats">${sys.stats.map(k => `<button class="stat" data-free="${k}" title="${esc(sys.statNames[L][k])} – ${esc(t('sheet.clickRoll'))}" ${ed ? 'disabled' : ''}><span class="k">${k}</span>${ed && br ? `<select data-stat="${k}">${[6, 8, 10, 12].map(n => `<option value="${n}" ${n === ch.stats[k] ? 'selected' : ''}>W${n}</option>`).join('')}</select>` : ed ? `<input type="number" data-stat="${k}" value="${ch.stats[k]}">` : `<span class="v">${statValueHtml(ch, k)}</span>`}</button>`).join('')}</div>
         <h3>${esc(t('sheet.talents'))} <span class="muted small">${esc(t('sheet.clickRoll'))}</span></h3>
         <div class="skills combat">${combat.map(skillRow).join('')}</div>
@@ -1832,7 +1846,7 @@
     const num = (v, lo, hi) => Math.max(lo, Math.min(hi, parseInt(v, 10) || 0));
     if ($('#edName')) ch.name = $('#edName').value.trim().slice(0, 60);
     $$('[data-stat]').forEach(i => (ch.stats[i.dataset.stat] = num(i.value, 1, ch.system === 'coc' ? 99 : isF(ch.system) ? 25 : 18)));
-    $$('[data-skill]').forEach(i => (ch.skills[i.dataset.skill] = num(i.value, 0, ch.system === 'dsa' ? 25 : ch.system === 'br' ? 12 : 99)));
+    $$('[data-skill]').forEach(i => (ch.skills[i.dataset.skill] = num(i.value, 0, ch.system === 'dsa' ? 25 : ch.system === 'br' ? 12 : ch.system === 'cp' ? 10 : 99)));
     $$('[data-prof]').forEach(i => { if (i.checked) ch.prof[i.dataset.prof] = true; else delete ch.prof[i.dataset.prof]; });
     $$('[data-res=level]').forEach(i => (ch.level = num(i.value, 1, 20)));
     $$('[data-res=ac]').forEach(i => { const v = num(i.value, 5, 30); if (v !== ch.ac) ch.acOverride = v; });
@@ -1848,6 +1862,9 @@
       if (k === 'ap' && ch.ap) ch.ap.cur = num(i.value, 0, ch.ap.max);
       if (k === 'fate' && ch.fate) ch.fate.cur = num(i.value, 0, ch.fate.max);
       if (k === 'resolve' && ch.resolve) ch.resolve.cur = num(i.value, 0, ch.resolve.max);
+      if (k === 'luckpool' && ch.luckPool) ch.luckPool.cur = num(i.value, 0, ch.luckPool.max);
+      if (k === 'hum' && ch.hum) ch.hum.cur = num(i.value, 0, ch.hum.max);
+      if (k === 'sp' && ch.armor) { ch.armor.sp = num(i.value, 0, 25); ch.armor.max = Math.max(ch.armor.max, ch.armor.sp); }
       if (k === 'hp' && ch.system === 'dsa') ch.hp.cur = Math.max(-ch.stats.KO, Math.min(ch.hp.max, parseInt(i.value, 10) || 0));
     });
     if (S.campaign.title === '' && ch.name) S.campaign.title = ch.name;

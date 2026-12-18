@@ -1,5 +1,6 @@
-- @dm: Schreib @dm (oder tipp auf den neuen @DM-Knopf über dem Eingabefeld), um außerhalb der Geschichte mit der KI-Spielleitung zu sprechen. Zum Beispiel: „@dm Bitte bau bald einen Drachen ein“ oder „@dm Wie funktioniert Vorteil?“.
-- Die Spielleitung antwortet kurz und erkennbar außerhalb der Geschichte, erzählt dabei nicht weiter und würfelt nichts. Die Handlungsvorschläge bleiben stehen, @dm geht auch während einer offenen Probe.
-- Deine Wünsche merkt sich die KI dauerhaft und lenkt die Geschichte in den nächsten Szenen dorthin. Du siehst sie im Journal unter „Wünsche an die Spielleitung“ und kannst sie dort wieder löschen.
-- Im Mehrspieler kann jeder @dm schreiben, die Wünsche stehen mit Namen im Journal.
-- Kleinigkeit: Der Anmelde-Knopf wird beim Drüberfahren nicht mehr rot.
+- Neues Regelsystem „Cyberpunk-Stil (2040er)“ im Stil von Cyberpunk RED: Attribut + Fertigkeit + W10 gegen einen Schwierigkeitswert (SW 9 bis 21). Eine 10 explodiert und bringt noch einen W10 dazu, eine 1 geht nach hinten los und zieht einen W10 ab.
+- Zehn Attribute (INT, REF, GES, TECH, COOL, WILLE, GLÜCK, BEW, KÖRPER, EMP) und zehn Rollen: Solo, Netrunner, Techie, Medtech, Media, Rockerboy, Nomade, Fixer, Exec und Lawman, jeweils mit Rollenfähigkeit, passenden Fertigkeiten und Ausrüstung.
+- Panzerung (SP) schluckt Schaden und nutzt sich bei Treffern ab. Glückspunkte retten knapp misslungene Proben. Cyberware und Grausamkeit kosten Menschlichkeit, bei 0 droht Cyberpsychose. Unter halben Trefferpunkten bist du schwer verwundet (−2).
+- Gegner greifen mit eigenem Wurf an, du weichst aus. Die KI-Spielleitung erzählt Jobs von Fixern, Netrunning, Konzerne und Gangs in einer eigenen Stadt.
+- Eigenes Theme in Schwarz, Warngelb, Cyan und Signalrot: Gefahrenstreifen, Neon-Gitterboden, Datenregen, flackernde Holo-Werbung, Überwachungsdrohne, Zielerfassung und Glitch-Effekte. Neuer Text erscheint mit einem Glitch.
+- Auf der Startseite treibt jetzt ein sechster Splitter mit der Cyberpunk-Welt.

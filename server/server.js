@@ -389,7 +389,7 @@ route('PUT', '/api/settings', {}, (req, res, body, user) => {
 // ----- Kampagnen
 const newId = () => crypto.randomBytes(9).toString('base64url');
 
-const SYSTEMS = ['coc', 'dg', 'dsa', 'dnd', 'br'];
+const SYSTEMS = ['coc', 'dg', 'dsa', 'dnd', 'br', 'cp'];
 const MAX_MEMBERS = 7;
 
 /** Zugriff auf eine Kampagne: 'owner', 'member' oder null */

@@ -394,7 +394,7 @@
   function profBonus(level) { return 2 + Math.floor(((level || 1) - 1) / 4); }
   function signed(n) { return (n >= 0 ? '+' : '−') + Math.abs(n); }
   /** Nicht-Prozent-Systeme (eigene Würfelmechanik): DSA, D&D, Neo-Noir */
-  function isFantasy(sysId) { return sysId === 'dsa' || sysId === 'dnd' || sysId === 'br'; }
+  function isFantasy(sysId) { return sysId === 'dsa' || sysId === 'dnd' || sysId === 'br' || sysId === 'cp'; }
 
   function dndSkillValue(ch, id) {
     const s = DND_SKILLS.find(x => x[0] === id); if (!s) return 0;
@@ -408,6 +408,7 @@
 
   function fantasyDerive(ch) {
     if (ch.system === 'br') return brDerive(ch);
+    if (ch.system === 'cp') return cpDerive(ch);
     const s = ch.stats;
     if (ch.system === 'dsa') {
       ch.hp.max = 5 + s.KO * 2;
@@ -430,6 +431,7 @@
 
   function fantasyRollStats(sysId) {
     const s = {};
+    if (sysId === 'cp') return cpRollStats();
     if (sysId === 'br') { const v = [12, 10, 8, 6].sort(() => Math.random() - 0.5); SYSTEMS.br.stats.forEach((k, i) => (s[k] = v[i])); return s; }
     if (sysId === 'dsa') {
       for (const k of SYSTEMS.dsa.stats) s[k] = 9 + Dice.die(4) + Dice.die(2) - 1; // 10–14
@@ -508,6 +510,7 @@
 
   function fantasyCreate(sysId, opts) {
     if (sysId === 'br') return brCreate(opts);
+    if (sysId === 'cp') return cpCreate(opts);
     const sys = system(sysId);
     const occ = (opts.occupation === 'custom' && opts.customOcc) || sys.occupations.find(o => o.id === opts.occupation) || sys.occupations[0];
     let stats = opts.stats ? Object.assign({}, opts.stats) : opts.rawStats ? Object.assign({}, opts.rawStats) : fantasyRollStats(sysId);
@@ -547,10 +550,13 @@
     STR: ['str', 'strength', 'staerke', 'starke', 'st'], DEX: ['dex', 'dexterity', 'geschicklichkeit', 'ge'], CON: ['con', 'constitution', 'konstitution', 'ko'],
     INT: ['int', 'intelligence', 'intelligenz'], WIS: ['wis', 'wisdom', 'weisheit', 'wei'], CHA: ['cha', 'charisma', 'ch'],
     AGI: ['agi', 'agility', 'geschick', 'geschicklichkeit', 'gewandtheit', 'dex'], EMP: ['emp', 'empathy', 'empathie', 'einfuehlung'],
+    REF: ['ref', 'reflexe', 'reflexes', 'reflex', 'reaktion'], TECH: ['tech', 'technik', 'technique'], COOL: ['cool', 'coolness', 'nerven'], WILL: ['will', 'wille', 'willpower', 'willenskraft'],
+    LUCK: ['luck', 'glueck', 'gluck'], MOVE: ['move', 'bewegung', 'tempo'], BODY: ['body', 'koerper', 'korper', 'koerperkraft', 'staerke', 'strength'],
   };
   const FANTASY_SKILL_ALIASES = {
     dsa: { attack: ['attacke', 'at', 'nahkampf', 'melee', 'schwert', 'kampf', 'angriff'], parry: ['pa', 'parieren', 'abwehr'], ranged: ['fk', 'bogen', 'armbrust', 'schiessen', 'werfen'], dodge: ['aw', 'ausweichen'], spellcasting: ['zauber', 'zauberei', 'magie', 'spell'], liturgy: ['liturgie', 'gebet', 'wunder'], perception: ['wahrnehmung', 'sinne', 'spot', 'search', 'suchen'], healing: ['heilkunde', 'erstehilfe', 'medizin'] },
     br: { closecombat: ['nahkampf', 'melee', 'faustkampf', 'handgemenge', 'angriff', 'kampf'], firearms: ['schiessen', 'pistole', 'blaster', 'shoot', 'waffe'], observation: ['wahrnehmung', 'suchen', 'perception', 'spot', 'search', 'untersuchen'], insight: ['empathie', 'voightkampff', 'vk', 'motiv'], mobility: ['ausweichen', 'dodge', 'klettern', 'springen', 'athletik'], tech: ['hacken', 'computer', 'elektronik'], driving: ['fahren', 'fliegen', 'spinner', 'pilot'], manipulation: ['ueberreden', 'ueberzeugen', 'luegen', 'persuade', 'einschuechtern'], medicalaid: ['heilkunde', 'medizin', 'ersthilfe'] },
+    cp: { handgun: ['pistole', 'schiessen', 'schusswaffe', 'shoot', 'revolver', 'smartgun'], rifle: ['gewehr', 'schrotflinte', 'sturmgewehr', 'shotgun', 'rifle'], brawling: ['faustkampf', 'schlagen', 'pruegeln', 'handgemenge', 'unbewaffnet'], melee: ['nahkampf', 'messer', 'klinge', 'katana', 'mantisklingen'], evasion: ['ausweichen', 'dodge'], electronics: ['hacken', 'sicherheit', 'schloss', 'elektronik'], netrunning: ['netz', 'cyberdeck', 'hack', 'hacking', 'eindringen'], firstaid: ['heilen', 'medizin', 'erstehilfe', 'medtech'], humanperception: ['empathie', 'luegen', 'durchschauen', 'motiv'], interrogation: ['einschuechtern', 'verhoer', 'drohen'], drive: ['fahren', 'steuern', 'motorrad', 'auto', 'pilot', 'fliegen'], perception: ['suchen', 'spot', 'search', 'beobachten', 'untersuchen'], streetwise: ['strasse', 'kontakte', 'szene'] },
     dnd: { attack_melee: ['angriff', 'nahkampf', 'attack', 'melee', 'schwert'], attack_ranged: ['fernkampf', 'ranged', 'bogen', 'schuss'], spell_attack: ['zauber', 'spell', 'zauberangriff'], perception: ['spot', 'search', 'suchen'], investigation: ['untersuchen', 'durchsuchen'] },
   };
 
@@ -572,6 +578,7 @@
       const al = (FANTASY_STAT_ALIASES[st] || []).concat([norm(sys.statNames.de[st]), norm(sys.statNames.en[st])]);
       if (n === norm(st) || al.includes(n) || al.some(a => a.length > 3 && (n === a + 'probe' || n === a + 'check' || n === a + 'swurf'))) {
         if (ch.system === 'dsa' || ch.system === 'br') return { kind: 'stat', id: st, value: ch.stats[st], label: sys.statNames[lang][st] };
+        if (ch.system === 'cp') return { kind: 'stat', id: st, value: ch.stats[st] * 2, label: sys.statNames[lang][st] + ' ×2' };
         return { kind: 'stat', id: st, value: abilityMod(ch.stats[st]), label: sys.statNames[lang][st] };
       }
     }
@@ -595,6 +602,7 @@
     if (!ref) return '';
     extra = extra || {};
     if (ch.system === 'br') return brValueText(ch, ref, difficulty, extra);
+    if (ch.system === 'cp') return cpValueText(ch, ref, difficulty, extra);
     if (ch.system === 'dsa') {
       const mod = extra.modifier !== undefined ? extra.modifier | 0 : (DSA_MODS[difficulty] || 0);
       const m = mod ? ` ${signed(mod)}` : '';
@@ -666,6 +674,7 @@
 
   function fantasyOpposed(ch, spec, lang) {
     if (ch.system === 'br') return brOpposed(ch, spec, lang);
+    if (ch.system === 'cp') return cpOpposed(ch, spec, lang);
     const mine = check(ch, { name: spec.name, ref: spec.ref, bonus: spec.bonus, penalty: spec.penalty, difficulty: 'regular' }, lang);
     if (mine.error) return mine;
     let npc, winner;
@@ -694,6 +703,7 @@
       const hit = d === 20 || (d !== 1 && total >= ch.ac);
       return { system: 'dnd', kind: 'npcattack', npc: spec.npc || 'NSC', d20: d, roll: total, target: ch.ac, hit, crit: d === 20, level: hit ? 'fail' : 'regular', success: !hit };
     }
+    if (ch.system === 'cp') return cpNpcAttack(ch, spec, lang);
     const prefer = ch.system === 'dsa' ? ['parry', 'dodge'] : ch.system === 'br' ? ['mobility', 'closecombat'] : ['dodge'];
     let ref = null;
     for (const id of prefer) { const r = resolve(ch, id, lang); if (r && (!ref || r.value > ref.value)) ref = r; }
@@ -702,6 +712,7 @@
   }
 
   function fantasyDamageEffects(ch, amt, before) {
+    if (ch.system === 'cp') return cpDamageEffects(ch, amt, before);
     const effects = [];
     if (ch.system === 'br') {
       ch.hp.cur = Math.max(0, before - amt);
@@ -730,6 +741,7 @@
 
   function fantasyImprove(ch) {
     if (ch.system === 'br') return brImprove(ch);
+    if (ch.system === 'cp') return cpImprove(ch);
     const results = [];
     if (ch.system === 'dsa') {
       for (const id of Object.keys(ch.marks)) {
@@ -758,6 +770,7 @@
   function fantasyReport(res, lang) {
     const de = lang !== 'en';
     if (res.system === 'br') return brReport(res, lang);
+    if (res.system === 'cp') return cpReport(res, lang);
     if (res.kind === 'npcattack') {
       return de ? `${res.npc} greift an: W20 ${res.d20} → ${res.roll} gegen RK ${res.target} ⇒ ${res.hit ? (res.crit ? 'KRITISCHER TREFFER' : 'TREFFER') : 'VERFEHLT'}`
         : `${res.npc} attacks: d20 ${res.d20} → ${res.roll} vs AC ${res.target} ⇒ ${res.hit ? (res.crit ? 'CRITICAL HIT' : 'HIT') : 'MISS'}`;
@@ -784,6 +797,7 @@
 
   function fantasySummary(ch, lang) {
     if (ch.system === 'br') return brSummary(ch, lang);
+    if (ch.system === 'cp') return cpSummary(ch, lang);
     const sys = system(ch.system); const de = lang !== 'en';
     const occ = occOf(ch);
     const lines = [`Name: ${ch.name || '?'} – ${occ ? occ[de ? 'de' : 'en'] : ch.occupation}${ch.system === 'dnd' ? ', ' + (de ? 'Stufe ' : 'level ') + ch.level : ''}, ${ch.age}`];
@@ -973,6 +987,220 @@
     return Object.assign(mine, { opposed: true, npc, winner, success: winner === 'player' });
   }
 
+
+  // ================================================================ Cyberpunk-Stil
+  // 'cp' – Attribut + Fertigkeit + W10 gegen einen Schwierigkeitswert (SW). Eine 10 explodiert (noch ein W10 dazu),
+  // eine 1 implodiert (ein W10 wird abgezogen). Glückspunkte können Würfe nachträglich erhöhen.
+  const CP_SKILLS = [
+    ['athletics', 'Athletics', 'Athletik', 'DEX'],
+    ['brawling', 'Brawling', 'Faustkampf', 'DEX'],
+    ['melee', 'Melee Weapon', 'Nahkampfwaffe', 'DEX'],
+    ['evasion', 'Evasion', 'Ausweichen', 'DEX'],
+    ['stealth', 'Stealth', 'Heimlichkeit', 'DEX'],
+    ['handgun', 'Handgun', 'Pistole', 'REF'],
+    ['rifle', 'Shoulder Arms', 'Gewehr & Schrotflinte', 'REF'],
+    ['drive', 'Drive Vehicle', 'Fahren', 'REF'],
+    ['perception', 'Perception', 'Wahrnehmung', 'INT'],
+    ['education', 'Education', 'Bildung', 'INT'],
+    ['localexpert', 'Local Expert', 'Ortskenntnis', 'INT'],
+    ['netrunning', 'Netrunning', 'Netrunning', 'INT'],
+    ['deduction', 'Deduction', 'Kombinieren', 'INT'],
+    ['conversation', 'Conversation', 'Gespräch', 'EMP'],
+    ['humanperception', 'Human Perception', 'Menschenkenntnis', 'EMP'],
+    ['persuasion', 'Persuasion', 'Überreden', 'COOL'],
+    ['streetwise', 'Streetwise', 'Straßenwissen', 'COOL'],
+    ['interrogation', 'Interrogation', 'Verhör & Einschüchtern', 'COOL'],
+    ['trading', 'Trading', 'Handeln', 'COOL'],
+    ['basictech', 'Basic Tech', 'Technik', 'TECH'],
+    ['electronics', 'Electronics & Security', 'Elektronik & Sicherheit', 'TECH'],
+    ['cybertech', 'Cybertech', 'Cybertechnik', 'TECH'],
+    ['firstaid', 'First Aid', 'Erste Hilfe', 'TECH'],
+    ['concentration', 'Concentration', 'Konzentration', 'WILL'],
+    ['endurance', 'Endurance', 'Durchhalten', 'WILL'],
+  ];
+  const CP_BASIC = { athletics: 2, brawling: 2, evasion: 2, stealth: 2, perception: 2, education: 2, localexpert: 2, conversation: 2, humanperception: 2, persuasion: 2, concentration: 2, firstaid: 2 };
+  // Rollen: Schwerpunkt-Attribute (+2), Fertigkeiten, Rüstung (SP), Rollenfähigkeit, Ausrüstung
+  const CP_OCCUPATIONS = [
+    { id: 'solo', en: 'Solo (gun for hire)', de: 'Solo (Söldner/in)', focus: ['REF', 'BODY', 'DEX'], sp: 11, skills: { handgun: 6, rifle: 6, evasion: 6, brawling: 4, melee: 4, perception: 4, athletics: 4 },
+      ability: { de: 'Kampfgespür: im Kampf schneller und aufmerksamer als andere', en: 'Combat awareness: faster and sharper than others in a fight' }, equipment: ['Schwere Pistole', 'Sturmgewehr', 'Panzerjacke (SP 11)', 'Kampfmesser'] },
+    { id: 'netrunner', en: 'Netrunner (hacker)', de: 'Netrunner (Hacker/in)', focus: ['INT', 'TECH', 'REF'], sp: 7, skills: { netrunning: 7, electronics: 6, basictech: 4, education: 4, handgun: 4, stealth: 4, cybertech: 3 },
+      ability: { de: 'Interface: dringt mit dem Cyberdeck in Netzwerke und Systeme ein', en: 'Interface: breaks into networks and systems with a cyberdeck' }, equipment: ['Cyberdeck', 'Neuralport', 'Leichte Pistole', 'Leichte Panzerjacke (SP 7)'] },
+    { id: 'techie', en: 'Techie (engineer)', de: 'Techie (Bastler/in)', focus: ['TECH', 'INT', 'DEX'], sp: 7, skills: { basictech: 7, electronics: 6, cybertech: 5, rifle: 4, trading: 4, perception: 4, deduction: 3 },
+      ability: { de: 'Erfinder: repariert, verbessert und baut Geräte aus Schrott', en: 'Maker: repairs, upgrades and builds gear from scrap' }, equipment: ['Werkzeugkoffer', 'Schrotflinte', 'Schweißbrenner', 'Leichte Panzerjacke (SP 7)'] },
+    { id: 'medtech', en: 'Medtech (street doc)', de: 'Medtech (Straßenärzt/in)', focus: ['TECH', 'INT', 'COOL'], sp: 7, skills: { firstaid: 7, cybertech: 5, education: 5, humanperception: 4, handgun: 4, concentration: 4, deduction: 3 },
+      ability: { de: 'Medizin: stabilisiert Sterbende, operiert und installiert Cyberware', en: 'Medicine: stabilises the dying, operates and installs cyberware' }, equipment: ['Medkit', 'Trauma-Spray', 'Leichte Pistole', 'Leichte Panzerjacke (SP 7)'] },
+    { id: 'media', en: 'Media (journalist)', de: 'Media (Reporter/in)', focus: ['INT', 'COOL', 'EMP'], sp: 7, skills: { conversation: 6, humanperception: 6, persuasion: 5, deduction: 5, streetwise: 4, education: 4, handgun: 3 },
+      ability: { de: 'Glaubwürdigkeit: bringt Geschichten an die Öffentlichkeit, die Konzerne fürchten', en: 'Credibility: gets stories out that corporations fear' }, equipment: ['Kamera-Drohne', 'Agent (Smartphone)', 'Leichte Pistole', 'Leichte Panzerjacke (SP 7)'] },
+    { id: 'rocker', en: 'Rockerboy (rebel artist)', de: 'Rockerboy (Rebell/in mit Gitarre)', focus: ['COOL', 'EMP', 'DEX'], sp: 7, skills: { persuasion: 7, conversation: 5, streetwise: 5, brawling: 4, humanperception: 4, handgun: 4, athletics: 3 },
+      ability: { de: 'Charismatischer Einfluss: Fans und Menge folgen dir', en: 'Charismatic impact: fans and crowds follow you' }, equipment: ['Gitarre mit Verstärker', 'Schwere Pistole', 'Lederjacke mit Panzerung (SP 7)'] },
+    { id: 'nomad', en: 'Nomad (road clan)', de: 'Nomade/Nomadin (Straßenclan)', focus: ['REF', 'BODY', 'TECH'], sp: 11, skills: { drive: 7, rifle: 5, basictech: 5, brawling: 4, athletics: 4, endurance: 4, perception: 4 },
+      ability: { de: 'Familie: ein Clan, der Fahrzeuge, Waffen und Hilfe stellt', en: 'Family: a clan that provides vehicles, guns and help' }, equipment: ['Gepanzerter Pick-up', 'Schrotflinte', 'Panzerjacke (SP 11)', 'Werkzeug'] },
+    { id: 'fixer', en: 'Fixer (dealmaker)', de: 'Fixer (Vermittler/in)', focus: ['COOL', 'INT', 'EMP'], sp: 7, skills: { trading: 7, streetwise: 6, persuasion: 5, humanperception: 4, handgun: 4, localexpert: 4, conversation: 3 },
+      ability: { de: 'Beziehungen: besorgt fast alles und kennt fast jeden', en: 'Operator: can get almost anything and knows almost everyone' }, equipment: ['Agent (Smartphone)', 'Schwere Pistole', 'Leichte Panzerjacke (SP 7)', '500 Eddies'] },
+    { id: 'exec', en: 'Exec (corporate)', de: 'Exec (Konzernmanager/in)', focus: ['INT', 'COOL', 'EMP'], sp: 7, skills: { persuasion: 6, education: 6, humanperception: 5, trading: 5, conversation: 4, handgun: 3, deduction: 3 },
+      ability: { de: 'Teamwork: ein Konzernteam und Firmenmittel im Rücken', en: 'Teamwork: a corporate team and company resources behind you' }, equipment: ['Maßanzug mit Panzerung (SP 7)', 'Leichte Pistole', 'Firmen-Agent', 'Konzernausweis'] },
+    { id: 'lawman', en: 'Lawman (cop)', de: 'Lawman (Polizist/in)', focus: ['REF', 'COOL', 'BODY'], sp: 11, skills: { handgun: 6, interrogation: 6, perception: 5, rifle: 4, drive: 4, deduction: 4, brawling: 3 },
+      ability: { de: 'Verstärkung: kann Kolleginnen und Kollegen rufen', en: 'Backup: can call in fellow officers' }, equipment: ['Dienstpistole', 'Schrotflinte', 'Panzerjacke (SP 11)', 'Dienstmarke', 'Handschellen'] },
+  ];
+  const CP_DV = { veryeasy: 9, easy: 13, regular: 15, hard: 17, veryhard: 21 };
+
+  function cpDerive(ch) {
+    const s = ch.stats;
+    ch.hp.max = 10 + 5 * Math.ceil(((s.BODY || 5) + (s.WILL || 5)) / 2);
+    ch.hp.cur = Math.min(ch.hp.cur, ch.hp.max);
+    ch.luckPool = ch.luckPool || { cur: s.LUCK || 5, max: s.LUCK || 5 };
+    ch.luckPool.max = s.LUCK || 5; ch.luckPool.cur = Math.min(ch.luckPool.cur, ch.luckPool.max);
+    ch.hum = ch.hum || { cur: (s.EMP || 5) * 10, max: (s.EMP || 5) * 10 };
+    ch.armor = ch.armor || { sp: 7, max: 7 };
+    ch.fate = ch.fate || { cur: 0, max: 0 };
+    return ch;
+  }
+  function cpRollStats() {
+    const s = {}; for (const k of SYSTEMS.cp.stats) s[k] = 3 + Dice.die(3); // 4–6
+    return s;
+  }
+  function cpCreate(opts) {
+    const occ = CP_OCCUPATIONS.find(o => o.id === opts.occupation) || CP_OCCUPATIONS[0];
+    const stats = opts.stats ? Object.assign({}, opts.stats) : Object.assign({}, opts.rawStats || cpRollStats());
+    if (!opts.stats) for (const k of occ.focus) stats[k] = Math.min(8, (stats[k] || 5) + 2);
+    const skills = {}; for (const [id] of CP_SKILLS) skills[id] = CP_BASIC[id] || 0;
+    for (const [k, v] of Object.entries(occ.skills)) skills[k] = Math.max(skills[k], v);
+    const ch = { system: 'cp', name: opts.name || '', occupation: occ.id, age: opts.age || 28, stats, skills, hp: { cur: 0, max: 0 }, marks: {}, conditions: [], inventory: (occ.equipment || []).slice(), notes: '',
+      armor: { sp: occ.sp, max: occ.sp } };
+    cpDerive(ch);
+    ch.hp.cur = ch.hp.max;
+    return ch;
+  }
+  function cpBase(ch, ref) {
+    if (ref.kind === 'stat') return ref.value; // bereits doppelt
+    const def = CP_SKILLS.find(x => x[0] === ref.id);
+    return (def ? ch.stats[def[3]] || 0 : 0) + (ch.skills[ref.id] || 0);
+  }
+  /** Ein W10 mit kritischer 10 (+W10) bzw. 1 (−W10) */
+  function cpD10() {
+    const d = Dice.die(10);
+    if (d === 10) { const x = Dice.die(10); return { d, extra: x, value: d + x, crit: true }; }
+    if (d === 1) { const x = Dice.die(10); return { d, extra: -x, value: d - x, fumble: true }; }
+    return { d, extra: 0, value: d };
+  }
+  function cpMod(ch, spec) {
+    let m = (spec.modifier !== undefined ? spec.modifier | 0 : 0) + ((spec.bonus | 0) > 0 ? 2 : 0) - ((spec.penalty | 0) > 0 ? 2 : 0);
+    if (hasCondition(ch, 'seriously_wounded')) m -= 2;
+    return m;
+  }
+  function cpCheck(ch, ref, spec) {
+    const diff = spec.difficulty in CP_DV ? spec.difficulty : 'regular';
+    const dv = spec.dv ? Math.max(5, Math.min(40, spec.dv | 0)) : spec.dc ? Math.max(5, Math.min(40, spec.dc | 0)) : CP_DV[diff];
+    const base = cpBase(ch, ref); const mod = cpMod(ch, spec);
+    const r = cpD10();
+    const total = base + mod + r.value;
+    const success = total >= dv;
+    const level = r.crit && success ? 'crit' : r.fumble && !success ? 'fumble' : success ? 'regular' : 'fail';
+    const res = { system: 'cp', ref, base, modifier: mod, difficulty: diff, dv, target: dv, d10: r, roll: total, total, level, success,
+      canPush: false, pushed: false, canReroll: false, luckCost: 0, canLuck: false };
+    if (!success && !r.fumble && ch.luckPool) { res.luckCost = dv - total; res.canLuck = res.luckCost > 0 && res.luckCost <= ch.luckPool.cur; }
+    if (success && ref.kind === 'skill') ch.marks[ref.id] = true;
+    return res;
+  }
+  function cpValueText(ch, ref, difficulty, extra) {
+    extra = extra || {};
+    const dv = extra.dv ? extra.dv | 0 : extra.dc ? extra.dc | 0 : CP_DV[difficulty] || 15;
+    const mod = cpMod(ch, extra);
+    return `${cpBase(ch, ref) + mod} + W10 · SW ${dv}`;
+  }
+  function cpOpposed(ch, spec, lang) {
+    const mine = check(ch, { name: spec.name, ref: spec.ref, bonus: spec.bonus, penalty: spec.penalty, difficulty: 'regular', dv: 1 }, lang);
+    if (mine.error) return mine;
+    const nv = Math.max(0, Math.min(20, spec.npcValue | 0 || 10));
+    const r = cpD10();
+    const npc = { name: spec.npcName || 'NSC', skill: spec.vs || '', value: nv, roll: nv + r.value, d10: r, level: r.crit ? 'crit' : r.fumble ? 'fumble' : 'regular' };
+    // Gleichstand: der Verteidiger gewinnt
+    const winner = mine.total > npc.roll ? 'player' : 'npc';
+    mine.canLuck = false; mine.success = winner === 'player';
+    mine.level = mine.success ? (mine.d10.crit ? 'crit' : 'regular') : (mine.d10.fumble ? 'fumble' : 'fail');
+    return Object.assign(mine, { opposed: true, npc, winner });
+  }
+  /** Gegner greift an: Angriffswurf des Gegners (Wert + W10) gegen Ausweichen der Spielfigur (GES + Ausweichen + W10) */
+  function cpNpcAttack(ch, spec, lang) {
+    const de = lang !== 'en';
+    const bonus = Math.max(0, Math.min(20, spec.bonus | 0 || 12));
+    const a = cpD10();
+    const atk = bonus + a.value;
+    const ref = { kind: 'skill', id: 'evasion', value: ch.skills.evasion || 0, label: skillLabel('cp', 'evasion', lang) };
+    const r = cpCheck(ch, ref, { dv: atk + 1 });
+    r.dv = atk + 1; r.target = atk;
+    r.canLuck = false;
+    return Object.assign(r, { kind: 'defense', npc: spec.npc || (de ? 'Gegner' : 'Enemy'), npcRoll: atk, npcD10: a, hit: !r.success, crit: a.crit });
+  }
+  function cpDamageEffects(ch, amt, before) {
+    const effects = [];
+    ch.hp.cur = Math.max(0, before - amt);
+    removeCondition(ch, 'seriously_wounded');
+    if (ch.hp.cur === 0 && amt - before >= ch.hp.max) { effects.push('dead'); addCondition(ch, 'dead'); }
+    else if (ch.hp.cur === 0) { effects.push('dying'); addCondition(ch, 'dying'); }
+    else if (ch.hp.cur < ch.hp.max / 2) { if (before >= ch.hp.max / 2) effects.push('seriously_wounded'); addCondition(ch, 'seriously_wounded'); }
+    return effects;
+  }
+  function cpImprove(ch) {
+    const results = [];
+    for (const id of Object.keys(ch.marks)) {
+      if (!ch.marks[id]) continue;
+      const cur = ch.skills[id] || 0;
+      const r = Dice.die(10);
+      if (r > cur && cur < 10) { ch.skills[id] = cur + 1; results.push({ id, roll: r, gain: 1, from: cur, to: cur + 1 }); }
+      else results.push({ id, roll: r, gain: 0, from: cur, to: cur });
+    }
+    ch.marks = {};
+    if (ch.luckPool) ch.luckPool.cur = ch.luckPool.max;
+    return { skills: results, sanGain: null };
+  }
+  function cpRollText(r) {
+    const d = r.d10;
+    return d.crit ? `10+${d.extra}` : d.fumble ? `1−${-d.extra}` : String(d.d);
+  }
+  function cpReport(res, lang) {
+    const de = lang !== 'en';
+    const lvl = (levelText(res.level, lang) || '').toUpperCase();
+    const m = res.modifier ? ` ${signed(res.modifier)}` : '';
+    let s;
+    if (res.kind === 'defense') {
+      s = de ? `${res.npc} greift an: ${res.npcRoll} – Ausweichen ${res.base}${m} + W10 ${cpRollText(res)} = ${res.total} ⇒ ${res.hit ? (res.crit ? 'KRITISCHER TREFFER' : 'GETROFFEN') : 'ausgewichen'}`
+        : `${res.npc} attacks: ${res.npcRoll} – Evasion ${res.base}${m} + d10 ${cpRollText(res)} = ${res.total} ⇒ ${res.hit ? (res.crit ? 'CRITICAL HIT' : 'HIT') : 'dodged'}`;
+      return s;
+    }
+    if (res.opposed) {
+      s = `${res.ref.label} (${res.base}${m}): W10 ${cpRollText(res)} → ${res.total} | ${de ? 'gegen' : 'vs'} ${res.npc.name} ${res.npc.skill} ${res.npc.value}: ${res.npc.roll}`;
+      return s + ' ⇒ ' + ({ player: de ? 'Spielfigur gewinnt' : 'character wins', npc: de ? 'NSC gewinnt' : 'NPC wins' }[res.winner]);
+    }
+    s = `${res.ref.label} (${res.base}${m} ${de ? 'gegen SW' : 'vs DV'} ${res.dv}): W10 ${cpRollText(res)} → ${res.total} → ${lvl}`;
+    if (res.luckSpent) s += de ? ` (${res.luckSpent} Glück eingesetzt)` : ` (${res.luckSpent} luck spent)`;
+    return s;
+  }
+  function cpSummary(ch, lang) {
+    const de = lang !== 'en'; const sys = system('cp');
+    const occ = CP_OCCUPATIONS.find(o => o.id === ch.occupation);
+    return [
+      `Name: ${ch.name || '?'} – ${occ ? occ[de ? 'de' : 'en'] : ch.occupation}, ${ch.age}`,
+      occ ? `${de ? 'Rollenfähigkeit' : 'Role ability'}: ${occ.ability[de ? 'de' : 'en']}` : '',
+      `${de ? 'Attribute' : 'Stats'}: ${sys.stats.map(k => `${k} ${ch.stats[k]}`).join(', ')}`,
+      `${de ? 'TP' : 'HP'} ${ch.hp.cur}/${ch.hp.max}, ${de ? 'Rüstung SP' : 'Armor SP'} ${ch.armor ? ch.armor.sp : 0}, ${de ? 'Glück' : 'Luck'} ${ch.luckPool ? ch.luckPool.cur : 0}/${ch.luckPool ? ch.luckPool.max : 0}, ${de ? 'Menschlichkeit' : 'Humanity'} ${ch.hum ? ch.hum.cur : 0}/${ch.hum ? ch.hum.max : 0}`,
+      `${de ? 'Fertigkeiten (Attribut + Stufe)' : 'Skills (stat + level)'}: ` + CP_SKILLS.filter(([id]) => (ch.skills[id] || 0) >= 3).map(([id, , , st]) => `${skillLabel('cp', id, lang)} ${(ch.stats[st] || 0) + ch.skills[id]}`).join(', '),
+    ].filter(Boolean).concat(ch.conditions.length ? [`${de ? 'Zustände' : 'Conditions'}: ${ch.conditions.join(', ')}`] : [])
+      .concat(ch.inventory.length ? [`${de ? 'Ausrüstung & Cyberware' : 'Gear & cyberware'}: ${ch.inventory.join(', ')}`] : []).join('\n');
+  }
+  /** Menschlichkeit verlieren (Cyberware, Grausamkeit); EMP sinkt mit */
+  function cpHumanity(ch, amount) {
+    const expr = String(amount || '0').replace(/[wW]/g, 'd').replace(/\s+/g, '');
+    if (!Dice.isValid(expr) || !ch.hum) return { error: 'bad_amount' };
+    const r = Dice.roll(expr); const before = ch.hum.cur;
+    ch.hum.cur = Math.max(0, before - Math.max(0, r.total));
+    const emp = Math.ceil(ch.hum.cur / 10);
+    const effects = [];
+    if (emp < ch.stats.EMP) { ch.stats.EMP = Math.max(0, emp); effects.push('emp_down'); }
+    if (ch.hum.cur === 0) { effects.push('cyberpsychosis'); addCondition(ch, 'cyberpsychosis'); }
+    return { roll: r, amount: before - ch.hum.cur, before, after: ch.hum.cur, effects };
+  }
+
   // ---------------------------------------------------------------- Systeme
   const SYSTEMS = {
     coc: {
@@ -1028,6 +1256,20 @@
       },
       skills: BR_SKILLS,
       occupations: BR_OCCUPATIONS,
+      difficulties: ['veryeasy', 'easy', 'regular', 'hard', 'veryhard'],
+      mythosSkill: null,
+    },
+    cp: {
+      id: 'cp', kind: 'cyber',
+      name: { de: 'Cyberpunk-Stil (2040er)', en: 'Cyberpunk style (2040s)' },
+      gm: { de: 'Spielleiter', en: 'Game Master' },
+      stats: ['INT', 'REF', 'DEX', 'TECH', 'COOL', 'WILL', 'LUCK', 'MOVE', 'BODY', 'EMP'],
+      statNames: {
+        de: { INT: 'Intelligenz', REF: 'Reflexe', DEX: 'Geschick', TECH: 'Technik', COOL: 'Coolness', WILL: 'Wille', LUCK: 'Glück', MOVE: 'Bewegung', BODY: 'Körper', EMP: 'Empathie' },
+        en: { INT: 'Intelligence', REF: 'Reflexes', DEX: 'Dexterity', TECH: 'Technique', COOL: 'Cool', WILL: 'Willpower', LUCK: 'Luck', MOVE: 'Move', BODY: 'Body', EMP: 'Empathy' },
+      },
+      skills: CP_SKILLS,
+      occupations: CP_OCCUPATIONS,
       difficulties: ['veryeasy', 'easy', 'regular', 'hard', 'veryhard'],
       mythosSkill: null,
     },
@@ -1251,6 +1493,7 @@
     if (ch.system === 'dsa') return dsaCheck(ch, ref, spec);
     if (ch.system === 'dnd') return dndCheck(ch, ref, spec);
     if (ch.system === 'br') return brCheck(ch, ref, spec);
+    if (ch.system === 'cp') return cpCheck(ch, ref, spec);
     const base = Math.max(0, ref.value | 0);
     let res;
     if (ch.system === 'coc') {
@@ -1295,6 +1538,12 @@
   /** Glück ausgeben, um einen CoC-Misserfolg in einen Erfolg zu verwandeln */
   function spendLuck(ch, res) {
     if (!res.canLuck) return false;
+    if (res.system === 'cp') {
+      ch.luckPool.cur -= res.luckCost; res.luckSpent = res.luckCost;
+      res.total += res.luckCost; res.roll = res.total; res.success = true; res.level = 'regular'; res.canLuck = false;
+      if (res.ref.kind === 'skill') ch.marks[res.ref.id] = true;
+      return true;
+    }
     ch.luck -= res.luckCost;
     res.luckSpent = res.luckCost;
     res.roll = res.target;
@@ -1421,6 +1670,17 @@
       return { roll: r, amount: amt, before: b, after: ch.resolve.cur, effects, source: opts.source || '', hpLabel: opts.lang === 'en' ? 'Resolve' : 'Willenskraft' };
     }
     const before = ch.hp.cur;
+    if (ch.system === 'cp') {
+      let dmg = amt; let armor = null;
+      if (opts.armor && ch.armor && ch.armor.sp > 0) {
+        const sp = ch.armor.sp; dmg = Math.max(0, amt - sp);
+        if (dmg > 0) ch.armor.sp = Math.max(0, sp - 1); // Panzerung nutzt sich ab
+        armor = { sp, absorbed: amt - dmg, after: ch.armor.sp };
+      }
+      if (opts.crit) dmg += 5;
+      const effects = cpDamageEffects(ch, dmg, before);
+      return { roll: r, amount: dmg, raw: amt, armor, before, effects, after: ch.hp.cur, source: opts.source || '', hpLabel: opts.lang === 'en' ? 'HP' : 'TP' };
+    }
     if (isFantasy(ch.system)) { const effects = fantasyDamageEffects(ch, amt, before); return { roll: r, amount: amt, before, effects, after: ch.hp.cur, source: opts.source || '', hpLabel: ch.system === 'dsa' ? 'LeP' : ch.system === 'br' ? (opts.lang === 'en' ? 'Health' : 'Gesundheit') : 'HP' }; }
     ch.hp.cur = Math.max(0, before - amt);
     const effects = [];
@@ -1518,12 +1778,12 @@
     de: {
       pain1: 'Schmerz I', pain2: 'Schmerz II', pain3: 'Schmerz III', broken: 'gebrochen (kampfunfähig)', broken_mind: 'seelisch gebrochen',
       temporary: 'zeitweiliger Wahnsinn', indefinite: 'unbestimmter Wahnsinn', permanent: 'dauerhafter Wahnsinn (Stabilität 0)', repressed: 'verdrängt (kein Anfall)',
-      breaking_point: 'Breaking Point erreicht – neue Störung', major_wound: 'schwere Verletzung', unconscious: 'bewusstlos', dying: 'im Sterben', dead: 'tot',
+      breaking_point: 'Breaking Point erreicht – neue Störung', major_wound: 'schwere Verletzung', unconscious: 'bewusstlos', dying: 'im Sterben', dead: 'tot', seriously_wounded: 'schwer verwundet (−2)', emp_down: 'Empathie sinkt', cyberpsychosis: 'Cyberpsychose',
     },
     en: {
       pain1: 'pain I', pain2: 'pain II', pain3: 'pain III', broken: 'broken', broken_mind: 'mentally broken',
       temporary: 'temporary insanity', indefinite: 'indefinite insanity', permanent: 'permanent insanity (SAN 0)', repressed: 'repressed (no episode)',
-      breaking_point: 'breaking point reached – new disorder', major_wound: 'major wound', unconscious: 'unconscious', dying: 'dying', dead: 'dead',
+      breaking_point: 'breaking point reached – new disorder', major_wound: 'major wound', unconscious: 'unconscious', dying: 'dying', dead: 'dead', seriously_wounded: 'seriously wounded (−2)', emp_down: 'empathy drops', cyberpsychosis: 'cyberpsychosis',
     },
   };
 
@@ -1564,7 +1824,7 @@
   function reportDamage(r, lang) {
     const de = lang !== 'en';
     if (r.error) return (de ? 'Ungültiger Schaden: ' : 'Invalid damage: ') + r.amount;
-    let s = `${de ? 'Schaden' : 'Damage'}${r.source ? ' (' + r.source + ')' : ''}: ${Dice.describe(r.roll)} → ${r.hpLabel || 'TP'} ${r.before} → ${r.after}`;
+    let s = `${de ? 'Schaden' : 'Damage'}${r.source ? ' (' + r.source + ')' : ''}: ${Dice.describe(r.roll)}${r.armor ? (de ? ` − Rüstung SP ${r.armor.sp} = ${r.amount}${r.armor.after < r.armor.sp ? ` (Rüstung jetzt SP ${r.armor.after})` : ''}` : ` − armor SP ${r.armor.sp} = ${r.amount}${r.armor.after < r.armor.sp ? ` (armor now SP ${r.armor.after})` : ''}`) : ''} → ${r.hpLabel || 'TP'} ${r.before} → ${r.after}`;
     if (r.effects.length) s += ' ⇒ ' + r.effects.map(e => effectText(e, lang).toUpperCase()).join(', ');
     return s;
   }
@@ -1601,7 +1861,7 @@
     reportCheck, reportSanity, reportDamage, summary, levelText, diffText, effectText,
     cocLevel, dgLevel,
     isFantasy, targetText, spendReroll, npcAttack, abilityMod, profBonus, signed, brPush, dieLabel,
-    occOf, customOccupation, isCaster, spellsOf, spellName, slotState, castSpell, learnSpell, restSpells,
+    cpHumanity, occOf, customOccupation, isCaster, spellsOf, spellName, slotState, castSpell, learnSpell, restSpells,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rules = api;

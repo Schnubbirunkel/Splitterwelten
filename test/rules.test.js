@@ -255,3 +255,17 @@ test('Zauber: Plätze, Kosten, Rast', () => {
   const rk = R.createCharacter('dnd', { occupation: 'custom', customOcc: occ });
   assert.equal(R.spellsOf(rk, 'de')[0].name, 'Runenschild');
 });
+
+test('Cyberpunk-Stil: Probe, Panzerung, Glück', () => {
+  const ch = R.createCharacter('cp', { occupation: 'solo', name: 'V' });
+  assert.equal(ch.hp.max, 10 + 5 * Math.ceil((ch.stats.BODY + ch.stats.WILL) / 2));
+  assert.equal(ch.armor.sp, 11);
+  const r = R.check(ch, { name: 'Pistole', difficulty: 'regular' }, 'de');
+  assert.equal(r.system, 'cp'); assert.equal(r.base, ch.stats.REF + ch.skills.handgun); assert.equal(r.dv, 15);
+  const before = ch.hp.cur;
+  const d = R.damage(ch, 12, { armor: true });
+  assert.equal(d.amount, 1); assert.equal(ch.armor.sp, 10); assert.equal(ch.hp.cur, before - 1);
+  const f = { system: 'cp', canLuck: true, luckCost: 2, total: 13, ref: { kind: 'skill', id: 'handgun' } };
+  assert.equal(R.spendLuck(ch, f), true); assert.equal(f.success, true); assert.equal(ch.luckPool.cur, ch.luckPool.max - 2);
+  assert.match(R.summary(ch, 'de'), /Rollenfähigkeit/);
+});

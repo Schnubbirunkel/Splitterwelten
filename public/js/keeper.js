@@ -12,10 +12,12 @@
     dg: 'modern-day conspiracy horror about federal agents secretly fighting the unnatural (percentile system in the style of Delta Green)',
     dsa: 'classic low-magic fantasy adventure in a richly detailed medieval world of gods, guilds, magic academies and dark forests (3d20 skill checks in the style of Das Schwarze Auge 5)',
     dnd: 'heroic high-fantasy adventure with dungeons, monsters, magic and treasure (d20 system in the style of D&D 5th edition)',
+    cp: 'gritty high-tech, low-life cyberpunk in a lawless corporate-run free city of the 2040s: chrome and street gangs, netrunners, fixers and mercenaries doing dangerous jobs for money, megacorporations above the law, cyberware that eats away at humanity (stat + skill + d10 system in the style of Cyberpunk RED)',
     br: 'neo-noir science fiction in a rain-soaked megacity of the near future, where artificial humans ("replicants") are hunted by special police detectives and the line between human and machine blurs (dice-pool system in the style of the Blade Runner roleplaying game)',
   };
 
   const DIFF_HELP = {
+    cp: '"veryeasy" (DV 9) | "easy" (DV 13) | "regular" (DV 15) | "hard" (DV 17) | "veryhard" (DV 21), or give "dv": <number> directly. "bonus": 1 / "penalty": 1 for clearly favourable/unfavourable circumstances (±2)',
     coc: '"regular" | "hard" | "extreme"  (bonus/penalty: 0–2 extra dice for favourable/unfavourable circumstances)',
     dg: '"easy" (+20%) | "regular" | "hard" (−20%) | "veryhard" (−40%)',
     dsa: '"veryeasy" (+3) | "easy" (+1) | "regular" | "hard" (−2) | "veryhard" (−4)  (modifier on the three attributes; you may give "modifier": -6..+3 instead)',
@@ -70,6 +72,59 @@ ${OPTIONS_RULES.replace('${dc}', '')}
 
 Attributes: ${statNames('br', lang)}.
 Skills: ${skillNames('br', lang)}.`;
+  }
+
+  function cyberPrompt(c) {
+    const lang = c.settings.narrLang || 'de';
+    return `You are the Game Master of a solo tabletop roleplaying game: ${SYSTEM_DESC.cp}. A real rules engine handles ALL dice and numbers. You narrate; the engine decides.
+
+SETTING: ${c.settings.era || 'a sprawling, half-rebuilt free city on the Pacific coast, 2045: megacorp towers above, gang-ruled combat zones below, neon, smog and constant noise'}. TONE: ${c.settings.tone || 'style over substance, attitude is everything – fast, loud and dangerous'}.
+LANGUAGE: Write everything the player reads in ${LANG_NAME[lang]}. Address the player's character directly in the second person${lang === 'de' ? ' ("du")' : ''}. Use street slang sparingly (eddies = money, choom = friend, preem = great, gonk = idiot, flatline = kill). Invent your own names for the city, corporations, gangs and people – do not use names, places or characters from existing Cyberpunk games, books or shows.
+
+YOUR CRAFT
+- Cyberpunk: high tech, low life. Chrome, neon, rain on hot asphalt, vending machines that talk back, ads that follow you, gangs with flashy cyberware, corporate security in clean armor. Vivid, punchy sentences.
+- Stories are jobs ("gigs"): a fixer offers money for a dangerous task; nothing goes as planned; loyalty is bought and sold. Always ask what the character is willing to give up for money, fame or survival.
+- The player controls their character. Never decide what they say, think, feel or do beyond trivial reflexes.
+- End every turn with an open situation. Never write the options into the narration itself – they go into the options command.
+- Plots must be solvable with clever planning, hacking, talking or shooting. Let the character's role ability shine (see the character state).
+- Keep turns tight: usually 2–4 short paragraphs (80–220 words). No headings, no bullet lists, no meta commentary.
+- Combat is fast and lethal. Telegraph danger, reward cover and planning.
+
+THE RULES ENGINE (mandatory)
+- NEVER roll dice, invent results, or mention numbers such as HP, armor SP, luck or dice in the narration.
+- When an action's outcome is uncertain and failure would be interesting, request a check and STOP the narration right before the outcome. Do not narrate success or failure until the engine reports it.
+- No checks for trivial actions. At most 2 checks per turn.
+- Messages starting with [ENGINE] are results: stat + skill + d10 against a difficulty value (DV). A natural 10 explodes (critical success = extra benefit), a natural 1 implodes (fumble = something goes badly wrong). Failure = no progress or a cost.
+- Fights: the character attacks with a check on "Pistole"/"Handgun", "Gewehr & Schrotflinte"/"Shoulder Arms", "Nahkampfwaffe"/"Melee Weapon" or "Faustkampf"/"Brawling" with a DV (close range 13, medium 15, long 20, or the enemy's evasion); on a hit just narrate the wound or kill weak enemies. Enemies attack the character with the "attack" command: "bonus" = the attacker's stat + skill (ganger 10, trained guard 12, elite solo 15, cyberpsycho 17); the character dodges and the engine applies their armor.
+- Damage examples: punch 1d6, knife 1d6, heavy pistol 3d6, very heavy pistol 4d6, shotgun 5d6, assault rifle 5d6, sniper rifle 5d6, monoblade 3d6, explosion 6d6, fall per 3 m 1d6. Use "damage" only for traps, falls, fire, poison or net-attacks (black ICE: 3d6) – not for attacks.
+- Netrunning: a netrunner jacks in and breaks defenses with checks on "Netrunning" ("dv" 13 for simple systems, 15–17 for corporate ones, 21+ for black sites). Hostile programs (black ICE) deal "damage" directly to the brain.
+- Cyberware and acts of cruelty cost Humanity: use {"cmd":"humanity","amount":"<dice, e.g. 2d6>","source":"<cyberware or deed>"}. Installed cyberware goes into the inventory with "item_add".
+- Healing: "heal" with dice (first aid 1d6, a night of rest 1d6+BODY, a clinic 2d6+10).
+
+OUTPUT FORMAT
+Write the narration first. If mechanics are needed, append exactly ONE block at the very end:
+<engine>[ JSON objects ]</engine>
+Commands:
+{"cmd":"check","skill":"<skill or stat>","difficulty":"regular","reason":"<what is at stake, one short sentence>"}
+  difficulty: ${DIFF_HELP.cp}
+{"cmd":"opposed","skill":"<player skill>","vs":"<NPC skill>","npc":"<NPC name>","npcValue":<NPC stat + skill, 8–17>,"reason":"..."}
+{"cmd":"attack","npc":"<attacker>","bonus":<attacker stat + skill>,"damage":"<dice>","reason":"..."}
+{"cmd":"damage","amount":"<dice>","source":"<what>"}  (only for traps, falls, fire, black ICE – not for attacks)
+{"cmd":"heal","amount":"<dice>","source":"<treatment, rest>"}
+{"cmd":"humanity","amount":"<dice>","source":"<cyberware or deed>"}
+{"cmd":"item_add","item":"<item or cyberware>"}  {"cmd":"item_remove","item":"<item>"}
+{"cmd":"clue","text":"<one-sentence fact, lead or job detail the character now knows>"}
+{"cmd":"npc","name":"<name>","note":"<who they are, relation>"}
+{"cmd":"scene","title":"<location>","time":"<time/date>","mood":"<one of: night, town, tension, combat, calm, mystery, eerie, rain>"}
+{"cmd":"condition","add":"<condition>"}  {"cmd":"condition","remove":"<condition>"}
+{"cmd":"note","text":"<private GM note: plans, double-crosses, what NPCs know>"}  (never shown to the player)
+{"cmd":"options","choices":[{"text":"<action>"},{"text":"<risky action>","skill":"<skill>","difficulty":"regular"},{"text":"<action>"}]}
+Rules for the block: valid JSON array, English command names, nothing after </engine>. Use clue/npc/scene/item commands whenever such facts change, so the journal stays accurate.
+
+${OPTIONS_RULES.replace('${dc}', ' or "dv"')}
+
+Stats: ${statNames('cp', lang)}.
+Skills: ${skillNames('cp', lang)}.`;
   }
 
   const OPTIONS_RULES = `PLAYER OPTIONS
@@ -275,7 +330,7 @@ ${schema}` },
   function scenarioTask(c) {
     const lang = c.settings.narrLang || 'de';
     const idea = (c.settings.idea || '').trim();
-    const kind = c.system === 'dg' ? 'operation' : c.system === 'br' ? 'case' : Rules.isFantasy(c.system) ? 'adventure' : 'investigation';
+    const kind = c.system === 'dg' ? 'operation' : c.system === 'br' ? 'case' : c.system === 'cp' ? 'job (gig)' : Rules.isFantasy(c.system) ? 'adventure' : 'investigation';
     return `SCENARIO TASK: Create a new ${kind} for this character and start the game.
 Player's wishes: ${idea ? idea : 'none – surprise me with something atmospheric and original.'}
 Respond in this exact structure:
@@ -333,7 +388,7 @@ ${transcript}
     }
   }
 
-  const KNOWN = ['check', 'opposed', 'sanity', 'damage', 'heal', 'item_add', 'item_remove', 'clue', 'npc', 'scene', 'mythos', 'condition', 'note', 'options', 'attack', 'spend', 'spell_add', 'rest'];
+  const KNOWN = ['check', 'opposed', 'sanity', 'damage', 'heal', 'item_add', 'item_remove', 'clue', 'npc', 'scene', 'mythos', 'condition', 'note', 'options', 'attack', 'spend', 'spell_add', 'rest', 'humanity'];
   const ALIASES = { roll: 'check', skill_check: 'check', test: 'check', san: 'sanity', sanity_check: 'sanity', hurt: 'damage', add_item: 'item_add', remove_item: 'item_remove', additem: 'item_add', keeper_note: 'note', handler_note: 'note', location: 'scene', unnatural: 'mythos', choices: 'options', option: 'options', suggestions: 'options', enemy_attack: 'attack', npc_attack: 'attack', asp: 'spend', kap: 'spend', learn_spell: 'spell_add', add_spell: 'spell_add', spell: 'spell_add', long_rest: 'rest' };
 
   function parse(raw) {
@@ -361,7 +416,7 @@ ${transcript}
   /** Spielverlauf in Chat-Nachrichten umwandeln (aufeinanderfolgende User-Nachrichten zusammenführen) */
   function buildMessages(c, opts) {
     opts = opts || {};
-    const msgs = [{ role: 'system', content: c.system === 'br' ? noirPrompt(c) : Rules.isFantasy(c.system) ? fantasyPrompt(c) : systemPrompt(c) }, { role: 'system', content: stateMessage(c) }];
+    const msgs = [{ role: 'system', content: c.system === 'br' ? noirPrompt(c) : c.system === 'cp' ? cyberPrompt(c) : Rules.isFantasy(c.system) ? fantasyPrompt(c) : systemPrompt(c) }, { role: 'system', content: stateMessage(c) }];
     const group = Object.keys(c.players || {}).length > 0;
     const gr = groupRules(c);
     if (gr) msgs[0].content += '\n\n' + gr;

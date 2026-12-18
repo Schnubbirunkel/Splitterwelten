@@ -26,6 +26,16 @@
       <g fill="#36d6e7" opacity=".7"><rect x="10" y="50" width="2" height="3"/><rect x="18" y="70" width="2" height="3"/><rect x="96" y="30" width="2" height="3"/><rect x="104" y="60" width="2" height="3"/><rect x="154" y="50" width="2" height="3"/><rect x="178" y="80" width="2" height="3"/></g>
       <g class="w-car"><path d="M0 0 l14 0 4 3 -22 0z" fill="#d7e3ee"/><circle cx="-2" cy="2" r="1.2" fill="#ff7a1a"/></g>
       <g class="w-rain" stroke="#8fa3b6" stroke-width=".6" opacity=".45"><path d="M20 0l-6 30M60 10l-6 30M100 0l-6 30M140 14l-6 30M180 4l-6 30M40 60l-6 30M120 70l-6 30M170 80l-6 30"/></g>`,
+    // Cyberpunk: Hochstraße, Motorrad mit Lichtspur, Holo-Werbung, gelbe Gefahrenfarbe
+    cp: `<rect width="200" height="140" fill="#07060a"/><rect width="200" height="84" fill="#160c1c"/><rect y="60" width="200" height="30" fill="#fcee0a" opacity=".12"/>
+      <g fill="#0b0a10"><rect x="4" y="30" width="24" height="110"/><rect x="30" y="8" width="26" height="132"/><rect x="60" y="44" width="18" height="96"/><rect x="132" y="18" width="30" height="122"/><rect x="166" y="38" width="22" height="102"/><rect x="186" y="56" width="14" height="84"/></g>
+      <g class="w-holo"><path d="M84 18 h38 v40 h-38z" fill="#00f0ff" opacity=".18"/><circle cx="103" cy="32" r="8" fill="none" stroke="#00f0ff" stroke-width="1.5"/><path d="M92 54 q11-14 22 0" fill="none" stroke="#00f0ff" stroke-width="1.5"/><path d="M84 18 h38 v40 h-38z" fill="none" stroke="#00f0ff" stroke-width=".8"/></g>
+      <g fill="#fcee0a" opacity=".85"><rect x="36" y="20" width="3" height="3"/><rect x="44" y="40" width="3" height="3"/><rect x="138" y="30" width="3" height="3"/><rect x="150" y="56" width="3" height="3"/><rect x="170" y="48" width="3" height="3"/><rect x="10" y="44" width="3" height="3"/></g>
+      <rect x="136" y="70" width="22" height="7" fill="#ff003c" class="w-neon"/>
+      <path d="M0 96 L200 88 L200 98 L0 106z" fill="#1d1b24"/><path d="M0 106 L200 98" stroke="#fcee0a" stroke-width="1.4" stroke-dasharray="8 6"/>
+      <g fill="#0b0a10"><rect x="40" y="104" width="6" height="36"/><rect x="150" y="98" width="6" height="42"/></g>
+      <g class="w-bike"><path d="M-60 0 L0 0" stroke="#ff003c" stroke-width="2.4" opacity=".8"/><path d="M-90 0 L-60 0" stroke="#ff003c" stroke-width="1.2" opacity=".4"/><path d="M0 -4 l10 0 4 4 -16 0z" fill="#e8e8f0"/><circle cx="1" cy="1" r="2.4" fill="#111"/><circle cx="13" cy="1" r="2.4" fill="#111"/><circle cx="16" cy="-1" r="1.4" fill="#fcee0a"/></g>
+      <rect class="w-glitch" x="0" y="40" width="200" height="6" fill="#00f0ff" opacity="0"/>`,
     // Aventurien-Fantasy: Burg auf grünem Hügel, Abendgold
     dsa: `<rect width="200" height="140" fill="#2a3a22"/><rect width="200" height="80" fill="#c98a3c"/><rect width="200" height="40" fill="#7b4a2a"/>
       <circle cx="46" cy="58" r="16" fill="#f6d58a" opacity=".9"/>
@@ -43,7 +53,7 @@
       <g class="w-dragon" fill="#140608"><path d="M0 0 C8 -4 14 -2 18 2 C24 -8 36 -12 46 -8 C38 -6 30 0 26 6 C32 6 38 8 40 12 C32 10 24 10 20 12 C16 16 10 16 6 14 C2 12 -4 10 -10 12 C-6 8 -4 4 0 0z"/></g>
       <rect x="150" y="60" width="8" height="44" fill="#1c0a0b"/><path d="M147 60l7-12 7 12z" fill="#1c0a0b"/><rect x="152" y="66" width="3" height="4" fill="#f0a050"/>`,
   };
-  const COLORS = { coc: '#46c7a0', dg: '#d4b764', br: '#ff3fa4', dsa: '#e3b45a', dnd: '#ef5a3c' };
+  const COLORS = { cp: '#fcee0a', coc: '#46c7a0', dg: '#d4b764', br: '#ff3fa4', dsa: '#e3b45a', dnd: '#ef5a3c' };
   const world = sys => WORLDS[sys] || WORLDS.coc;
 
   /** Splitter: Umriss (Punkte im eigenen 200×140-Feld) */
@@ -120,6 +130,7 @@
       ${shard('coc', 2, 30, 360, .82, 8, 'a3')}
       ${shard('dsa', 3, 400, 520, .8, -8, 'a4')}
       ${shard('dg', 4, 70, 610, .7, 14, 'a5')}
+      ${shard('cp', 1, 410, 680, .66, -10, 'a6')}
       <g class="sw-motes" fill="#bfeee2">${[[120, 820], [210, 860], [330, 840], [420, 880], [520, 830], [260, 760], [470, 760]].map(([x, y], i) => `<circle class="sw-mote m${i}" cx="${x}" cy="${y}" r="${1.2 + (i % 3) * 0.6}"/>`).join('')}</g>
     </svg>`;
   }
@@ -135,6 +146,7 @@
       ${shard('br', 1, 290, 160, .38, -6, 'h3')}
       ${shard('dsa', 3, 30, 175, .38, 8, 'h4')}
       ${shard('dg', 4, 150, 6, .3, 4, 'h5')}
+      ${shard('cp', 3, 296, 236, .3, -8, 'h6')}
     </svg>`;
   }
 

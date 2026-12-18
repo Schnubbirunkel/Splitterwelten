@@ -177,3 +177,9 @@ body[data-view=home] h2 { font-family: 'Cinzel', Georgia, serif; letter-spacing:
 .clist-h::after { order: 3; }
 .clist-h.coc { --w: #46c7a0; } .clist-h.dg { --w: #d4b764; } .clist-h.br { --w: #ff3fa4; } .clist-h.dsa { --w: #e3b45a; } .clist-h.dnd { --w: #ef5a3c; }
 .auth-card .btn.primary:hover:not(:disabled), .home-hero .btn.primary:hover:not(:disabled) { background: linear-gradient(135deg, #35a58e, #24708f); }
+
+/* Cyberpunk-Splitter */
+.w-holo { animation: wHolo 3.2s steps(1) infinite; } @keyframes wHolo { 0%, 30%, 34%, 70%, 100% { opacity: 1; } 32% { opacity: .2; } 72% { opacity: .5; translate: 2px 0; } 74% { translate: 0 0; } }
+.w-bike { animation: wBike 3.6s cubic-bezier(.5, 0, .7, 1) infinite; } @keyframes wBike { from { translate: -30px 100px; } to { translate: 240px 90px; } }
+.w-glitch { animation: wGlitch 4s steps(1) infinite; } @keyframes wGlitch { 0%, 88%, 100% { opacity: 0; } 89% { opacity: .5; translate: 0 -20px; } 91% { opacity: .35; translate: 0 30px; } 93% { opacity: 0; } }
+.clist .case.cp { --w: #fcee0a; } .clist-h.cp { --w: #fcee0a; }

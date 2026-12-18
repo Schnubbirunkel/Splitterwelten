@@ -81,7 +81,7 @@
 
   const L = () => (ctx.lang === 'en' ? 'en' : 'de');
   const T = k => (TXT[L()][k] || TXT.de[k] || k);
-  const flavour = () => (ctx.system === 'dsa' || ctx.system === 'dnd' ? 'fantasy' : ctx.system === 'br' ? 'scifi' : 'horror');
+  const flavour = () => (ctx.system === 'dsa' || ctx.system === 'dnd' ? 'fantasy' : ctx.system === 'br' || ctx.system === 'cp' ? 'scifi' : 'horror');
 
   async function api(path) {
     const r = await fetch(path, { credentials: 'same-origin', headers: { 'X-Splitterwelten': '1' } });

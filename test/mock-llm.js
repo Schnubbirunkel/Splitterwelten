@@ -11,6 +11,20 @@ function reply(messages) {
     if (/Attribute ids: MU/.test(last)) return '{"name":"Sumpfhexe","description":"Eine Hexe aus den Sümpfen.","features":"Spricht mit Tieren.","attr":{"KL":1,"IN":2,"CH":1},"ap":"asp","bonus":{"spellcasting":8,"plants":7,"animals":6,"healing":5,"perception":4},"equipment":["Dolch","Kräuterbeutel"]}';
     return 'Hier ist deine Klasse:\n```json\n{"name":"Runenschmied","description":"Brennt Runen in Waffen.","features":"Runen verstärken Schläge.","hd":10,"ac":16,"dexAc":false,"cast":"INT","prio":["STR","INT","CON","DEX","WIS","CHA"],"saves":["STR","INT"],"skills":["arcana","athletics","history"],"equipment":["Schmiedehammer","Runensteine"]}\n```';
   }
+  if (/high-tech, low-life cyberpunk/.test(sys)) {
+    if (/SZENARIO-AUFGABE|SCENARIO TASK/.test(last)) {
+      return `<title>Chrom und Asche</title>
+<secret>Der Fixer Dex Moreau verkauft die Crew an den Konzern Halvorsen Dynamics. Der Datenchip enthält Beweise für illegale Menschenversuche.</secret>
+Neonlicht flackert über dem Nudelstand unter der Hochstraße. Dein Fixer Dex Moreau schiebt dir einen Datenchip über die Theke. „Einfacher Job, Choom. Abholen, abliefern, fünftausend Eddies.“ Hinter ihm parkt ein schwarzer Van ohne Kennzeichen.
+<engine>[{"cmd":"scene","title":"Nudelstand unter der Hochstraße","time":"Nacht, Smog","mood":"night"},{"cmd":"npc","name":"Dex Moreau","note":"Fixer, hat den Job vermittelt"},{"cmd":"options","choices":[{"text":"Ich frage Dex, wer der Auftraggeber ist."},{"text":"Ich scanne den Van unauffällig.","skill":"Wahrnehmung","difficulty":"hard"},{"text":"Ich nehme den Chip und gehe sofort."}]}]</engine>`;
+    }
+    if (/\[ENGINE\]/.test(last) && !/greift an|attacks/.test(last)) {
+      return `Im Van sitzen zwei Konzernschläger mit Smartguns. Einer springt heraus und legt auf dich an.
+<engine>[{"cmd":"clue","text":"Der Van gehört Halvorsen Dynamics."},{"cmd":"attack","npc":"Konzernschläger","bonus":12,"damage":"3d6","reason":"Feuerstoß aus der Smartgun."}]</engine>`;
+    }
+    return `Dex grinst schief. „Frag nicht so viel. Das Geld ist echt.“
+<engine>[{"cmd":"options","choices":[{"text":"Ich lehne den Job ab."},{"text":"Ich drohe Dex.","skill":"Verhör & Einschüchtern"},{"text":"Ich hacke den Chip.","skill":"Netrunning","difficulty":"hard"}]}]</engine>`;
+  }
   if (/neo-noir science fiction/.test(sys)) {
     if (/SZENARIO-AUFGABE|SCENARIO TASK/.test(last)) {
       return `<title>Tränen im Regen</title>
