@@ -1,3 +1,3 @@
-- Der schwebende Musik-Player blendet sich jetzt nur kurz ein, wenn ein neues Stück startet, und verschwindet nach 5 Sekunden wieder. Die Steuerung bleibt im Klang-Tab.
-- Cthulhu-Theme neu: ein Auge öffnet sich ab und zu im Nebel, Tentakel kriechen von unten und oben herein, Geflüster, Tropfen und Leuchtpartikel aus der Tiefe, atmende Dunkelheit.
-- Neo-Noir-Theme aufgedreht: Licht durch Jalousien, Suchscheinwerfer, vorbeifliegende Spinner, Gasfackeln mit Feuerstößen, flackernde Neonschilder, Regen auf der Scheibe und Glitch-Effekte.
+- Delta Green: Taschenlampenkegel suchen den Raum ab, ein Camcorder nimmt auf (REC), ab und zu zieht ein UFO vorbei, ein TOP-SECRET-Stempel knallt auf die Akte, Zigarettenrauch, Polaroid und Filmkörnung.
+- DSA: flackerndes Kerzenlicht mit Kerze, eine Reiseroute zeichnet sich auf der Karte, die Kompassnadel pendelt, Feder, Staub im Licht und fallende Blätter.
+- D&D: Fackeln mit Funkenflug, ein langsam drehender Runenkreis, ab und zu fliegt der Schatten eines Drachen über die Seite, Magiepartikel und Lichtschimmer.
