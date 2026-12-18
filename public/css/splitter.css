@@ -1,0 +1,170 @@
+/* Splitterwelten – Look für Anmeldung, Übersicht und Kampagnenauswahl.
+   Leitbild: ein Leuchtturm auf einer schwebenden Felsscholle, um ihn herum treiben Splitter
+   der verschiedenen Welten. Jede Kampagne ist so ein Splitter. */
+
+body[data-view=auth], body[data-view=home] { background: #070912; }
+body[data-view=auth] .logo, body[data-view=home] .logo, body[data-view=home] .home-hero h1 { font-family: 'Cinzel', Georgia, serif; font-weight: 700; letter-spacing: .06em; }
+body[data-view=home] .bar { background: rgba(7, 9, 18, .82); border-bottom-color: #1d2536; }
+
+/* ---------- Schriftzug mit Riss */
+.shatter { position: relative; display: inline-block; color: transparent; }
+.shatter > span { color: #ece6d6; }
+.shatter::before, .shatter::after { content: attr(data-text); content: attr(data-text) / ''; position: absolute; inset: 0; color: #ece6d6; pointer-events: none; }
+.shatter::before { clip-path: polygon(0 0, 100% 0, 100% 38%, 72% 52%, 48% 44%, 22% 60%, 0 50%); }
+.shatter::after { clip-path: polygon(0 50%, 22% 60%, 48% 44%, 72% 52%, 100% 38%, 100% 100%, 0 100%); }
+.shatter > span { clip-path: polygon(0 0, 0 0, 0 0); }
+.shatter::before { animation: swSplitTop 7s ease-in-out infinite; text-shadow: 0 0 18px rgba(127, 240, 216, .18); }
+.shatter::after { animation: swSplitBot 7s ease-in-out infinite; }
+@keyframes swSplitTop { 0%, 62%, 100% { transform: none; } 66% { transform: translate(-3px, -3px) rotate(-.6deg); } 74% { transform: translate(-2px, -2px) rotate(-.4deg); } 82% { transform: none; } }
+@keyframes swSplitBot { 0%, 62%, 100% { transform: none; color: #ece6d6; } 66% { transform: translate(3px, 3px) rotate(.5deg); color: #bfeee2; } 74% { transform: translate(2px, 2px) rotate(.3deg); } 82% { transform: none; color: #ece6d6; } }
+/* Der glühende Riss */
+.auth-card .logo.shatter { padding-bottom: 4px; }
+
+/* ---------- Anmeldung */
+.auth { position: relative; background: radial-gradient(120% 80% at 80% 50%, #0d1522 0%, #070912 70%); }
+.auth-art { background: #070912; }
+.auth-art::after { content: ''; position: absolute; inset: 0 0 0 auto; width: 120px; background: linear-gradient(90deg, transparent, #070912); pointer-events: none; }
+.auth-card { position: relative; }
+.auth-card .tag { color: #a9b3c4; }
+.auth-card .seg { background: rgba(14, 20, 34, .7); border-color: #24304a; }
+.auth-card input { background: rgba(10, 14, 26, .8); border-color: #26324c; }
+.auth-card input:focus { border-color: #7ff0d8; box-shadow: 0 0 0 3px rgba(127, 240, 216, .15); }
+.auth-card .btn.primary { background: linear-gradient(135deg, #2d8f7b, #1f5f7a); border-color: #3fbfa2; color: #f2fffb; box-shadow: 0 0 22px rgba(63, 191, 162, .25); }
+.auth-card .btn.primary:hover { box-shadow: 0 0 30px rgba(63, 191, 162, .45); }
+@media (max-width: 820px) {
+  .auth { grid-template-rows: 44vh auto; }
+  .auth-art::after { inset: auto 0 0 0; width: auto; height: 80px; background: linear-gradient(transparent, #070912); }
+}
+
+/* ---------- SVG-Animationen (Anmeldung + Übersicht) */
+.sw-art .sw-star { animation: swTwinkle 4s ease-in-out infinite; }
+.sw-art .sw-star.st1 { animation-delay: -1s; animation-duration: 5s; } .sw-art .sw-star.st2 { animation-delay: -2.4s; animation-duration: 3.2s; } .sw-art .sw-star.st3 { animation-delay: -3.1s; animation-duration: 6s; }
+@keyframes swTwinkle { 0%, 100% { opacity: .85; } 50% { opacity: .2; } }
+.sw-art .sw-neb { animation: swNeb 18s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+.sw-art .sw-neb.n2 { animation-duration: 23s; }
+@keyframes swNeb { from { transform: scale(1); opacity: .8; } to { transform: scale(1.15) translate(10px, -8px); opacity: 1; } }
+.sw-art .sw-beams { animation: swBeam 14s linear infinite; }
+@keyframes swBeam { to { transform: rotate(360deg); } }
+.sw-art .sw-lamp { animation: swLamp 7s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes swLamp { 0%, 100% { opacity: .55; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.15); } }
+.sw-art .sw-island { animation: swIsland 9s ease-in-out infinite; }
+.sw-art .sw-tower { animation: swIsland 9s ease-in-out infinite; }
+.sw-art .sw-beams { will-change: transform; }
+@keyframes swIsland { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+.sw-art .sw-crack { animation: swCrack 3.6s ease-in-out infinite; filter: drop-shadow(0 0 4px #7ff0d8); }
+@keyframes swCrack { 0%, 100% { opacity: .35; } 45% { opacity: 1; } 55% { opacity: .9; } }
+.sw-art .sw-debris { animation: swDebris 6s ease-in infinite; transform-box: fill-box; transform-origin: center; }
+.sw-art .sw-debris.d2 { animation-delay: -2s; animation-duration: 7s; } .sw-art .sw-debris.d3 { animation-delay: -4s; animation-duration: 5s; }
+@keyframes swDebris { 0% { translate: 0 0; rotate: 0deg; opacity: 0; } 15% { opacity: 1; } 100% { translate: 0 90px; rotate: 160deg; opacity: 0; } }
+.sw-art .sw-moonbit { animation: swMoonbit 11s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes swMoonbit { 0%, 100% { translate: 0 0; rotate: 0deg; } 50% { translate: 10px -6px; rotate: 18deg; } }
+.sw-art .sw-mote { animation: swMote 9s linear infinite; }
+.sw-art .sw-mote.m1 { animation-delay: -1.5s; } .sw-art .sw-mote.m2 { animation-delay: -3s; animation-duration: 11s; } .sw-art .sw-mote.m3 { animation-delay: -4.5s; }
+.sw-art .sw-mote.m4 { animation-delay: -6s; animation-duration: 12s; } .sw-art .sw-mote.m5 { animation-delay: -7.5s; } .sw-art .sw-mote.m6 { animation-delay: -2.2s; animation-duration: 10s; }
+@keyframes swMote { 0% { translate: 0 0; opacity: 0; } 10% { opacity: .9; } 100% { translate: 30px -520px; opacity: 0; } }
+/* Splitter schweben, drehen sich leicht und blitzen auf, wenn das Licht sie trifft */
+.sw-art .sw-float { animation: swFloat 8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.sw-art .sh1 .sw-float { animation-duration: 9.5s; animation-delay: -2s; } .sw-art .sh2 .sw-float { animation-duration: 7.2s; animation-delay: -4s; }
+.sw-art .sh3 .sw-float { animation-duration: 10s; animation-delay: -1s; } .sw-art .sh4 .sw-float { animation-duration: 8.6s; animation-delay: -5s; }
+@keyframes swFloat { 0%, 100% { translate: 0 0; rotate: 0deg; } 33% { translate: 4px -12px; rotate: 2.5deg; } 66% { translate: -5px -4px; rotate: -2deg; } }
+.sw-art .sw-edge { filter: drop-shadow(0 0 5px currentColor); animation: swEdge 4.5s ease-in-out infinite; }
+.sw-art .sh1 .sw-edge { animation-delay: -1s; } .sw-art .sh2 .sw-edge { animation-delay: -2.2s; } .sw-art .sh3 .sw-edge { animation-delay: -3.1s; } .sw-art .sh4 .sw-edge { animation-delay: -.5s; }
+@keyframes swEdge { 0%, 100% { stroke-opacity: .55; } 50% { stroke-opacity: 1; } }
+.sw-art .sw-halo { filter: blur(10px); animation: swEdge 4.5s ease-in-out infinite; }
+.sw-art .sw-sheen { animation: swSheen 14s linear infinite; transform-box: fill-box; }
+.sw-art .sh1 .sw-sheen { animation-delay: -3s; } .sw-art .sh2 .sw-sheen { animation-delay: -6s; } .sw-art .sh3 .sw-sheen { animation-delay: -9s; } .sw-art .sh4 .sw-sheen { animation-delay: -11s; }
+@keyframes swSheen { 0%, 80%, 100% { opacity: 0; translate: -60% 0; } 86% { opacity: 1; } 94% { opacity: 0; translate: 60% 0; } }
+/* kleine Bewegungen in den Welten */
+.w-tent { animation: wTent 5s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.w-tent.t2 { animation-delay: -2.5s; }
+@keyframes wTent { 0%, 100% { rotate: -4deg; } 50% { rotate: 5deg; } }
+.w-search { animation: wSearch 6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes wSearch { 0%, 100% { rotate: -18deg; } 50% { rotate: 22deg; } }
+.w-blink { animation: wBlink 1.6s steps(1) infinite; } @keyframes wBlink { 50% { opacity: 0; } }
+.w-neon { animation: wNeon 3s steps(1) infinite; } @keyframes wNeon { 0%, 40%, 44%, 100% { opacity: 1; } 42% { opacity: .2; } 70% { opacity: .6; } 72% { opacity: 1; } }
+.w-car { animation: wCar 7s linear infinite; } @keyframes wCar { from { translate: -20px 40px; } to { translate: 230px 22px; } }
+.w-rain { animation: wRain .7s linear infinite; } @keyframes wRain { from { translate: 0 -20px; } to { translate: -4px 20px; } }
+.w-flag { animation: wFlag 1.4s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 0 50%; } @keyframes wFlag { to { scale: .75 1; } }
+.w-dragon { animation: wDragon 12s linear infinite; } @keyframes wDragon { 0% { translate: -50px 40px; } 50% { translate: 100px 22px; } 100% { translate: 250px 36px; } }
+
+/* ---------- Übersicht */
+body[data-view=home] .home { position: relative; z-index: 1; }
+.home-sky { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  background:
+    radial-gradient(1px 1px at 12% 18%, #fff8 50%, transparent), radial-gradient(1px 1px at 32% 72%, #fff6 50%, transparent),
+    radial-gradient(1.5px 1.5px at 58% 26%, #fff9 50%, transparent), radial-gradient(1px 1px at 76% 64%, #fff7 50%, transparent),
+    radial-gradient(1px 1px at 88% 12%, #fff8 50%, transparent), radial-gradient(1.5px 1.5px at 6% 88%, #fff6 50%, transparent),
+    radial-gradient(1px 1px at 46% 48%, #fff5 50%, transparent), radial-gradient(1px 1px at 94% 90%, #fff6 50%, transparent),
+    radial-gradient(60% 50% at 15% 20%, rgba(61, 42, 110, .35), transparent 70%),
+    radial-gradient(50% 50% at 85% 80%, rgba(31, 107, 92, .28), transparent 70%),
+    #070912; }
+.home-sky i { position: absolute; width: 90px; height: 70px; opacity: .14; background: linear-gradient(135deg, #7ff0d8, #3d2a6e); clip-path: polygon(8% 12%, 60% 0, 100% 30%, 86% 90%, 30% 100%, 0 66%); animation: swDrift 40s linear infinite; }
+.home-sky i:nth-child(1) { left: 6%; top: 30%; animation-duration: 46s; }
+.home-sky i:nth-child(2) { left: 70%; top: 14%; width: 60px; height: 50px; animation-duration: 38s; animation-delay: -10s; background: linear-gradient(135deg, #ff3fa4, #1a0b26); }
+.home-sky i:nth-child(3) { left: 40%; top: 70%; width: 120px; height: 80px; animation-duration: 55s; animation-delay: -20s; background: linear-gradient(135deg, #e3b45a, #2f5a30); }
+.home-sky i:nth-child(4) { left: 86%; top: 56%; width: 50px; height: 40px; animation-delay: -5s; background: linear-gradient(135deg, #ef5a3c, #2a0d10); }
+.home-sky i:nth-child(5) { left: 20%; top: 84%; width: 40px; height: 34px; animation-duration: 33s; animation-delay: -16s; }
+.home-sky i:nth-child(6) { left: 56%; top: 4%; width: 44px; height: 36px; animation-duration: 50s; animation-delay: -30s; background: linear-gradient(135deg, #d4b764, #11150f); }
+.home-sky i:nth-child(7) { left: 2%; top: 4%; width: 70px; height: 54px; animation-duration: 60s; animation-delay: -8s; background: linear-gradient(135deg, #46c7a0, #0c1f1c); }
+@keyframes swDrift { 0% { transform: translate(0, 0) rotate(0deg); } 50% { transform: translate(40px, -60px) rotate(180deg); } 100% { transform: translate(0, 0) rotate(360deg); } }
+.home-hero { border-bottom: 0; position: relative; }
+.home-hero::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, transparent, #46c7a0 15%, #d4b764 35%, #ff3fa4 55%, #e3b45a 75%, #ef5a3c 90%, transparent); opacity: .6; clip-path: polygon(0 0, 18% 0, 19% 100%, 41% 100%, 42% 0, 63% 0, 64% 100%, 83% 100%, 84% 0, 100% 0, 100% 100%, 0 100%); }
+.home-hero h1 { font-size: clamp(34px, 5.4vw, 56px); margin: 0 0 8px; }
+.home-hero p { color: #a9b3c4; }
+.home-hero .btn.primary { background: linear-gradient(135deg, #2d8f7b, #1f5f7a); border-color: #3fbfa2; color: #f2fffb; box-shadow: 0 0 22px rgba(63, 191, 162, .25); }
+.home-hero .btn.primary:hover { box-shadow: 0 0 34px rgba(63, 191, 162, .5); }
+.hero-art { max-height: 320px; }
+@media (max-width: 700px) { .hero-art { max-height: 230px; } }
+body[data-view=home] h2 { font-family: 'Cinzel', Georgia, serif; letter-spacing: .05em; }
+
+/* ---------- Kampagnen als Splitter */
+.clist { gap: 18px; perspective: 900px; }
+.clist .case {
+  --w: #46c7a0;
+  position: relative; display: flex; min-height: 118px; color: #eef1f6; background: none; border-radius: 0; box-shadow: none;
+  clip-path: polygon(0 7%, 9% 0, 62% 0, 66% 5%, 100% 0, 100% 86%, 94% 100%, 34% 100%, 30% 94%, 0 100%);
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .5));
+  animation: swShardIn .9s cubic-bezier(.2, .9, .3, 1.2) backwards; animation-delay: calc(var(--i) * 45ms);
+  transition: transform .25s ease, filter .25s ease;
+}
+.clist .case:nth-child(even) { clip-path: polygon(0 0, 40% 0, 44% 6%, 92% 0, 100% 12%, 100% 100%, 70% 100%, 66% 94%, 6% 100%, 0 90%); }
+.clist .case:nth-child(3n) { clip-path: polygon(4% 0, 100% 0, 100% 78%, 96% 100%, 52% 100%, 48% 93%, 0 100%, 0 14%); }
+.clist .case::before { content: ''; position: absolute; inset: 0; top: 0; left: 0; width: auto; height: auto; border-radius: 0; z-index: 0;
+  background: linear-gradient(135deg, var(--w), transparent 40%, transparent 60%, var(--w)); opacity: .9; }
+.clist .case::after { content: ''; position: absolute; inset: 2px; z-index: 0; clip-path: inherit;
+  background: linear-gradient(90deg, rgba(8, 11, 20, .97) 0%, rgba(8, 11, 20, .9) 45%, rgba(8, 11, 20, .35) 100%); }
+.clist .case-world { position: absolute; inset: 2px; z-index: 0; clip-path: inherit; opacity: .85; }
+.clist .case-world svg { display: block; width: 100%; height: 100%; }
+.clist .case > .case-world { z-index: 0; }
+.clist .case::after { z-index: 1; }
+.clist .case-open, .clist .case-actions { position: relative; z-index: 2; }
+.clist .case-open { padding: 18px 8px 18px 18px; }
+.clist .case-open::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .16) 50%, transparent 65%); background-size: 250% 100%; background-position: 130% 0; transition: background-position .8s ease; pointer-events: none; }
+.clist .case:hover .case-open::after, .clist .case:focus-within .case-open::after { background-position: -30% 0; }
+.clist .case:hover, .clist .case:focus-within { transform: translateY(-4px) rotateX(4deg) rotateZ(-.4deg); filter: drop-shadow(0 14px 22px rgba(0, 0, 0, .55)) drop-shadow(0 0 12px color-mix(in srgb, var(--w) 45%, transparent)); }
+.clist .case .case-sys { color: var(--w); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+.clist .case .case-title { color: #f3efe4; font-size: 20px; text-shadow: 0 2px 8px rgba(0, 0, 0, .8); }
+.clist .case .case-date, .clist .case .case-meta { color: #9aa5b8; }
+.clist .case .case-actions .icon-btn { color: #c7cedb; background: rgba(8, 11, 20, .55); }
+.clist .case .case-actions .icon-btn:hover { background: rgba(8, 11, 20, .9); color: var(--w); }
+.clist .case.coc { --w: #46c7a0; } .clist .case.dg { --w: #d4b764; } .clist .case.br { --w: #ff3fa4; } .clist .case.dsa { --w: #e3b45a; } .clist .case.dnd { --w: #ef5a3c; }
+.clist .case.br { box-shadow: none; } .clist .case.br::before { height: auto; top: 0; background: linear-gradient(135deg, #ff3fa4, transparent 40%, transparent 60%, #36d6e7); }
+.clist .case.br .case-sys, .clist .case.br .case-date, .clist .case.br .case-meta { color: #8fa3b6; } .clist .case.br .case-sys { color: #ff3fa4; }
+/* Splitter fliegen beim Öffnen zusammen */
+@keyframes swShardIn {
+  0% { opacity: 0; transform: translate(calc((var(--k) - 2) * 40px), 60px) rotate(calc((var(--k) - 2) * 9deg)) scale(.8); filter: blur(4px); }
+  60% { opacity: 1; filter: blur(0); }
+  100% { opacity: 1; transform: none; }
+}
+/* Ab und zu blitzt eine Kante auf */
+.clist .case::before { animation: swCardEdge 6s ease-in-out infinite; animation-delay: calc(var(--i) * -0.7s); }
+@keyframes swCardEdge { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
+/* ---------- Systemauswahl beim Anlegen: kleiner Splitter der Welt */
+.sys-card { overflow: hidden; }
+.sys-card .sys-art { position: absolute; right: -6px; top: -6px; width: 92px; height: 66px; opacity: .55; pointer-events: none; transition: opacity .3s, transform .3s;
+  clip-path: polygon(8% 12%, 62% 0, 100% 28%, 88% 92%, 30% 100%, 0 62%); -webkit-mask-image: linear-gradient(200deg, #000 35%, transparent 90%); mask-image: linear-gradient(200deg, #000 35%, transparent 90%); }
+.sys-card .sys-art svg { display: block; width: 100%; height: 100%; }
+.sys-card.on .sys-art, .sys-card:hover .sys-art { opacity: 1; transform: rotate(-4deg) scale(1.06); }
+.sys-card .sys-name, .sys-card .sys-desc { position: relative; z-index: 1; }
+.sys-card .sys-name { padding-right: 64px; }

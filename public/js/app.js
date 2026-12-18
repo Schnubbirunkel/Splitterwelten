@@ -258,9 +258,9 @@
     const closed = reg && S.config.registration === 'closed';
     app.innerHTML = `
     <div class="auth">
-      <div class="auth-art" aria-hidden="true">${ART_LIGHTHOUSE}</div>
+      <div class="auth-art" aria-hidden="true">${Art.authArt()}</div>
       <div class="auth-card">
-        <h1 class="logo">Splitterwelten</h1>
+        <h1 class="logo shatter" data-text="Splitterwelten"><span>Splitterwelten</span></h1>
         <p class="tag">${esc(t('auth.tagline'))}</p>
         ${S.config.firstUser ? `<p class="note">${esc(t('auth.first'))}</p>` : ''}
         ${joinTok && !S.config.firstUser ? `<p class="note">${esc(t('mp.invitedNote'))}</p>` : ''}
@@ -329,15 +329,16 @@
   function renderHome() {
     const llmOk = S.settings.llm.mode === 'own' ? !!S.settings.llm.baseUrl : S.serverLlm && S.serverLlm.available;
     app.innerHTML = `${topBar(`<span class="who">${esc(S.user.username)}</span>`)}
+    <div class="home-sky" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <main class="home">
       <section class="home-hero">
         <div>
-          <h1>${esc(t('home.title'))}</h1>
+          <h1 class="shatter" data-text="${esc(t('home.title'))}"><span>${esc(t('home.title'))}</span></h1>
           <p>${esc(t('home.lead'))}</p>
           <button class="btn primary big" id="newBtn">${esc(t('home.new'))}</button>
           ${!llmOk ? `<p class="warn">${esc(t('home.nollm'))} <button class="link" id="goSet">${esc(t('home.setup'))}</button></p>` : ''}
         </div>
-        <div class="hero-art" aria-hidden="true">${artFiles()}</div>
+        <div class="hero-art" aria-hidden="true">${Art.homeArt()}</div>
       </section>
       <section>
         <div class="row between"><h2>${esc(t('home.campaigns'))}</h2>
@@ -354,8 +355,9 @@
   function renderCampaignList(list) {
     const el = $('#clist'); if (!el) return;
     if (!list.length) { el.innerHTML = `<p class="muted">${esc(t('home.empty'))}</p>`; return; }
-    el.innerHTML = list.map(c => `
-      <article class="case ${esc(c.system)}">
+    el.innerHTML = list.map((c, i) => `
+      <article class="case ${esc(c.system)}" style="--i:${Math.min(i, 24)};--k:${i % 5}">
+        <span class="case-world" aria-hidden="true">${Art.cardArt(c.system)}</span>
         <button class="case-open" data-open="${esc(c.id)}">
           <span class="case-sys">${esc(Rules.system(c.system).name[lang()])}</span>
           <span class="case-title">${esc(c.title)}</span>
@@ -462,7 +464,7 @@
         ${d.join ? `<p class="note">${esc(t('mp.joinLead', { title: S.campaign.title, sys: Rules.system(d.system).name[L] }))}</p>` : ''}
         <section class="step" ${d.join ? 'hidden' : ''}><h2><span class="num">1</span>${esc(t('new.system'))}</h2>
           <div class="sys-pick">
-            ${SYSTEM_IDS.map(id => `<label class="sys-card ${id} ${d.system === id ? 'on' : ''}"><input type="radio" name="sys" value="${id}" ${d.system === id ? 'checked' : ''}>
+            ${SYSTEM_IDS.map(id => `<label class="sys-card ${id} ${d.system === id ? 'on' : ''}"><input type="radio" name="sys" value="${id}" ${d.system === id ? 'checked' : ''}><span class="sys-art" aria-hidden="true">${Art.cardArt(id)}</span>
               <span class="sys-name">${esc(Rules.system(id).name[L])}</span><span class="sys-desc">${esc(t('new.desc.' + id))}</span></label>`).join('')}
           </div>
         </section>
@@ -2138,30 +2140,6 @@
   const ICON_NOTE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
   const ICON_TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
   const ICON_DOWN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>';
-  const ART_LIGHTHOUSE = `<svg viewBox="0 0 400 600" preserveAspectRatio="xMidYMid slice" width="100%" height="100%">
-    <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1211"/><stop offset="1" stop-color="#1d2b27"/></linearGradient>
-    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e8d9a8" stop-opacity=".55"/><stop offset="1" stop-color="#e8d9a8" stop-opacity="0"/></linearGradient></defs>
-    <rect width="400" height="600" fill="url(#sky)"/>
-    <g fill="#e8e3d3" opacity=".5"><circle cx="40" cy="60" r="1"/><circle cx="120" cy="30" r="1.3"/><circle cx="300" cy="80" r="1"/><circle cx="350" cy="40" r="1.2"/><circle cx="220" cy="110" r=".8"/><circle cx="80" cy="150" r=".9"/></g>
-    <circle cx="320" cy="110" r="34" fill="#d8ceb0" opacity=".85"/><circle cx="332" cy="102" r="34" fill="#13201d"/>
-    <polygon class="beam" points="205,212 400,150 400,290" fill="url(#beam)"/>
-    <path d="M190 470 L196 230 L214 230 L220 470 Z" fill="#cfc6ae"/><path d="M192 330h26M193 290h24M191 380h28M190 430h30" stroke="#8a2a2a" stroke-width="10"/>
-    <rect x="188" y="206" width="34" height="26" fill="#2b2a26"/><rect x="194" y="210" width="22" height="18" fill="#f2df9e"/><path d="M184 206 L205 186 L226 206Z" fill="#2b2a26"/>
-    <path d="M0 520 C60 470 120 480 170 462 L250 462 C300 470 340 500 400 490 L400 600 L0 600Z" fill="#0c1513"/>
-    <path d="M0 560 C80 545 160 575 240 556 S360 548 400 560 L400 600 L0 600Z" fill="#081010"/>
-    <g stroke="#3d5a52" stroke-width="1.5" fill="none" opacity=".7"><path d="M20 575c20-6 40-6 60 0M150 585c20-6 40-6 60 0M290 578c20-6 40-6 60 0"/></g>
-    <g fill="#081010"><path d="M300 560 q8-60 4-110 q10 50 2 110z"/><path d="M318 562 q14-48 10-92 q8 46 0 92z"/></g>
-  </svg>`;
-  const artFiles = () => `<svg viewBox="0 0 360 260" width="100%" height="100%">
-    <g transform="rotate(-6 180 130)"><rect x="40" y="40" width="250" height="180" rx="4" fill="#cdbf99"/><rect x="40" y="40" width="96" height="24" rx="4" fill="#bfae84"/></g>
-    <g transform="rotate(3 180 130)"><rect x="60" y="46" width="250" height="180" rx="3" fill="#e9e1c9"/>
-      <rect x="84" y="70" width="96" height="120" fill="#2c3330"/><circle cx="132" cy="112" r="22" fill="#56615c"/><path d="M98 190c6-30 24-42 34-42s28 12 34 42" fill="#56615c"/>
-      <g fill="#7a6e55"><rect x="196" y="76" width="92" height="6"/><rect x="196" y="92" width="80" height="6"/><rect x="196" y="108" width="88" height="6"/><rect x="196" y="124" width="64" height="6"/><rect x="196" y="150" width="86" height="6"/><rect x="196" y="166" width="70" height="6"/></g>
-      <g transform="rotate(-14 240 200)"><rect x="196" y="184" width="104" height="30" fill="none" stroke="#a3262a" stroke-width="3"/><text x="248" y="205" text-anchor="middle" font-family="Special Elite, monospace" font-size="15" fill="#a3262a">${lang() === 'en' ? 'CONFIDENTIAL' : 'VERTRAULICH'}</text></g>
-    </g>
-    <path d="M300 30 l10 40 -6 2z" fill="#a3262a"/><circle cx="303" cy="28" r="7" fill="#a3262a"/>
-  </svg>`;
-
   // ---------------------------------------------------------------- los
   const stored = localStorage.getItem('sw_lang');
   if (stored) S.settings = { ui: { lang: stored }, llm: {} };

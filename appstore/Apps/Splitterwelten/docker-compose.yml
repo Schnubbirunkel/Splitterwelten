@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "New Spells tab for D&D and DSA casters: known spells with cost, free spell slots or AsP/KaP, a Cast button and long rest. New D&D classes Paladin and Sorcerer."
-    de_DE: "Neuer Zauber-Tab für Zauberkundige in D&D und DSA: bekannte Zauber mit Kosten, freie Zauberplätze bzw. AsP/KaP, Wirken-Knopf und lange Rast. Neue D&D-Klassen Paladin und Zauberer."
+    en_US: "New Splitterwelten look: animated start page with the lighthouse on a floating island surrounded by glowing shards of the five worlds, campaign list as animated world shards, new app icon."
+    de_DE: "Neuer Splitterwelten-Look: animierte Startseite mit dem Leuchtturm auf einer schwebenden Scholle und leuchtenden Splittern der fünf Welten, Kampagnenliste als animierte Welt-Splitter, neues App-Symbol."

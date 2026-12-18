@@ -12,8 +12,8 @@
     'auth.pwhint': 'Mindestens 8 Zeichen. Erlaubte Namen: Buchstaben, Ziffern, Punkt, Unter- und Bindestrich.',
     'auth.closed': 'Die Registrierung ist auf diesem Server geschlossen. Frag den Betreiber nach einem Konto.',
 
-    'home.title': 'Ihre Akten', 'home.lead': 'Jede Kampagne liegt auf dem Server. Melden Sie sich auf einem anderen Gerät an und spielen Sie genau dort weiter, wo Sie aufgehört haben.',
-    'home.new': 'Neue Kampagne', 'home.campaigns': 'Kampagnen', 'home.empty': 'Noch keine Kampagnen. Zeit für die erste Akte.',
+    'home.title': 'Deine Splitter', 'home.lead': 'Jede Kampagne ist ein Splitter einer eigenen Welt. Sie liegen sicher auf dem Server, du spielst auf jedem Gerät genau dort weiter, wo du aufgehört hast.',
+    'home.new': 'Neue Kampagne', 'home.campaigns': 'Deine Welten', 'home.empty': 'Noch keine Splitter. Zeit, die erste Welt zu betreten.',
     'home.import': 'Importieren', 'home.export': 'Als Datei exportieren', 'home.imported': 'Kampagne importiert',
     'home.confirmDel': '„{title}“ endgültig löschen?',
     'home.nollm': 'Es ist noch keine KI eingerichtet.', 'home.setup': 'Jetzt einrichten',
@@ -151,8 +151,8 @@
     'auth.pwhint': 'At least 8 characters. Usernames: letters, digits, dot, underscore, hyphen.',
     'auth.closed': 'Registration is closed on this server. Ask the operator for an account.',
 
-    'home.title': 'Your case files', 'home.lead': 'Every campaign lives on the server. Sign in on another device and continue exactly where you left off.',
-    'home.new': 'New campaign', 'home.campaigns': 'Campaigns', 'home.empty': 'No campaigns yet. Time to open the first file.',
+    'home.title': 'Your shards', 'home.lead': 'Every campaign is a shard of its own world. They live safely on the server, so you can continue on any device exactly where you left off.',
+    'home.new': 'New campaign', 'home.campaigns': 'Your worlds', 'home.empty': 'No shards yet. Time to step into your first world.',
     'home.import': 'Import', 'home.export': 'Export as file', 'home.imported': 'Campaign imported',
     'home.confirmDel': 'Delete “{title}” permanently?',
     'home.nollm': 'No AI configured yet.', 'home.setup': 'Set it up',
