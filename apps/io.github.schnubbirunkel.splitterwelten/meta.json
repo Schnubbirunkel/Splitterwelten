@@ -15,22 +15,22 @@
   "website": "https://github.com/Schnubbirunkel/Splitterwelten",
   "repo": "https://github.com/Schnubbirunkel/Splitterwelten",
   "support": "https://github.com/Schnubbirunkel/Splitterwelten/issues",
-  "tagline": "Solo horror RPG with an AI game master and a real rules engine",
-  "description": "Solo horror roleplaying in the style of Call of Cthulhu and Delta Green: an AI narrates, a real d100 rules engine rolls the dice.\n\nAccounts keep your campaigns on the server, so you can continue on any device. Bring your own AI through any OpenAI-compatible API (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude …). As admin you can share one server AI with all users.\n",
+  "tagline": "Solo RPG with an AI game master and a real rules engine",
+  "description": "Solo roleplaying with an AI game master: horror in the style of Call of Cthulhu and Delta Green, fantasy in the style of The Dark Eye and D&D, neo-noir in the style of Blade Runner. The AI narrates, a real rules engine rolls the dice. Three suggested actions every turn and a music player with Internet Archive and YouTube.\n\nAccounts keep your campaigns on the server, so you can continue on any device. Bring your own AI through any OpenAI-compatible API (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude …). As admin you can share one server AI with all users.\n",
   "tips": {
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "The version number is now shown at the bottom of the settings, with a hint when a newer version is available.",
+  "release_note": "Three suggested actions per turn with highlighted rolls, new rules systems with their own themes (The Dark Eye, D&D, Blade Runner style neo-noir), enemy attack cards and a music and sound player (Internet Archive, YouTube).",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62014555,
-    "arm64": 61659792
+    "amd64": 62041442,
+    "arm64": 61686678
   }
 }
