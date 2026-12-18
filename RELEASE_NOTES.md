@@ -1,5 +1,1 @@
-- Neue Startseite im Splitterwelten-Look: Der Leuchtturm steht jetzt auf einer schwebenden, rissigen Felsscholle. Um ihn herum treiben leuchtende Splitter der fünf Welten (Cthulhu, Delta Green, Neo-Noir, Aventurien, 5e-Fantasy), sein Lichtkegel kreist über sie hinweg. Dazu ein gesprungener Mond, glühende Risse, bröckelnde Steine und aufsteigende Funken.
-- Der Schriftzug „Splitterwelten“ bricht ab und zu entlang eines Risses auseinander.
-- Die Kampagnenübersicht heißt jetzt „Deine Splitter“ und hat einen Sternenhimmel mit treibenden Splittern. Jede Kampagne ist ein Splitter in der Farbe ihrer Welt, mit einem kleinen animierten Bild darin. Beim Öffnen fliegen die Splitter zusammen, beim Drüberfahren leuchten sie auf.
-- Bei „Neue Kampagne“ zeigt jedes Regelsystem einen kleinen Splitter seiner Welt.
-- Neues App-Symbol: Leuchtturm mit Splittern statt Aktenordner.
+- Die Kampagnenübersicht ist jetzt nach Regelsystem sortiert: Jede Welt hat eine eigene Überschrift mit Anzahl, darunter die Kampagnen, neueste zuerst.

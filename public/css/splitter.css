@@ -168,3 +168,11 @@ body[data-view=home] h2 { font-family: 'Cinzel', Georgia, serif; letter-spacing:
 .sys-card.on .sys-art, .sys-card:hover .sys-art { opacity: 1; transform: rotate(-4deg) scale(1.06); }
 .sys-card .sys-name, .sys-card .sys-desc { position: relative; z-index: 1; }
 .sys-card .sys-name { padding-right: 64px; }
+
+/* Überschriften je Welt in der Kampagnenliste */
+.clist-h { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; margin: 14px 0 -4px; font: 700 15px/1.2 'Cinzel', Georgia, serif; letter-spacing: .08em; color: var(--w, #46c7a0); }
+.clist-h:first-child { margin-top: 0; }
+.clist-h::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--w, #46c7a0), transparent); opacity: .6; }
+.clist-h small { order: 2; font: 500 12px var(--ui); color: #9aa5b8; }
+.clist-h::after { order: 3; }
+.clist-h.coc { --w: #46c7a0; } .clist-h.dg { --w: #d4b764; } .clist-h.br { --w: #ff3fa4; } .clist-h.dsa { --w: #e3b45a; } .clist-h.dnd { --w: #ef5a3c; }

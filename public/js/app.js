@@ -355,7 +355,10 @@
   function renderCampaignList(list) {
     const el = $('#clist'); if (!el) return;
     if (!list.length) { el.innerHTML = `<p class="muted">${esc(t('home.empty'))}</p>`; return; }
-    el.innerHTML = list.map((c, i) => `
+    const order = id => { const i = SYSTEM_IDS.indexOf(id); return i < 0 ? 99 : i; };
+    const sorted = list.slice().sort((a, b) => order(a.system) - order(b.system) || new Date(b.updatedAt) - new Date(a.updatedAt));
+    const count = {}; sorted.forEach(c => (count[c.system] = (count[c.system] || 0) + 1));
+    el.innerHTML = sorted.map((c, i) => `${i === 0 || sorted[i - 1].system !== c.system ? `<h3 class="clist-h ${esc(c.system)}"><span>${esc(Rules.system(c.system).name[lang()])}</span><small>${count[c.system]}</small></h3>` : ''}
       <article class="case ${esc(c.system)}" style="--i:${Math.min(i, 24)};--k:${i % 5}">
         <span class="case-world" aria-hidden="true">${Art.cardArt(c.system)}</span>
         <button class="case-open" data-open="${esc(c.id)}">
