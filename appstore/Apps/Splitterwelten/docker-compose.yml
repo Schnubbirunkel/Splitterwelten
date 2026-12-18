@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "The floating music player now sits at the top left everywhere, right where the note icon that brings it back is."
-    de_DE: "Der schwebende Musikplayer sitzt jetzt überall oben links, genau dort, wo auch das Noten-Symbol zum Zurückholen ist."
+    en_US: "New setting: proofread the narration. Every game master reply is smoothed for grammar and phrasing in the campaign's narration language before it is shown (one extra AI request per turn)."
+    de_DE: "Neue Einstellung: Erzählung korrekturlesen lassen. Jede Antwort der Spielleitung wird vor der Anzeige in der Erzählsprache auf Grammatik und Satzbau geglättet (eine zusätzliche KI-Anfrage pro Zug)."

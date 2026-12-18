@@ -6,6 +6,8 @@ const PORT = +(process.env.MOCK_PORT || 9911);
 function reply(messages) {
   const last = messages[messages.length - 1].content;
   const sys = messages[0].content;
+  // Korrekturdurchgang: Text zurückgeben, mit erkennbarer Korrektur
+  if (/meticulous copy editor/.test(sys)) return last.replace(/\bdas Tür\b/g, 'die Tür').replace(/\.\s*$/, '.') + (/(KORRIGIERT)/.test(last) ? '' : ' (KORRIGIERT)');
   if (/WORLD GENESIS/.test(last)) return JSON.stringify({ title: 'Die Welt der Scherben', secret: 'Der Leuchtturmwärter Ansgar hütet einen Splitter, der Seelen frisst. Der Orden der Ebbe will ihn bei Neumond öffnen.', pages: [
     { title: 'Die Bucht von Grauwasser', kind: 'world', summary: 'Ein nebliges Fischernest am Rand der Welt.', body: 'Grauwasser lebt vom Fang und vom Schweigen. Seit Wochen verschwinden Fischer.', tags: ['Grauwasser'] },
     { title: 'Leuchtturm', kind: 'place', summary: 'Alter Turm auf den Klippen.', body: 'Das Licht brennt nachts grün.', tags: [] },

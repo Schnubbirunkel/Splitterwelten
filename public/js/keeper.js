@@ -650,7 +650,31 @@ ${transcript}
     return msgs;
   }
 
-  const api = { pcNames, isPcName, systemPrompt, stateMessage, groupRules, oocTask, classTask, scenarioTask, openingTask, chronicleTask, parse, visible, buildMessages, stripThink, worldGenesisTask, worldUpdateTask, parseWorld, wikiContext, wikiSlug, WIKI_KINDS };
+  /** Korrekturdurchgang: Erzählung sprachlich glätten, Inhalt und Form unverändert */
+  function proofTask(text, lang) {
+    const de = lang !== 'en';
+    const sys = [
+      `You are a meticulous copy editor for ${de ? 'German' : 'English'} fiction (a tabletop role-playing narration).`,
+      'Correct grammar, spelling, punctuation, inflection, word order and clumsy or translated-sounding phrasing so the text reads like it was written by a skilled native author.',
+      'Keep the meaning, every event, name, number, tense, perspective and the second-person address exactly as they are. Do not add, remove, shorten or summarize anything, and do not change what characters say beyond fixing language errors.',
+      'Keep paragraph breaks, Markdown (**bold**, *italics*, lists) and any @Name mentions unchanged. Never translate the text into another language.',
+      de ? 'German specifics: natural idiomatic German, no English sentence patterns or literal translations, correct cases and genders, consistent narrative tense, commas by German rules, German quotation marks „…“, du/ihr capitalised only at the start of a sentence.' : 'English specifics: natural idiomatic English, consistent narrative tense, correct punctuation of dialogue.',
+      'Reply with the corrected text only: no preface, no comments, no quotes or code fences around it. If nothing needs fixing, return the text unchanged.',
+    ].join('\n');
+    return [{ role: 'system', content: sys }, { role: 'user', content: String(text) }];
+  }
+  /** Antwort des Korrekturdurchgangs prüfen; bei Unsinn bleibt der Originaltext */
+  function cleanProof(out, orig) {
+    let t = stripThink(String(out || '')).trim();
+    t = t.replace(/^```[a-z]*\s*\n?/i, '').replace(/\n?```\s*$/, '').trim();
+    t = t.replace(/^(here is|here's|hier ist|hier der|korrigierte[rs]? text|corrected text)[^\n]*:\s*\n+/i, '').trim();
+    if (/^["“„].*["”“]$/s.test(t) && !/^["“„]/.test(orig.trim())) t = t.slice(1, -1).trim();
+    const o = String(orig || '').trim();
+    if (!t || t.length < o.length * 0.7 || t.length > o.length * 1.4 + 40) return o;
+    return t;
+  }
+
+  const api = { proofTask, cleanProof, pcNames, isPcName, systemPrompt, stateMessage, groupRules, oocTask, classTask, scenarioTask, openingTask, chronicleTask, parse, visible, buildMessages, stripThink, worldGenesisTask, worldUpdateTask, parseWorld, wikiContext, wikiSlug, WIKI_KINDS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Keeper = api;
 })(typeof window !== 'undefined' ? window : globalThis);

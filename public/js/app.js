@@ -1450,6 +1450,7 @@
     const quiet = Date.now() < (S.quietUntil || 0);
     html += msgs.slice(start).map(m => { const h = msgHtml(m); const fresh = !S.seen.has(m.id) && !(quiet && m.role === 'gm'); S.seen.add(m.id); return fresh ? h.replace('class="msg ', 'class="msg fresh ') : h; }).join('');
     if (S.busy && S.oocStream) html += `<div class="msg ooc from-gm streaming"><div class="ooc-box" id="streamMsg">${S.streamText ? md(S.streamText) : `<p class="typing"><span></span><span></span><span></span></p>`}</div></div>`;
+    else if (S.busy && S.proofing) html += `<div class="msg gm streaming proofing" id="streamMsg">${md(S.streamText)}<p class="proof-note"><span class="typing"><span></span><span></span><span></span></span><em>${esc(t('game.proofing'))}</em></p></div>`;
     else if (S.busy) html += `<div class="msg gm streaming" id="streamMsg">${S.streamText ? md(S.streamText) : `<p class="typing ${S.busyNote ? 'thinking' : ''}"><span></span><span></span><span></span>${S.busyNote ? `<em>${esc(S.busyNote)}</em>` : ''}</p>`}</div>`;
     else if (S.remoteBusy) html += `<div class="msg gm streaming" id="remoteMsg">${S.remoteText ? md(S.remoteText) : `<p class="typing"><span></span><span></span><span></span></p>`}</div>`;
     el.innerHTML = html;
@@ -1768,6 +1769,7 @@
     if (p.secret && !made) c.secret = p.secret;
     if (p.plan) c.plan = p.plan;
     c.started = true;
+    if (p.narration && proofOn()) p.narration = await proofread(p.narration);
     pushMsg('gm', p.narration || raw, { raw: p.narration + (p.commands.length ? '\n<engine>' + JSON.stringify(p.commands) + '</engine>' : '') });
     applyCommands(p.commands);
     markDirty();
@@ -1824,14 +1826,37 @@
     if (MP()) saveNow();
   }
 
+  /** Korrekturdurchgang (Einstellung): Erzählung vor der Anzeige in der Erzählsprache glätten.
+   *  In Gruppen gilt die Einstellung der Kampagnenleitung (wird in der Kampagne gespeichert). */
+  function proofOn() {
+    const c = S.campaign; if (!c) return false;
+    c.settings = c.settings || {};
+    if (!MP() || isOwner()) c.settings.proofread = !!S.settings.ui.proofread;
+    return !!c.settings.proofread;
+  }
+  async function proofread(text) {
+    S.busy = true; S.proofing = true; S.streamText = text; S.abort = new AbortController();
+    renderLog(); updateComposer(); scrollLog(true);
+    try {
+      const out = await API.chat(Keeper.proofTask(text, narrLang()), { stream: false, temperature: 0.2, max_tokens: Math.min(6000, Math.ceil(text.length / 2) + 600), campaignId: S.campaignId, signal: S.abort.signal });
+      return Keeper.cleanProof(out, text);
+    } catch (e) { return text; }
+    finally { S.busy = false; S.proofing = false; S.streamText = ''; S.abort = null; renderLog(); updateComposer(); }
+  }
+
   async function gmTurn() {
     const c = S.campaign;
     const raw = await streamGM(Keeper.buildMessages(c, { wiki: S.wiki }));
     if (raw === null) return;
     const p = Keeper.parse(raw);
     if (p.plan) c.plan = p.plan;
-    const narration = p.narration || (p.commands.length ? '' : raw);
-    if (narration || p.commands.length) pushMsg('gm', narration, { raw: Keeper.stripThink(raw).replace(/<secret>[\s\S]*?<\/secret>/i, '').replace(/<plan>[\s\S]*?(<\/plan>|(?=<engine)|$)/i, '').trim() });
+    let narration = p.narration || (p.commands.length ? '' : raw);
+    let meta = Keeper.stripThink(raw).replace(/<secret>[\s\S]*?<\/secret>/i, '').replace(/<plan>[\s\S]*?(<\/plan>|(?=<engine)|$)/i, '').trim();
+    if (narration && proofOn()) {
+      const fixed = await proofread(narration);
+      if (fixed !== narration) { meta = meta.includes(narration) ? meta.replace(narration, () => fixed) : fixed + (p.commands.length ? '\n<engine>' + JSON.stringify(p.commands) + '</engine>' : ''); narration = fixed; }
+    }
+    if (narration || p.commands.length) pushMsg('gm', narration, { raw: meta });
     S.quietUntil = Date.now() + 1500; // schon live mitgelesen: nicht noch einmal einblenden
     applyCommands(p.commands);
     markDirty();
@@ -3280,6 +3305,8 @@
           <label>${esc(t('set.fontSize'))} <input id="fontSize" type="range" min="14" max="22" value="${s.ui.fontSize || 17}"></label>
           <label class="check"><input type="checkbox" id="autoRoll" ${s.ui.autoRoll ? 'checked' : ''}> ${esc(t('set.autoRoll'))}</label>
           <label class="check"><input type="checkbox" id="dice3d" ${s.ui.dice3d !== false ? 'checked' : ''}> ${esc(t('set.dice3d'))}</label>
+          <label class="check"><input type="checkbox" id="proofread" ${s.ui.proofread ? 'checked' : ''}> ${esc(t('set.proofread'))}</label>
+          <p class="hint">${esc(t('set.proofreadHint'))}</p>
           <div class="row end"><button class="btn primary">${esc(t('save'))}</button></div>
         </form>
       </section>
@@ -3351,7 +3378,7 @@
     };
     $('#uiForm', m).onsubmit = async e => {
       e.preventDefault();
-      const ui = { lang: $('#uiLang', m).value, narrLang: $('#narrLang', m).value, fontSize: +$('#fontSize', m).value, autoRoll: $('#autoRoll', m).checked, dice3d: $('#dice3d', m).checked };
+      const ui = { lang: $('#uiLang', m).value, narrLang: $('#narrLang', m).value, fontSize: +$('#fontSize', m).value, autoRoll: $('#autoRoll', m).checked, dice3d: $('#dice3d', m).checked, proofread: $('#proofread', m).checked };
       try {
         await API.saveSettings({ ui });
         Object.assign(S.settings.ui, ui);

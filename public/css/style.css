@@ -647,3 +647,7 @@ details.alloc.gen .gen-t select { padding: .15rem .3rem; }
 .gen-grid label { display: flex; flex-direction: column; gap: .15rem; font-size: .88rem; }
 .gen-grid label.own { font-weight: 600; }
 .gen-grid input { width: 5rem; }
+/* Korrekturdurchgang der Erzählung */
+.msg.proofing > :not(.proof-note) { opacity: .7; }
+.proof-note { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; color: var(--ink3); }
+.proof-note .typing { display: inline-flex; margin: 0; }
