@@ -235,6 +235,7 @@ Skills: ${skillNames(sys, lang)}.`;
 - Never decide what a player character says or does, even if their player did not act this round – they simply hold back.
 - ${names.join(', ')} are PLAYER CHARACTERS, never NPCs. When a player's action is directed at another player character (talking to them, asking, helping, giving something, touching, threatening or attacking them – by name or as "my companion"), it is an interaction between two players: narrate the acting character's words and deeds and their immediate effect, then leave the other character's answer or reaction to that character's player (e.g. end with the other character being addressed and the moment open for them).
 - Never invent an NPC with the name of a player character, never use the "npc" command for a player character, and never let an NPC answer in place of a player character. Dialogue between player characters is theirs – do not paraphrase it as an NPC conversation.
+- Lines starting with [DIALOGUE] are an in-character conversation the players had among themselves (they write "@Name" to address another character). It has already happened exactly as written. Do not repeat, rewrite, summarise or continue it, do not write further lines for any player character, and do not answer a [DIALOGUE] line yourself. Treat everything said there as known: agreements, plans, revealed information and feelings shape what happens next, and NPCs who are present may notice what was said openly. Then continue the story from the players' actions.
 - If one player character acts against another (e.g. a contest of strength or persuasion), request the check only from the acting character; the other character's player decides how to respond next round.`;
   }
 
@@ -358,7 +359,9 @@ ${transcript}
     const recent = hist.slice(-(opts.window || 30));
     for (const m of recent) {
       const role = m.role === 'gm' ? 'assistant' : 'user';
-      let content = m.role === 'gm' ? (m.raw || m.text) : m.role === 'engine' ? '[ENGINE] ' + m.text : (m.name && group ? `${m.name}: ${m.text}` : m.text);
+      let content = m.role === 'gm' ? (m.raw || m.text) : m.role === 'engine' ? '[ENGINE] ' + m.text
+        : Array.isArray(m.dialog) && m.dialog.length && group ? `[DIALOGUE] ${m.name} to ${m.dialog.join(', ')}: ${m.text}`
+        : (m.name && group ? `${m.name}: ${m.text}` : m.text);
       if (m.role === 'gm') content = stripThink(content).replace(/<secret>[\s\S]*?<\/secret>/i, '').trim();
       const prev = msgs[msgs.length - 1];
       if (prev.role === role && role === 'user') prev.content += '\n' + content;

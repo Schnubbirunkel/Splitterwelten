@@ -49,6 +49,44 @@
       .concat(Object.entries(c.players || {}).map(([id, p]) => ({ uid: +id, user: p.name, ch: p.character })));
   }
   const firstName = s => String(s || '').trim().split(/\s+/)[0].toLowerCase();
+  // ---------------------------------------------------------------- Dialoge zwischen Spielerfiguren (@Name)
+  const DIALOG_IDLE = 120000; // nach 2 Minuten Stille gilt ein Gespräch als beendet
+  const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  /** Welche anderen Spielerfiguren werden mit @Name angesprochen? */
+  function dialogTargets(text) {
+    if (!MP()) return [];
+    const me = myChar();
+    return party().filter(x => x.ch && x.ch.name && x.ch !== me && !sameId(x.uid, meId()))
+      .filter(x => { const full = x.ch.name.trim(); const first = full.split(/\s+/)[0]; return new RegExp('@(' + reEsc(full) + '|' + reEsc(first) + ')(?![\\p{L}\\d])', 'iu').test(text); })
+      .map(x => x.ch.name);
+  }
+  /** Läuft gerade ein Gespräch zwischen Spielern? Dann wartet die Spielleitung. */
+  function dialogOpen() {
+    const c = S.campaign; if (!c || !MP()) return false;
+    for (let i = c.messages.length - 1; i >= 0; i--) {
+      const x = c.messages[i];
+      if (x.role === 'gm') return false;
+      if (x.role === 'player') return !!x.dialog && Date.now() - x.t < DIALOG_IDLE && !(c.round && c.round.dialogEnd >= x.t);
+    }
+    return false;
+  }
+  function endDialog() {
+    const c = S.campaign; c.round = c.round || { actions: {} }; c.round.dialogEnd = Date.now();
+    refreshGame(); saveNow().then(maybeAdvance);
+  }
+  function renderAtChips() {
+    const el = $('#atChips'); if (!el) return;
+    const others = MP() ? party().filter(x => x.ch && x.ch.name && !sameId(x.uid, meId())) : [];
+    el.hidden = !others.length;
+    el.innerHTML = others.length ? `<span class="muted small">${esc(t('dlg.hint'))}</span>` + others.map(x => `<button type="button" class="chip" data-at="${esc(x.ch.name.split(/\s+/)[0])}">@${esc(x.ch.name.split(/\s+/)[0])}</button>`).join('') : '';
+    $$('[data-at]', el).forEach(b => (b.onclick = () => {
+      const inp = $('#input'); const ins = '@' + b.dataset.at + ' ';
+      const s0 = inp.selectionStart ?? inp.value.length;
+      inp.value = inp.value.slice(0, s0) + (s0 && !/\s$/.test(inp.value.slice(0, s0)) ? ' ' : '') + ins + inp.value.slice(inp.selectionEnd ?? s0);
+      inp.focus(); updateComposer();
+    }));
+  }
+  setInterval(() => { if (S.view === 'game' && MP() && !S.busy) maybeAdvance(); }, 15000);
   /** Für welchen Charakter gilt ein Befehl der KI? Rückgabe: Nutzer-ID (Einzelspiel: undefined) */
   function whoOf(cmd) {
     if (!MP()) return undefined;
@@ -648,6 +686,7 @@
       const d = JSON.parse(e.data || '{}');
       if (S.busy) return;
       S.remoteBusy = !d.done; S.remoteText = d.done ? '' : (d.text || '');
+      if (d.done) S.quietUntil = Date.now() + 10000;
       const el = $('#remoteMsg');
       if (el && S.remoteBusy) { el.innerHTML = S.remoteText ? md(S.remoteText) : '<p class="typing"><span></span><span></span><span></span></p>'; scrollLog(true); }
       else { renderLog(); updateComposer(); }
@@ -732,6 +771,7 @@
     if (c.pending.some(p => p.state !== 'done')) return '';
     const st = roundStatus();
     if (!st.any) return '';
+    if (dialogOpen() && !(c.round && c.round.force)) return '';
     return st.waiting.length === 0 || (c.round && c.round.force) ? 'turn' : '';
   }
   /** Den Spielleiter-Zug auslösen, wenn die Runde fertig ist. Nur ein Gerät bekommt die Sperre. */
@@ -839,6 +879,7 @@
   }
 
   function renderParty() {
+    renderAtChips();
     const el = $('#party'); if (!el) return;
     if (!MP()) { el.hidden = true; el.innerHTML = ''; return; }
     const acts = (S.campaign.round && S.campaign.round.actions) || {};
@@ -903,6 +944,7 @@
         <div class="log" id="log" aria-live="polite"></div>
         <div id="options" class="options" hidden></div>
         <div id="pending" class="pending"></div>
+        <div id="atChips" class="at-chips" hidden></div>
         <form id="composer" class="composer">
           <textarea id="input" rows="2" maxlength="4000" placeholder="${esc(t(isF(c.system) ? 'game.inputPhDu' : 'game.inputPh', { gm }))}" aria-label="${esc(t('game.input'))}"></textarea>
           <div class="composer-actions">
@@ -935,7 +977,7 @@
     }));
     const inp = $('#input');
     inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia('(pointer:fine)').matches) { e.preventDefault(); $('#composer').requestSubmit(); } });
-    inp.addEventListener('input', () => { inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 200) + 'px'; });
+    inp.addEventListener('input', () => { if (MP()) updateComposer(); inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 200) + 'px'; });
     $('#composer').onsubmit = e => { e.preventDefault(); sendPlayer(); };
     $('#stopBtn').onclick = () => { if (S.abort) S.abort.abort(); };
     $('#retryBtn').onclick = retryGM;
@@ -953,7 +995,9 @@
     if (m.role === 'gm') return `<div class="msg gm">${md(m.text)}</div>`;
     if (m.role === 'player') {
       const other = m.by !== undefined && !sameId(m.by, meId());
-      return `<div class="msg player ${other ? 'other' : ''}"><div class="bubble">${m.name && MP() ? `<span class="who">${esc(m.name)}</span>` : ''}${esc(m.text).replace(/\n/g, '<br>')}</div></div>`;
+      const dlg = Array.isArray(m.dialog) && m.dialog.length;
+      const txt = esc(m.text).replace(/\n/g, '<br>').replace(/@([\p{L}\d][\p{L}\d_-]*)/gu, '<b class="at">@$1</b>');
+      return `<div class="msg player ${other ? 'other' : ''} ${dlg ? 'dialog' : ''}"><div class="bubble">${m.name && MP() ? `<span class="who">${esc(m.name)}${dlg ? ` <span class="to">→ ${esc(m.dialog.join(', '))}</span>` : ''}</span>` : ''}${txt}</div></div>`;
     }
     if (m.role === 'engine') return `<div class="msg engine">${ICON_DIE}<div>${esc(m.text).replace(/\n/g, '<br>')}</div></div>`;
     if (m.role === 'error') return `<div class="msg error">${esc(m.text)}</div>`;
@@ -965,7 +1009,10 @@
     const msgs = S.campaign.messages;
     const start = Math.max(0, msgs.length - 200);
     let html = start > 0 ? `<p class="muted small center">${esc(t('game.older', { n: start }))}</p>` : '';
-    html += msgs.slice(start).map(msgHtml).join('');
+    // Nur neue Nachrichten bekommen die Einblend-Animation der Themes (nicht bei jedem Neuzeichnen)
+    if (S.seenFor !== S.campaignId) { S.seen = new Set(msgs.map(m => m.id)); S.seenFor = S.campaignId; }
+    const quiet = Date.now() < (S.quietUntil || 0);
+    html += msgs.slice(start).map(m => { const h = msgHtml(m); const fresh = !S.seen.has(m.id) && !(quiet && m.role === 'gm'); S.seen.add(m.id); return fresh ? h.replace('class="msg ', 'class="msg fresh ') : h; }).join('');
     if (S.busy) html += `<div class="msg gm streaming" id="streamMsg">${S.streamText ? md(S.streamText) : `<p class="typing"><span></span><span></span><span></span></p>`}</div>`;
     else if (S.remoteBusy) html += `<div class="msg gm streaming" id="remoteMsg">${S.remoteText ? md(S.remoteText) : `<p class="typing"><span></span><span></span><span></span></p>`}</div>`;
     el.innerHTML = html;
@@ -1037,23 +1084,27 @@
     const open = blocking() || gmPendingOpen();
     const list = last && Array.isArray(last.options) ? last.options : [];
     if (S.busy || S.remoteBusy || open) { el.hidden = true; el.innerHTML = ''; return; }
+    const dHint = dialogOpen() ? `<div class="waiting dialog-hint">${ICON_CHAT}<span>${esc(t('dlg.open'))}</span><button class="btn ghost small" id="endDlgBtn">${esc(t('dlg.end'))}</button></div>` : '';
+    const bindDlg = () => { if ($('#endDlgBtn')) $('#endDlgBtn').onclick = endDialog; };
     if (MP() && roundStatus().meActed) {
       // Schon gehandelt: auf die anderen warten
       const st = roundStatus();
       el.hidden = false;
-      el.innerHTML = `<div class="waiting">${ICON_USERS}<span>${esc(st.waiting.length ? t('mp.waiting', { names: st.waiting.map(x => x.ch.name || x.user).join(', ') }) : t('mp.gmSoon'))}</span>${isOwner() && st.waiting.length ? `<button class="btn ghost small" id="forceBtn">${esc(t('mp.force'))}</button>` : ''}</div>`;
+      el.innerHTML = dHint + `<div class="waiting">${ICON_USERS}<span>${esc(st.waiting.length ? t('mp.waiting', { names: st.waiting.map(x => x.ch.name || x.user).join(', ') }) : t('mp.gmSoon'))}</span>${isOwner() && st.waiting.length ? `<button class="btn ghost small" id="forceBtn">${esc(t('mp.force'))}</button>` : ''}</div>`;
       if ($('#forceBtn')) $('#forceBtn').onclick = forceRound;
+      bindDlg();
       return;
     }
     if (!list.length) { el.hidden = true; el.innerHTML = ''; return; }
     const L = lang();
     el.hidden = false;
-    el.innerHTML = `<div class="opt-head">${esc(t('opt.head'))}</div>` + list.map((o, i) => {
+    el.innerHTML = dHint + `<div class="opt-head">${esc(t('opt.head'))}</div>` + list.map((o, i) => {
       const ref = o.skill ? Rules.resolve(myChar(), o.skill, L) : null;
       const tag = o.skill ? `<span class="opt-roll">${ICON_DIE}<span>${esc(ref ? ref.label : o.skill)}${ref ? ` <b>${esc(Rules.targetText(myChar(), ref, o.difficulty, o))}</b>` : ''}${o.difficulty && o.difficulty !== 'regular' ? ` · ${esc(Rules.diffText(o.difficulty, L))}` : ''}</span></span>` : '';
       return `<button class="opt ${o.skill ? 'needs-roll' : ''}" data-opt="${i}"><span class="opt-n">${i + 1}</span><span class="opt-text">${esc(o.text)}</span>${tag}</button>`;
     }).join('') + `<div class="opt-own muted small">${esc(t('opt.own'))}</div>`;
     $$('[data-opt]', el).forEach(b => (b.onclick = () => chooseOption(last.options[+b.dataset.opt])));
+    bindDlg();
   }
 
   function chooseOption(o) {
@@ -1095,7 +1146,7 @@
   function updateComposer() {
     const c = S.campaign; if (!c || !$('#sendBtn')) return;
     const open = blocking() || gmPendingOpen();
-    $('#sendBtn').disabled = S.busy || S.remoteBusy || open;
+    $('#sendBtn').disabled = S.busy || ((S.remoteBusy || open) && !dialogTargets($('#input').value).length);
     $('#input').disabled = S.busy;
     $('#stopBtn').hidden = !S.busy;
     const last = c.messages[c.messages.length - 1];
@@ -1126,6 +1177,14 @@
     const inp = $('#input');
     const text = inp.value.trim();
     if (!text || S.busy) return;
+    const to = dialogTargets(text);
+    if (to.length) {
+      // Gespräch zwischen Spielern: kein Zug, die Spielleitung wartet
+      inp.value = ''; inp.style.height = '';
+      pushMsg('player', text, { by: meId(), name: myChar().name, dialog: to });
+      refreshGame(); saveNow();
+      return;
+    }
     if (blocking() || gmPendingOpen()) return;
     inp.value = ''; inp.style.height = '';
     if (MP()) return act(text, null);
@@ -1142,6 +1201,7 @@
     const p = Keeper.parse(raw);
     const narration = p.narration || (p.commands.length ? '' : raw);
     if (narration || p.commands.length) pushMsg('gm', narration, { raw: Keeper.stripThink(raw).replace(/<secret>[\s\S]*?<\/secret>/i, '').trim() });
+    S.quietUntil = Date.now() + 1500; // schon live mitgelesen: nicht noch einmal einblenden
     applyCommands(p.commands);
     markDirty();
     renderLog(); renderScene(); renderPending(); renderSide(); updateComposer();
