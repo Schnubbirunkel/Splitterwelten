@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "Rule system selection: the background no longer tiles with a seam when scrolling; every system now has its own animated backdrop (torchlight and embers, golden dust, drifting fog, flashlight and film grain, rain and neon, neon grid).",
+  "release_note": "Distribute values yourself at character creation in all systems, following the rulebooks: D&D point buy/standard array, Delta Green 72 points, Blade Runner increases by years, Cyberpunk 2020 character/career/pickup points, DSA 1100 AP.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.18.1",
+  "version": "1.19.0",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62771967,
-    "arm64": 62417197
+    "amd64": 62784072,
+    "arm64": 62429308
   }
 }
