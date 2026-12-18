@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "Group chat for multiplayer sessions (not read by the AI), and the AI now understands when player characters interact with each other instead of inventing NPCs with their names.",
+  "release_note": "In-character dialogue between players: write @Name to talk to another character. The AI waits until the conversation is over, does not write lines for you and weaves what was said into the story.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62591531,
-    "arm64": 62236768
+    "amd64": 62593484,
+    "arm64": 62238718
   }
 }
