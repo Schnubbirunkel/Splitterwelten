@@ -91,6 +91,7 @@
 
   root.API = {
     config: () => req('GET', '/api/config'),
+    version: () => req('GET', '/api/version'),
     me: () => req('GET', '/api/auth/me'),
     login: (username, password) => req('POST', '/api/auth/login', { username, password }),
     register: (username, password, invite) => req('POST', '/api/auth/register', { username, password, invite }),

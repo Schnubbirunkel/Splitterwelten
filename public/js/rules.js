@@ -135,6 +135,434 @@
     { id: 'analyst', en: 'Intelligence Analyst', de: 'Nachrichtenanalyst/in', bonus: { bureaucracy: 40, computer: 30, criminology: 20, history: 30, humint: 40, sigint: 30, persuade: 20, search: 20 } },
   ];
 
+  // ================================================================ Fantasy-Systeme
+  // 'dsa' – im Stil von Das Schwarze Auge 5: Talentprobe mit 3W20 gegen drei Eigenschaften, Fertigkeitswert (FW) als Ausgleich, Qualitätsstufen (QS).
+  // 'dnd' – im Stil von D&D 5e (SRD): W20 + Modifikator gegen Schwierigkeitsgrad (SG), Vorteil/Nachteil, Übungsbonus.
+
+  // [id, en, de, Grund-FW, [Eigenschaften] | null (= einfacher W20-Kampfwert)]
+  const DSA_SKILLS = [
+    ['climb', 'Climbing', 'Klettern', 0, ['MU', 'GE', 'KK']],
+    ['body', 'Body Control', 'Körperbeherrschung', 2, ['GE', 'GE', 'KO']],
+    ['strength', 'Feat of Strength', 'Kraftakt', 2, ['KO', 'KK', 'KK']],
+    ['swim', 'Swimming', 'Schwimmen', 0, ['GE', 'KO', 'KK']],
+    ['selfcontrol', 'Self-Control', 'Selbstbeherrschung', 2, ['MU', 'MU', 'KO']],
+    ['perception', 'Perception', 'Sinnesschärfe', 3, ['KL', 'IN', 'IN']],
+    ['stealth', 'Stealth', 'Verbergen', 2, ['MU', 'IN', 'GE']],
+    ['carousing', 'Carousing', 'Zechen', 0, ['KL', 'KO', 'KK']],
+    ['persuade', 'Persuasion', 'Überreden', 1, ['MU', 'IN', 'CH']],
+    ['seduce', 'Seduction', 'Betören', 0, ['MU', 'CH', 'CH']],
+    ['intimidate', 'Intimidation', 'Einschüchtern', 0, ['MU', 'IN', 'CH']],
+    ['etiquette', 'Etiquette', 'Etikette', 0, ['KL', 'IN', 'CH']],
+    ['empathy', 'Empathy', 'Menschenkenntnis', 2, ['KL', 'IN', 'CH']],
+    ['orientation', 'Orientation', 'Orientierung', 1, ['KL', 'IN', 'IN']],
+    ['survival', 'Survival', 'Wildnisleben', 1, ['MU', 'GE', 'KO']],
+    ['tracking', 'Tracking', 'Fährtensuchen', 0, ['MU', 'IN', 'GE']],
+    ['animals', 'Animal Lore', 'Tierkunde', 0, ['MU', 'MU', 'CH']],
+    ['plants', 'Plant Lore', 'Pflanzenkunde', 0, ['KL', 'FF', 'KO']],
+    ['healing', 'Treat Wounds', 'Heilkunde Wunden', 1, ['KL', 'FF', 'FF']],
+    ['history', 'History', 'Geschichtswissen', 0, ['KL', 'KL', 'IN']],
+    ['magiclore', 'Magical Lore', 'Magiekunde', 0, ['KL', 'KL', 'IN']],
+    ['religion', 'Religions', 'Götter & Kulte', 0, ['KL', 'KL', 'IN']],
+    ['locks', 'Pick Locks', 'Schlösserknacken', 0, ['IN', 'FF', 'FF']],
+    ['pickpocket', 'Pickpocket', 'Taschendiebstahl', 0, ['MU', 'FF', 'GE']],
+    ['commerce', 'Commerce', 'Handel', 0, ['KL', 'IN', 'CH']],
+    ['riding', 'Riding', 'Reiten', 0, ['CH', 'GE', 'KK']],
+    ['spellcasting', 'Spellcasting', 'Zaubern', 0, ['KL', 'IN', 'CH']],
+    ['liturgy', 'Liturgy', 'Liturgie', 0, ['MU', 'IN', 'CH']],
+    ['attack', 'Melee Attack', 'Nahkampf (Attacke)', 8, null],
+    ['parry', 'Parry', 'Parade', 4, null],
+    ['ranged', 'Ranged Attack', 'Fernkampf', 6, null],
+    ['dodge', 'Dodge', 'Ausweichen', 0, null],
+  ];
+
+  const DSA_OCCUPATIONS = [
+    { id: 'warrior', en: 'Warrior', de: 'Krieger/in', attr: { MU: 1, KK: 2, KO: 1 }, ap: null,
+      bonus: { attack: 6, parry: 4, ranged: 2, body: 4, strength: 5, selfcontrol: 4, intimidate: 4, riding: 4, etiquette: 2, history: 2 } },
+    { id: 'rogue', en: 'Rogue', de: 'Streuner/in', attr: { GE: 1, FF: 2, IN: 1 }, ap: null,
+      bonus: { attack: 3, parry: 1, ranged: 3, stealth: 7, locks: 6, pickpocket: 6, persuade: 6, empathy: 4, climb: 4, carousing: 3, perception: 3 } },
+    { id: 'mage', en: 'Mage', de: 'Magier/in', attr: { KL: 2, IN: 1, CH: 1 }, ap: { kind: 'asp', max: 30 },
+      bonus: { spellcasting: 10, magiclore: 9, history: 6, etiquette: 4, religion: 3, plants: 3, attack: 1, empathy: 2 } },
+    { id: 'priest', en: 'Priest', de: 'Geweihte/r', attr: { MU: 1, CH: 2, IN: 1 }, ap: { kind: 'kap', max: 20 },
+      bonus: { liturgy: 9, religion: 9, healing: 5, empathy: 5, persuade: 4, etiquette: 3, selfcontrol: 3, attack: 2, parry: 2 } },
+    { id: 'hunter', en: 'Hunter', de: 'Jäger/in', attr: { IN: 1, GE: 1, KO: 1, FF: 1 }, ap: null,
+      bonus: { ranged: 7, attack: 2, parry: 1, survival: 8, tracking: 8, animals: 5, plants: 4, stealth: 5, perception: 5, orientation: 5, climb: 3 } },
+    { id: 'merchant', en: 'Merchant', de: 'Händler/in', attr: { KL: 1, CH: 2, IN: 1 }, ap: null,
+      bonus: { commerce: 10, persuade: 7, empathy: 6, etiquette: 5, orientation: 3, riding: 3, history: 3, carousing: 3, attack: 1 } },
+  ];
+
+  // [id, en, de, Eigenschaft]
+  const DND_SKILLS = [
+    ['athletics', 'Athletics', 'Athletik', 'STR'],
+    ['acrobatics', 'Acrobatics', 'Akrobatik', 'DEX'],
+    ['sleight', 'Sleight of Hand', 'Fingerfertigkeit', 'DEX'],
+    ['stealth', 'Stealth', 'Heimlichkeit', 'DEX'],
+    ['arcana', 'Arcana', 'Arkane Kunde', 'INT'],
+    ['history', 'History', 'Geschichte', 'INT'],
+    ['investigation', 'Investigation', 'Nachforschungen', 'INT'],
+    ['nature', 'Nature', 'Naturkunde', 'INT'],
+    ['religion', 'Religion', 'Religion', 'INT'],
+    ['animal', 'Animal Handling', 'Mit Tieren umgehen', 'WIS'],
+    ['insight', 'Insight', 'Motiv erkennen', 'WIS'],
+    ['medicine', 'Medicine', 'Heilkunde', 'WIS'],
+    ['perception', 'Perception', 'Wahrnehmung', 'WIS'],
+    ['survival', 'Survival', 'Überlebenskunst', 'WIS'],
+    ['deception', 'Deception', 'Täuschen', 'CHA'],
+    ['intimidation', 'Intimidation', 'Einschüchtern', 'CHA'],
+    ['performance', 'Performance', 'Auftreten', 'CHA'],
+    ['persuasion', 'Persuasion', 'Überzeugen', 'CHA'],
+    ['attack_melee', 'Melee Attack', 'Nahkampfangriff', 'STR'],
+    ['attack_ranged', 'Ranged Attack', 'Fernkampfangriff', 'DEX'],
+    ['spell_attack', 'Spell Attack', 'Zauberangriff', 'CAST'],
+    ['save_str', 'Strength Save', 'Rettungswurf Stärke', 'STR'],
+    ['save_dex', 'Dexterity Save', 'Rettungswurf Geschicklichkeit', 'DEX'],
+    ['save_con', 'Constitution Save', 'Rettungswurf Konstitution', 'CON'],
+    ['save_int', 'Intelligence Save', 'Rettungswurf Intelligenz', 'INT'],
+    ['save_wis', 'Wisdom Save', 'Rettungswurf Weisheit', 'WIS'],
+    ['save_cha', 'Charisma Save', 'Rettungswurf Charisma', 'CHA'],
+  ];
+
+  const DND_OCCUPATIONS = [
+    { id: 'fighter', en: 'Fighter', de: 'Kämpfer/in', hd: 10, ac: 16, cast: null, prio: ['STR', 'CON', 'DEX', 'WIS', 'CHA', 'INT'],
+      prof: ['save_str', 'save_con', 'athletics', 'perception', 'intimidation', 'attack_melee', 'attack_ranged'] },
+    { id: 'rogue', en: 'Rogue', de: 'Schurke/Schurkin', hd: 8, ac: 14, cast: null, prio: ['DEX', 'INT', 'CON', 'WIS', 'CHA', 'STR'],
+      prof: ['save_dex', 'save_int', 'stealth', 'sleight', 'acrobatics', 'deception', 'investigation', 'perception', 'attack_melee', 'attack_ranged'] },
+    { id: 'wizard', en: 'Wizard', de: 'Magier/in', hd: 6, ac: 12, cast: 'INT', prio: ['INT', 'CON', 'DEX', 'WIS', 'CHA', 'STR'],
+      prof: ['save_int', 'save_wis', 'arcana', 'history', 'investigation', 'spell_attack'] },
+    { id: 'cleric', en: 'Cleric', de: 'Kleriker/in', hd: 8, ac: 18, cast: 'WIS', prio: ['WIS', 'CON', 'STR', 'CHA', 'DEX', 'INT'],
+      prof: ['save_wis', 'save_cha', 'medicine', 'religion', 'insight', 'attack_melee', 'spell_attack'] },
+    { id: 'ranger', en: 'Ranger', de: 'Waldläufer/in', hd: 10, ac: 14, cast: 'WIS', prio: ['DEX', 'WIS', 'CON', 'STR', 'INT', 'CHA'],
+      prof: ['save_str', 'save_dex', 'survival', 'nature', 'perception', 'stealth', 'attack_melee', 'attack_ranged'] },
+    { id: 'bard', en: 'Bard', de: 'Barde/Bardin', hd: 8, ac: 13, cast: 'CHA', prio: ['CHA', 'DEX', 'CON', 'WIS', 'INT', 'STR'],
+      prof: ['save_dex', 'save_cha', 'performance', 'persuasion', 'deception', 'insight', 'attack_melee', 'spell_attack'] },
+  ];
+
+  const DSA_MODS = { veryeasy: 3, easy: 1, regular: 0, hard: -2, veryhard: -4 };
+  const DND_DC = { veryeasy: 5, easy: 10, regular: 15, hard: 20, veryhard: 25 };
+
+  function abilityMod(v) { return Math.floor(((v | 0) - 10) / 2); }
+  function profBonus(level) { return 2 + Math.floor(((level || 1) - 1) / 4); }
+  function signed(n) { return (n >= 0 ? '+' : '−') + Math.abs(n); }
+  function isFantasy(sysId) { return sysId === 'dsa' || sysId === 'dnd'; }
+
+  function dndSkillValue(ch, id) {
+    const s = DND_SKILLS.find(x => x[0] === id); if (!s) return 0;
+    const occ = DND_OCCUPATIONS.find(o => o.id === ch.occupation) || DND_OCCUPATIONS[0];
+    const prof = (ch.prof || {})[id] ? profBonus(ch.level) : 0;
+    // Nahkampf mit Finesse-Waffen: der bessere Wert aus STR und DEX zählt
+    if (id === 'attack_melee') return Math.max(abilityMod(ch.stats.STR), abilityMod(ch.stats.DEX)) + prof;
+    const ab = s[3] === 'CAST' ? (occ.cast || 'INT') : s[3];
+    return abilityMod(ch.stats[ab]) + prof;
+  }
+
+  function fantasyDerive(ch) {
+    const s = ch.stats;
+    if (ch.system === 'dsa') {
+      ch.hp.max = 5 + s.KO * 2;
+      ch.fate = ch.fate || { cur: 3, max: 3 };
+      if (ch.ap) ch.ap.max = Math.max(ch.ap.max || 0, ch.ap.base || 0);
+      ch.skills.dodge = Math.max(ch.skills.dodge || 0, Math.ceil(s.GE / 2));
+    } else {
+      const occ = DND_OCCUPATIONS.find(o => o.id === ch.occupation) || DND_OCCUPATIONS[0];
+      ch.level = ch.level || 1;
+      const con = abilityMod(s.CON);
+      ch.hp.max = Math.max(1, occ.hd + con + (ch.level - 1) * (Math.floor(occ.hd / 2) + 1 + con));
+      ch.ac = ch.acOverride || (occ.ac + (occ.id === 'rogue' || occ.id === 'ranger' || occ.id === 'wizard' || occ.id === 'bard' ? Math.min(abilityMod(s.DEX), 3) : 0));
+      ch.fate = ch.fate || { cur: 1, max: 1 };
+      for (const [id] of DND_SKILLS) ch.skills[id] = dndSkillValue(ch, id);
+    }
+    ch.hp.cur = Math.min(ch.hp.cur, ch.hp.max);
+    return ch;
+  }
+
+  function fantasyRollStats(sysId) {
+    const s = {};
+    if (sysId === 'dsa') {
+      for (const k of SYSTEMS.dsa.stats) s[k] = 9 + Dice.die(4) + Dice.die(2) - 1; // 10–14
+    } else {
+      for (const k of SYSTEMS.dnd.stats) {
+        const r = [Dice.die(6), Dice.die(6), Dice.die(6), Dice.die(6)].sort((a, b) => a - b);
+        s[k] = r[1] + r[2] + r[3];
+      }
+    }
+    return s;
+  }
+
+  function fantasyCreate(sysId, opts) {
+    const sys = system(sysId);
+    const occ = sys.occupations.find(o => o.id === opts.occupation) || sys.occupations[0];
+    let stats = opts.stats ? Object.assign({}, opts.stats) : fantasyRollStats(sysId);
+    if (sysId === 'dnd' && !opts.stats) {
+      // beste Werte auf die wichtigsten Eigenschaften der Klasse legen
+      const vals = Object.values(stats).sort((a, b) => b - a);
+      stats = {}; occ.prio.forEach((k, i) => (stats[k] = vals[i]));
+    }
+    const ch = {
+      system: sysId, name: opts.name || '', occupation: occ.id, age: opts.age || 25,
+      stats, skills: {}, hp: { cur: 0, max: 0 }, marks: {}, conditions: [], inventory: [], notes: '',
+    };
+    if (sysId === 'dsa') {
+      const base = Object.assign({}, stats);
+      // Professions-Boni auf die Eigenschaften (nur beim Erschaffen, max. 16)
+      if (!opts.stats) for (const [k, v] of Object.entries(occ.attr)) base[k] = Math.min(16, base[k] + v);
+      ch.stats = base;
+      for (const [id, , , b] of DSA_SKILLS) ch.skills[id] = b;
+      for (const [k, v] of Object.entries(occ.bonus)) ch.skills[k] = Math.min(18, (ch.skills[k] || 0) + v);
+      ch.fate = { cur: 3, max: 3 };
+      if (occ.ap) ch.ap = { kind: occ.ap.kind, cur: occ.ap.max, max: occ.ap.max, base: occ.ap.max };
+    } else {
+      ch.level = 1;
+      ch.prof = {}; occ.prof.forEach(p => (ch.prof[p] = true));
+      ch.fate = { cur: 1, max: 1 };
+    }
+    fantasyDerive(ch);
+    ch.hp.cur = ch.hp.max;
+    return ch;
+  }
+
+  const FANTASY_STAT_ALIASES = {
+    MU: ['mu', 'mut', 'courage', 'cou'], KL: ['kl', 'klugheit', 'sagacity', 'sgc'], IN: ['in', 'intuition'], CH: ['ch', 'charisma', 'cha'],
+    FF: ['ff', 'fingerfertigkeit', 'dexterity', 'dex'], GE: ['ge', 'gewandtheit', 'agility', 'agi'], KO: ['ko', 'konstitution', 'constitution', 'con'], KK: ['kk', 'koerperkraft', 'korperkraft', 'strength', 'str'],
+    STR: ['str', 'strength', 'staerke', 'starke', 'st'], DEX: ['dex', 'dexterity', 'geschicklichkeit', 'ge'], CON: ['con', 'constitution', 'konstitution', 'ko'],
+    INT: ['int', 'intelligence', 'intelligenz'], WIS: ['wis', 'wisdom', 'weisheit', 'wei'], CHA: ['cha', 'charisma', 'ch'],
+  };
+  const FANTASY_SKILL_ALIASES = {
+    dsa: { attack: ['attacke', 'at', 'nahkampf', 'melee', 'schwert', 'kampf', 'angriff'], parry: ['pa', 'parieren', 'abwehr'], ranged: ['fk', 'bogen', 'armbrust', 'schiessen', 'werfen'], dodge: ['aw', 'ausweichen'], spellcasting: ['zauber', 'zauberei', 'magie', 'spell'], liturgy: ['liturgie', 'gebet', 'wunder'], perception: ['wahrnehmung', 'sinne', 'spot', 'search', 'suchen'], healing: ['heilkunde', 'erstehilfe', 'medizin'] },
+    dnd: { attack_melee: ['angriff', 'nahkampf', 'attack', 'melee', 'schwert'], attack_ranged: ['fernkampf', 'ranged', 'bogen', 'schuss'], spell_attack: ['zauber', 'spell', 'zauberangriff'], perception: ['spot', 'search', 'suchen'], investigation: ['untersuchen', 'durchsuchen'] },
+  };
+
+  function fantasyResolve(ch, name, lang) {
+    const n = norm(name); const sys = system(ch.system);
+    if (!n) return null;
+    if (ch.system === 'dnd') {
+      // Rettungswürfe: "Rettungswurf Weisheit", "WIS save", "Weisheitsrettungswurf"
+      const save = n.match(/^(?:rettungswurf|save|savingthrow)(.+)$/) || n.match(/^(.+?)(?:rettungswurf|save|savingthrow)$/);
+      if (save) {
+        for (const st of sys.stats) {
+          const al = (FANTASY_STAT_ALIASES[st] || []).concat([norm(sys.statNames.de[st]), norm(sys.statNames.en[st])]);
+          if (al.includes(save[1]) || norm(st) === save[1]) { const id = 'save_' + st.toLowerCase(); return { kind: 'skill', id, value: ch.skills[id], label: skillLabel('dnd', id, lang) }; }
+        }
+      }
+    }
+    for (const st of sys.stats) {
+      const al = (FANTASY_STAT_ALIASES[st] || []).concat([norm(sys.statNames.de[st]), norm(sys.statNames.en[st])]);
+      if (n === norm(st) || al.includes(n) || al.some(a => a.length > 3 && (n === a + 'probe' || n === a + 'check' || n === a + 'swurf'))) {
+        if (ch.system === 'dsa') return { kind: 'stat', id: st, value: ch.stats[st], label: sys.statNames[lang][st] };
+        return { kind: 'stat', id: st, value: abilityMod(ch.stats[st]), label: sys.statNames[lang][st] };
+      }
+    }
+    const extra = FANTASY_SKILL_ALIASES[ch.system] || {};
+    const list = sys.skills.map(([id, en, de]) => ({ id, keys: [norm(id), norm(en), norm(de)].concat(extra[id] || []) }));
+    let hit = list.find(s => s.keys.includes(n));
+    if (!hit) hit = list.find(s => s.keys.some(k => k.length > 2 && (k.startsWith(n) || n.startsWith(k))));
+    if (!hit) hit = list.find(s => s.keys.some(k => k.length > 3 && (k.includes(n) || n.includes(k))));
+    if (!hit) return null;
+    const def = sys.skills.find(x => x[0] === hit.id);
+    const ref = { kind: 'skill', id: hit.id, value: ch.skills[hit.id] || 0, label: skillLabel(ch.system, hit.id, lang) };
+    if (ch.system === 'dsa' && def[4]) ref.attrs = def[4].slice();
+    if (ch.system === 'dsa' && !def[4]) ref.simple = true;
+    return ref;
+  }
+
+  /** Lesbare Zielangabe für Karten und Optionen */
+  function targetText(ch, ref, difficulty, extra) {
+    if (!ref) return '';
+    extra = extra || {};
+    if (ch.system === 'dsa') {
+      const mod = extra.modifier !== undefined ? extra.modifier | 0 : (DSA_MODS[difficulty] || 0);
+      const m = mod ? ` ${signed(mod)}` : '';
+      if (ref.attrs) return `FW ${ref.value} · ${ref.attrs.join('/')} ${ref.attrs.map(a => ch.stats[a]).join('/')}${m}`;
+      return `${ref.value}${m}`;
+    }
+    if (ch.system === 'dnd') {
+      const dc = extra.dc ? extra.dc | 0 : DND_DC[difficulty] || 15;
+      return `${signed(ref.value)} · SG ${dc}`;
+    }
+    if (ch.system === 'dg' && difficulty && DG_MODS[difficulty]) return `${ref.value}% ${signed(DG_MODS[difficulty])}`;
+    if (ch.system === 'coc' && (difficulty === 'hard' || difficulty === 'extreme')) return `${cocThreshold(ref.value, difficulty)}% (${ref.value}%)`;
+    return `${ref.value}%`;
+  }
+
+  function dsaCheck(ch, ref, spec) {
+    const diff = spec.difficulty in DSA_MODS ? spec.difficulty : 'regular';
+    const mod = spec.modifier !== undefined ? spec.modifier | 0 : DSA_MODS[diff];
+    const res = { system: 'dsa', ref, base: ref.value, difficulty: diff, modifier: mod, canPush: false, canLuck: false, luckCost: 0, pushed: false };
+    if (ref.attrs) {
+      const dice = [Dice.die(20), Dice.die(20), Dice.die(20)];
+      let fp = ref.value;
+      const targets = ref.attrs.map(a => ch.stats[a] + mod);
+      dice.forEach((d, i) => { if (d > targets[i]) fp -= d - targets[i]; });
+      const ones = dice.filter(d => d === 1).length, twenties = dice.filter(d => d === 20).length;
+      let level, success;
+      if (ones >= 2) { level = 'crit'; success = true; fp = Math.max(fp, ref.value); }
+      else if (twenties >= 2) { level = 'fumble'; success = false; }
+      else { success = fp >= 0; level = success ? 'regular' : 'fail'; }
+      const qs = success ? Math.min(6, Math.max(1, Math.ceil(Math.max(fp, 1) / 3))) * (level === 'crit' ? 2 : 1) : 0;
+      Object.assign(res, { dice: { rolls: dice, targets }, roll: dice.join(' · '), target: targets.join('/'), fp, qs: Math.min(qs, 6), level, success });
+    } else {
+      const d = Dice.die(20); const target = ref.value + mod;
+      const level = d === 1 ? 'crit' : d === 20 ? 'fumble' : d <= target ? 'regular' : 'fail';
+      const success = level === 'crit' || level === 'regular';
+      Object.assign(res, { dice: { rolls: [d], targets: [target] }, roll: d, target, qs: success ? 1 : 0, level, success });
+    }
+    res.canReroll = !res.success && !spec.rerolled && ch.fate && ch.fate.cur > 0;
+    if (res.success && ref.kind === 'skill') ch.marks[ref.id] = true;
+    return res;
+  }
+
+  function dndCheck(ch, ref, spec) {
+    const diff = spec.difficulty in DND_DC ? spec.difficulty : 'regular';
+    const dc = spec.dc ? Math.max(1, Math.min(40, spec.dc | 0)) : DND_DC[diff];
+    const adv = !!(spec.advantage || (spec.bonus | 0) > 0), dis = !!(spec.disadvantage || (spec.penalty | 0) > 0);
+    const mode = adv && !dis ? 'adv' : dis && !adv ? 'dis' : '';
+    const a = Dice.die(20), b = mode ? Dice.die(20) : null;
+    const d = mode === 'adv' ? Math.max(a, b) : mode === 'dis' ? Math.min(a, b) : a;
+    const total = d + ref.value;
+    const level = d === 20 ? 'crit' : d === 1 ? 'fumble' : total >= dc ? 'regular' : 'fail';
+    const success = level === 'crit' || level === 'regular';
+    return {
+      system: 'dnd', ref, base: ref.value, difficulty: diff, dc, mode, dice: { rolls: b === null ? [a] : [a, b], d20: d }, roll: total, total, target: dc, level, success,
+      canPush: false, canLuck: false, luckCost: 0, pushed: false,
+      canReroll: !success && !spec.rerolled && ch.fate && ch.fate.cur > 0,
+    };
+  }
+
+  /** Schicksalspunkt (DSA) bzw. Inspiration (D&D): Probe wiederholen */
+  function spendReroll(ch, res, spec) {
+    if (!res.canReroll || !ch.fate || ch.fate.cur < 1) return null;
+    ch.fate.cur -= 1;
+    const again = check(ch, Object.assign({}, spec || {}, { ref: res.ref, difficulty: res.difficulty, modifier: res.modifier, dc: res.dc, rerolled: true, advantage: ch.system === 'dnd' }), 'de');
+    again.canReroll = false;
+    again.rerollSpent = true;
+    return again;
+  }
+
+  function fantasyOpposed(ch, spec, lang) {
+    const mine = check(ch, { name: spec.name, ref: spec.ref, bonus: spec.bonus, penalty: spec.penalty, difficulty: 'regular' }, lang);
+    if (mine.error) return mine;
+    let npc, winner;
+    if (ch.system === 'dsa') {
+      const fw = Math.max(0, Math.min(20, spec.npcValue | 0 || 6));
+      const r = dsaCheck({ stats: { A: 12, B: 12, C: 12 }, marks: {}, fate: null }, { kind: 'skill', id: 'npc', value: fw, attrs: ['A', 'B', 'C'] }, {});
+      npc = { name: spec.npcName || 'NSC', skill: spec.vs || '', value: fw, roll: r.roll, level: r.level, qs: r.qs };
+      winner = mine.qs > r.qs ? 'player' : r.qs > mine.qs ? 'npc' : mine.qs === 0 ? 'none' : (mine.base >= fw ? 'player' : 'npc');
+    } else {
+      const mod = Math.max(-5, Math.min(15, spec.npcValue | 0));
+      const d = Dice.die(20);
+      npc = { name: spec.npcName || 'NSC', skill: spec.vs || '', value: mod, roll: d + mod, level: d === 20 ? 'crit' : d === 1 ? 'fumble' : 'regular' };
+      winner = mine.total > npc.roll ? 'player' : mine.total < npc.roll ? 'npc' : (mine.base >= mod ? 'player' : 'npc');
+      mine.success = winner === 'player';
+    }
+    mine.canReroll = false;
+    return Object.assign(mine, { opposed: true, npc, winner });
+  }
+
+  /** NSC greift an. D&D: Angriffswurf gegen RK. Sonst: Abwehrprobe des Charakters (fail = Treffer). */
+  function npcAttack(ch, spec, lang) {
+    const de = lang !== 'en';
+    if (ch.system === 'dnd') {
+      const bonus = Math.max(-5, Math.min(15, spec.bonus | 0));
+      const d = Dice.die(20); const total = d + bonus;
+      const hit = d === 20 || (d !== 1 && total >= ch.ac);
+      return { system: 'dnd', kind: 'npcattack', npc: spec.npc || 'NSC', d20: d, roll: total, target: ch.ac, hit, crit: d === 20, level: hit ? 'fail' : 'regular', success: !hit };
+    }
+    const prefer = ch.system === 'dsa' ? ['parry', 'dodge'] : ch.system === 'coc' ? ['dodge'] : ['dodge'];
+    let ref = null;
+    for (const id of prefer) { const r = resolve(ch, id, lang); if (r && (!ref || r.value > ref.value)) ref = r; }
+    const r = check(ch, { ref, difficulty: spec.difficulty }, lang);
+    return Object.assign(r, { kind: 'defense', npc: spec.npc || (de ? 'Gegner' : 'Enemy'), hit: !r.success });
+  }
+
+  function fantasyDamageEffects(ch, amt, before) {
+    const effects = [];
+    if (ch.system === 'dsa') {
+      // DSA: LeP dürfen unter 0 fallen; ab 0 im Sterben, ab −KO tot. Schmerzstufen bei 3/4, 1/2, 1/4.
+      ch.hp.cur = before - amt;
+      if (ch.hp.cur <= -ch.stats.KO) { effects.push('dead'); addCondition(ch, 'dead'); }
+      else if (ch.hp.cur <= 0) { effects.push('dying'); addCondition(ch, 'dying'); addCondition(ch, 'unconscious'); }
+      else {
+        const pain = ch.hp.cur <= ch.hp.max / 4 ? 3 : ch.hp.cur <= ch.hp.max / 2 ? 2 : ch.hp.cur <= ch.hp.max * 3 / 4 ? 1 : 0;
+        ch.conditions = ch.conditions.filter(c => !/^pain\d$/.test(c));
+        if (pain) { addCondition(ch, 'pain' + pain); effects.push('pain' + pain); }
+      }
+    } else {
+      const over = amt - before;
+      ch.hp.cur = Math.max(0, before - amt);
+      if (ch.hp.cur === 0 && over >= ch.hp.max) { effects.push('dead'); addCondition(ch, 'dead'); }
+      else if (ch.hp.cur === 0) { effects.push('dying'); addCondition(ch, 'dying'); addCondition(ch, 'unconscious'); }
+    }
+    return effects;
+  }
+
+  function fantasyImprove(ch) {
+    const results = [];
+    if (ch.system === 'dsa') {
+      for (const id of Object.keys(ch.marks)) {
+        if (!ch.marks[id]) continue;
+        const cur = ch.skills[id] || 0;
+        const r = Dice.die(20);
+        if (r > cur && cur < 18) { ch.skills[id] = cur + 1; results.push({ id, roll: r, gain: 1, from: cur, to: cur + 1 }); }
+        else results.push({ id, roll: r, gain: 0, from: cur, to: cur });
+      }
+      ch.fate.cur = ch.fate.max;
+      if (ch.ap) ch.ap.cur = ch.ap.max;
+    } else {
+      const from = ch.level || 1;
+      ch.level = Math.min(20, from + 1);
+      const before = ch.hp.max;
+      fantasyDerive(ch);
+      ch.hp.cur = ch.hp.max;
+      ch.fate.cur = ch.fate.max;
+      results.push({ id: 'level', gain: ch.level - from, from, to: ch.level, hp: ch.hp.max - before });
+    }
+    ch.marks = {};
+    removeCondition(ch, 'pain1'); removeCondition(ch, 'pain2'); removeCondition(ch, 'pain3');
+    return { skills: results, sanGain: null };
+  }
+
+  function fantasyReport(res, lang) {
+    const de = lang !== 'en';
+    if (res.kind === 'npcattack') {
+      return de ? `${res.npc} greift an: W20 ${res.d20} → ${res.roll} gegen RK ${res.target} ⇒ ${res.hit ? (res.crit ? 'KRITISCHER TREFFER' : 'TREFFER') : 'VERFEHLT'}`
+        : `${res.npc} attacks: d20 ${res.d20} → ${res.roll} vs AC ${res.target} ⇒ ${res.hit ? (res.crit ? 'CRITICAL HIT' : 'HIT') : 'MISS'}`;
+    }
+    let s;
+    if (res.system === 'dsa') {
+      const m = res.modifier ? `, ${signed(res.modifier)}` : '';
+      if (res.ref.attrs) s = `${res.ref.label} (FW ${res.base}, ${res.ref.attrs.join('/')} ${res.target}${m}): ${de ? 'gewürfelt' : 'rolled'} ${res.roll} → ${levelText(res.level, lang).toUpperCase()}${res.success ? ` (QS ${res.qs})` : ''}`;
+      else s = `${res.ref.label} (${res.base}${m}): ${de ? 'gewürfelt' : 'rolled'} ${res.roll} → ${levelText(res.level, lang).toUpperCase()}`;
+    } else {
+      const adv = res.mode === 'adv' ? (de ? ', Vorteil' : ', advantage') : res.mode === 'dis' ? (de ? ', Nachteil' : ', disadvantage') : '';
+      s = res.opposed ? `${res.ref.label} (${signed(res.base)}${adv}): W20 ${res.dice.rolls.join('/')} → ${res.total}`
+        : `${res.ref.label} (${signed(res.base)} ${de ? 'gegen SG' : 'vs DC'} ${res.dc}${adv}): W20 ${res.dice.rolls.join('/')} → ${res.total} → ${levelText(res.level, lang).toUpperCase()}`;
+    }
+    if (res.rerollSpent) s += res.system === 'dsa' ? (de ? ' (Schicksalspunkt eingesetzt)' : ' (fate point spent)') : (de ? ' (Inspiration eingesetzt)' : ' (inspiration spent)');
+    if (res.kind === 'defense') s += de ? ` ⇒ ${res.hit ? 'GETROFFEN' : 'abgewehrt'}` : ` ⇒ ${res.hit ? 'HIT' : 'defended'}`;
+    if (res.opposed) {
+      s += de ? ` | gegen ${res.npc.name} ${res.npc.skill} ${res.npc.value}: ${res.npc.roll}` : ` | vs ${res.npc.name} ${res.npc.skill} ${res.npc.value}: ${res.npc.roll}`;
+      const w = { player: de ? 'Held gewinnt' : 'hero wins', npc: de ? 'NSC gewinnt' : 'NPC wins', none: de ? 'niemand gewinnt' : 'nobody wins' }[res.winner];
+      s += ` ⇒ ${w}`;
+    }
+    return s;
+  }
+
+  function fantasySummary(ch, lang) {
+    const sys = system(ch.system); const de = lang !== 'en';
+    const occ = sys.occupations.find(o => o.id === ch.occupation);
+    const lines = [`Name: ${ch.name || '?'} – ${occ ? occ[de ? 'de' : 'en'] : ch.occupation}${ch.system === 'dnd' ? ', ' + (de ? 'Stufe ' : 'level ') + ch.level : ''}, ${ch.age}`];
+    if (ch.system === 'dsa') {
+      lines.push(`${de ? 'Eigenschaften' : 'Attributes'}: ${sys.stats.map(k => `${k} ${ch.stats[k]}`).join(', ')}`);
+      lines.push(`LeP ${ch.hp.cur}/${ch.hp.max}${ch.ap ? `, ${ch.ap.kind === 'asp' ? 'AsP' : 'KaP'} ${ch.ap.cur}/${ch.ap.max}` : ''}, ${de ? 'Schicksalspunkte' : 'Fate points'} ${ch.fate.cur}/${ch.fate.max}`);
+      lines.push(`${de ? 'Wichtige Talente (FW ≥ 4) und Kampfwerte' : 'Key skills (≥ 4) and combat values'}: ` + sys.skills.filter(([id]) => (ch.skills[id] || 0) >= 4).map(([id]) => `${skillLabel('dsa', id, lang)} ${ch.skills[id]}`).join(', '));
+    } else {
+      lines.push(`${de ? 'Attribute' : 'Abilities'}: ${sys.stats.map(k => `${k} ${ch.stats[k]} (${signed(abilityMod(ch.stats[k]))})`).join(', ')}`);
+      lines.push(`HP ${ch.hp.cur}/${ch.hp.max}, ${de ? 'RK' : 'AC'} ${ch.ac}, ${de ? 'Übungsbonus' : 'proficiency'} +${profBonus(ch.level)}, ${de ? 'Inspiration' : 'inspiration'} ${ch.fate.cur}`);
+      lines.push(`${de ? 'Geübt' : 'Proficient'}: ` + Object.keys(ch.prof || {}).map(id => `${skillLabel('dnd', id, lang)} ${signed(ch.skills[id])}`).join(', '));
+    }
+    if (ch.conditions.length) lines.push(`${de ? 'Zustände' : 'Conditions'}: ${ch.conditions.join(', ')}`);
+    if (ch.inventory.length) lines.push(`${de ? 'Ausrüstung' : 'Inventory'}: ${ch.inventory.join(', ')}`);
+    return lines.join('\n');
+  }
+
   // ---------------------------------------------------------------- Systeme
   const SYSTEMS = {
     coc: {
@@ -165,6 +593,34 @@
       difficulties: ['easy', 'regular', 'hard', 'veryhard'],
       mythosSkill: 'unnatural',
     },
+    dsa: {
+      id: 'dsa', kind: 'fantasy',
+      name: { de: 'DSA-Stil (Aventurien-Fantasy)', en: 'DSA style (dark-eye fantasy)' },
+      gm: { de: 'Meister', en: 'Game Master' },
+      stats: ['MU', 'KL', 'IN', 'CH', 'FF', 'GE', 'KO', 'KK'],
+      statNames: {
+        de: { MU: 'Mut', KL: 'Klugheit', IN: 'Intuition', CH: 'Charisma', FF: 'Fingerfertigkeit', GE: 'Gewandtheit', KO: 'Konstitution', KK: 'Körperkraft' },
+        en: { MU: 'Courage', KL: 'Sagacity', IN: 'Intuition', CH: 'Charisma', FF: 'Dexterity', GE: 'Agility', KO: 'Constitution', KK: 'Strength' },
+      },
+      skills: DSA_SKILLS,
+      occupations: DSA_OCCUPATIONS,
+      difficulties: ['veryeasy', 'easy', 'regular', 'hard', 'veryhard'],
+      mythosSkill: null,
+    },
+    dnd: {
+      id: 'dnd', kind: 'fantasy',
+      name: { de: 'D&D-Stil (5e-Fantasy)', en: 'D&D style (5e fantasy)' },
+      gm: { de: 'Dungeon Master', en: 'Dungeon Master' },
+      stats: ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'],
+      statNames: {
+        de: { STR: 'Stärke', DEX: 'Geschicklichkeit', CON: 'Konstitution', INT: 'Intelligenz', WIS: 'Weisheit', CHA: 'Charisma' },
+        en: { STR: 'Strength', DEX: 'Dexterity', CON: 'Constitution', INT: 'Intelligence', WIS: 'Wisdom', CHA: 'Charisma' },
+      },
+      skills: DND_SKILLS,
+      occupations: DND_OCCUPATIONS,
+      difficulties: ['veryeasy', 'easy', 'regular', 'hard', 'veryhard'],
+      mythosSkill: null,
+    },
   };
 
   const DG_MODS = { veryeasy: 40, easy: 20, regular: 0, hard: -20, veryhard: -40 };
@@ -193,6 +649,7 @@
   }
 
   function derive(ch) {
+    if (isFantasy(ch.system)) return fantasyDerive(ch);
     const s = ch.stats;
     if (ch.system === 'coc') {
       const hpMax = Math.floor((s.CON + s.SIZ) / 10);
@@ -220,6 +677,7 @@
 
   // ---------------------------------------------------------------- Charaktererschaffung
   function rollStats(sysId) {
+    if (isFantasy(sysId)) return fantasyRollStats(sysId);
     const s = {};
     if (sysId === 'coc') {
       for (const k of ['STR', 'CON', 'DEX', 'APP', 'POW']) s[k] = Dice.roll('3d6').total * 5;
@@ -243,6 +701,7 @@
   /** Neuen Charakter erzeugen. opts: { name, occupation, stats (optional), lang } */
   function createCharacter(sysId, opts) {
     opts = opts || {};
+    if (isFantasy(sysId)) return fantasyCreate(sysId, opts);
     const sys = system(sysId);
     const stats = opts.stats || rollStats(sysId);
     const skills = baseSkills(sysId, stats);
@@ -301,6 +760,7 @@
    */
   function resolve(ch, name, lang) {
     lang = lang || 'de';
+    if (isFantasy(ch.system)) return fantasyResolve(ch, name, lang);
     const n = norm(name);
     if (!n) return null;
     const sys = system(ch.system);
@@ -364,6 +824,8 @@
     lang = lang || 'de';
     const ref = spec.ref || resolve(ch, spec.name, lang);
     if (!ref) return { error: 'unknown_skill', name: spec.name };
+    if (ch.system === 'dsa') return dsaCheck(ch, ref, spec);
+    if (ch.system === 'dnd') return dndCheck(ch, ref, spec);
     const base = Math.max(0, ref.value | 0);
     let res;
     if (ch.system === 'coc') {
@@ -432,6 +894,7 @@
 
   /** Vergleichende Probe: Spieler gegen Wert eines NSC */
   function opposed(ch, spec, lang) {
+    if (isFantasy(ch.system)) return fantasyOpposed(ch, spec, lang);
     const mine = check(ch, { name: spec.name, ref: spec.ref, bonus: spec.bonus, penalty: spec.penalty }, lang);
     if (mine.error) return mine;
     const npcVal = Math.max(1, Math.min(99, spec.npcValue | 0 || 50));
@@ -527,6 +990,7 @@
     const r = Dice.roll(expr);
     const amt = Math.max(0, r.total);
     const before = ch.hp.cur;
+    if (isFantasy(ch.system)) return { roll: r, amount: amt, before, effects: fantasyDamageEffects(ch, amt, before), after: ch.hp.cur, source: opts.source || '' };
     ch.hp.cur = Math.max(0, before - amt);
     const effects = [];
     if (ch.system === 'coc') {
@@ -555,7 +1019,7 @@
     const r = Dice.roll(expr);
     const before = ch.hp.cur;
     ch.hp.cur = Math.min(ch.hp.max, before + Math.max(0, r.total));
-    if (ch.hp.cur > 0) { removeCondition(ch, 'dying'); }
+    if (ch.hp.cur > 0) { removeCondition(ch, 'dying'); if (isFantasy(ch.system)) { removeCondition(ch, 'unconscious'); fantasyDamageEffects(ch, 0, ch.hp.cur); } }
     if (ch.system === 'dg' && ch.hp.cur > 2) removeCondition(ch, 'unconscious');
     return { roll: r, amount: ch.hp.cur - before, before, after: ch.hp.cur };
   }
@@ -579,6 +1043,7 @@
   // ---------------------------------------------------------------- Entwicklung
   /** Sitzungsende: markierte Fertigkeiten steigern, Tagesverlust zurücksetzen */
   function improve(ch) {
+    if (isFantasy(ch.system)) return fantasyImprove(ch);
     const results = [];
     for (const id of Object.keys(ch.marks)) {
       if (!ch.marks[id]) continue;
@@ -637,6 +1102,7 @@
     lang = lang || 'de';
     const de = lang === 'de';
     if (res.error) return (de ? 'Unbekannte Fertigkeit: ' : 'Unknown skill: ') + res.name;
+    if (isFantasy(res.system) || res.kind === 'npcattack') return fantasyReport(res, lang);
     let s = `${res.ref.label} (${res.base}%, ${diffText(res.difficulty, lang)}`;
     if (res.system === 'coc' && res.net) s += res.net > 0 ? `, ${res.net} ${de ? 'Bonuswürfel' : 'bonus die'}` : `, ${-res.net} ${de ? 'Maluswürfel' : 'penalty die'}`;
     if (res.system === 'dg' && res.modifier) s += `, ${res.modifier > 0 ? '+' : ''}${res.modifier}% → ${res.target}%`;
@@ -671,6 +1137,7 @@
 
   /** Kompakter Charakterzustand für den Systemprompt */
   function summary(ch, lang) {
+    if (isFantasy(ch.system)) return fantasySummary(ch, lang);
     const sys = system(ch.system);
     const de = lang !== 'en';
     const stats = sys.stats.map(k => `${k} ${ch.stats[k]}${ch.system === 'dg' ? ' (' + ch.stats[k] * 5 + '%)' : ''}`).join(', ');
@@ -699,6 +1166,7 @@
     addCondition, removeCondition, hasCondition,
     reportCheck, reportSanity, reportDamage, summary, levelText, diffText, effectText,
     cocLevel, dgLevel,
+    isFantasy, targetText, spendReroll, npcAttack, abilityMod, profBonus, signed,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rules = api;

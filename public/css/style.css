@@ -301,3 +301,4 @@ table.users td.actions { display: flex; gap: 6px; justify-content: flex-end; fle
 .toast { background: var(--paper); color: var(--paper-ink); padding: 10px 14px; border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); font-size: 14px; border-left: 4px solid var(--brass); transition: opacity .5s, transform .5s; }
 .toast.ok { border-left-color: var(--ok); } .toast.bad { border-left-color: var(--accent); }
 .toast.out { opacity: 0; transform: translateY(10px); }
+.version-line { text-align: center; margin: 18px 0 0; } .version-line b { color: var(--ink2); font-weight: 500; }

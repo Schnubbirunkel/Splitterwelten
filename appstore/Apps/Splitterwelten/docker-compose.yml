@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: Better support for reasoning models (DeepSeek, Qwen …) – new "Thinking" setting under Settings → AI, a thinking indicator and a clear error when the model runs out of tokens while thinking.
-    de_DE: Bessere Unterstützung für Reasoning-Modelle (DeepSeek, Qwen …) – neue Einstellung „Nachdenken“ unter Einstellungen → KI, Anzeige „Die KI denkt nach …“ und eine klare Fehlermeldung, wenn das Modell beim Nachdenken das Tokenlimit erreicht.
+    en_US: The version number is now shown at the bottom of the settings, with a hint when a newer version is available.
+    de_DE: Die Versionsnummer steht jetzt unten in den Einstellungen, mit Hinweis, wenn eine neuere Version verfügbar ist.

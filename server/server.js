@@ -208,6 +208,30 @@ function route(method, pattern, opts, handler) {
 
 const USERNAME_RE = /^[A-Za-z0-9_.-]{3,32}$/;
 
+// Update-Hinweis: neueste Version aus den GitHub-Releases (alle 6 h, abschaltbar mit UPDATE_CHECK=false)
+const UPDATE_REPO = process.env.UPDATE_REPO || 'Schnubbirunkel/Splitterwelten';
+let latestCache = { t: 0, version: null };
+async function latestVersion() {
+  if (process.env.UPDATE_CHECK === 'false') return null;
+  if (Date.now() - latestCache.t < 6 * 3600e3) return latestCache.version;
+  latestCache.t = Date.now();
+  try {
+    const r = await fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases/latest`, { headers: { 'User-Agent': 'Splitterwelten', Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(8000) });
+    if (r.ok) { const j = await r.json(); latestCache.version = String(j.tag_name || '').replace(/^v/, '') || null; }
+  } catch (e) { /* offline – kein Hinweis */ }
+  return latestCache.version;
+}
+function newerThan(a, b) {
+  const pa = String(a || '').split('.').map(n => +n || 0), pb = String(b || '').split('.').map(n => +n || 0);
+  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+  return false;
+}
+
+route('GET', '/api/version', {}, async (req, res) => {
+  const latest = await latestVersion();
+  send(res, 200, { version: APP_VERSION, latest, updateAvailable: !!latest && newerThan(latest, APP_VERSION), repo: UPDATE_REPO });
+});
+
 route('GET', '/api/config', { auth: false }, (req, res) => {
   const userCount = db.prepare('SELECT COUNT(*) n FROM users').get().n;
   send(res, 200, { registration: userCount === 0 ? 'open' : REGISTRATION, firstUser: userCount === 0, version: APP_VERSION });

@@ -1057,7 +1057,14 @@
         </details>
       </section>
       ${S.user.isAdmin ? `<section data-sp="admin" class="hidden"><div id="adminBox"><p class="muted">${esc(t('loading'))}</p></div></section>` : ''}
+      <p class="version-line muted small" id="versionLine">Splitterwelten ${esc((S.config && S.config.version) || '')}</p>
     `, { wide: true });
+    API.version().then(v => {
+      const el = $('#versionLine', m); if (!el) return;
+      el.innerHTML = `Splitterwelten <b>${esc(v.version)}</b>` + (v.updateAvailable
+        ? ` · <a href="https://github.com/${esc(v.repo)}/releases/latest" target="_blank" rel="noopener">${esc(t('set.updateAvail', { v: v.latest }))}</a>`
+        : v.latest ? ` · ${esc(t('set.upToDate'))}` : '');
+    }).catch(() => {});
 
     $('#uiLang', m).value = s.ui.lang; $('#narrLang', m).value = s.ui.narrLang;
     $$('[data-st]', m).forEach(b => (b.onclick = () => {
