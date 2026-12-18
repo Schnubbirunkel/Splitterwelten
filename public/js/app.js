@@ -384,7 +384,8 @@
   async function exportCampaign(id) {
     try {
       const c = await API.getCampaign(id);
-      const blob = new Blob([JSON.stringify({ splitterwelten: 1, title: c.title, system: c.system, data: c.data }, null, 2)], { type: 'application/json' });
+      let wiki = []; try { wiki = (await API.wiki(id)).pages || []; } catch (e) { /* ohne Wiki */ }
+      const blob = new Blob([JSON.stringify({ splitterwelten: 1, title: c.title, system: c.system, data: c.data, wiki }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = (c.title || 'kampagne').replace(/[^\p{L}\p{N} _-]/gu, '').trim().replace(/\s+/g, '_') + '.json';
@@ -398,7 +399,8 @@
     try {
       const j = JSON.parse(await f.text());
       if (!j.splitterwelten || !j.data || !j.data.character) throw new Error('bad_import');
-      await API.createCampaign(j.title || 'Import', j.system || j.data.system, j.data);
+      const r = await API.createCampaign(j.title || 'Import', j.system || j.data.system, j.data);
+      if (Array.isArray(j.wiki) && j.wiki.length) await API.wikiSave(r.id, j.wiki, [], true);
       toast(t('home.imported'));
       showHome();
     } catch (err) { toast(errText(err.message === 'bad_import' ? err : new Error('bad_import')), 'bad'); }
@@ -588,7 +590,7 @@
     $('#beginBtn').disabled = true;
     try {
       const r = await API.createCampaign(c.title, c.system, c);
-      S.campaign = c; S.campaignId = r.id; S.version = r.version; S.base = clone(c); S.role = 'owner'; S.members = [];
+      S.campaign = c; S.campaignId = r.id; S.version = r.version; S.base = clone(c); S.role = 'owner'; S.members = []; S.wiki = [];
       localStorage.setItem('sw_last_' + S.user.id, r.id);
       S.view = 'game'; S.tab = 'story'; history.replaceState(null, '', '#c-' + r.id);
       render();
@@ -602,6 +604,7 @@
     try {
       const r = await API.getCampaign(id);
       S.campaign = migrate(r.data); S.campaignId = r.id; S.version = r.version; S.base = clone(S.campaign);
+      S.wiki = []; loadWiki();
       S.dirty = false; S.conflict = false; S.showSecret = false; S.editSheet = false; S.sheetUid = null;
       S.remoteBusy = false; S.remoteText = ''; S.mergeTries = 0;
       applyPeople(r);
@@ -702,6 +705,7 @@
       else { renderLog(); updateComposer(); }
     });
     es.addEventListener('chat', e => onChat(JSON.parse(e.data || '{}')));
+    es.addEventListener('wiki', () => loadWiki());
     es.addEventListener('deleted', () => { toast(t('mp.deleted'), 'bad'); showHome(); });
   }
   // ---------------------------------------------------------------- Gruppenchat (geht nicht an die KI)
@@ -1030,7 +1034,7 @@
     const quiet = Date.now() < (S.quietUntil || 0);
     html += msgs.slice(start).map(m => { const h = msgHtml(m); const fresh = !S.seen.has(m.id) && !(quiet && m.role === 'gm'); S.seen.add(m.id); return fresh ? h.replace('class="msg ', 'class="msg fresh ') : h; }).join('');
     if (S.busy && S.oocStream) html += `<div class="msg ooc from-gm streaming"><div class="ooc-box" id="streamMsg">${S.streamText ? md(S.streamText) : `<p class="typing"><span></span><span></span><span></span></p>`}</div></div>`;
-    else if (S.busy) html += `<div class="msg gm streaming" id="streamMsg">${S.streamText ? md(S.streamText) : `<p class="typing"><span></span><span></span><span></span></p>`}</div>`;
+    else if (S.busy) html += `<div class="msg gm streaming" id="streamMsg">${S.streamText ? md(S.streamText) : `<p class="typing ${S.busyNote ? 'thinking' : ''}"><span></span><span></span><span></span>${S.busyNote ? `<em>${esc(S.busyNote)}</em>` : ''}</p>`}</div>`;
     else if (S.remoteBusy) html += `<div class="msg gm streaming" id="remoteMsg">${S.remoteText ? md(S.remoteText) : `<p class="typing"><span></span><span></span><span></span></p>`}</div>`;
     el.innerHTML = html;
     renderOptions();
@@ -1294,12 +1298,16 @@
   // ---------------------------------------------------------------- Spielzüge
   async function runScenarioStart() {
     const c = S.campaign;
-    const messages = Keeper.buildMessages(c, { extra: Keeper.scenarioTask(c), window: 0 });
+    // Erst erschafft die Welt-KI die Welt und das Wiki, dann eröffnet die Spielleitung
+    const made = worldOn() && !(S.wiki || []).length ? await worldGenesis() : (S.wiki || []).length > 0;
+    if (made === null) return;
+    const messages = Keeper.buildMessages(c, { extra: made ? Keeper.openingTask(c) : Keeper.scenarioTask(c), window: 0, wiki: S.wiki });
     const raw = await streamGM(messages);
     if (raw === null) return;
     const p = Keeper.parse(raw);
-    if (p.title) c.title = p.title.slice(0, 120);
-    if (p.secret) c.secret = p.secret;
+    if (p.title && !made) c.title = p.title.slice(0, 120);
+    if (p.secret && !made) c.secret = p.secret;
+    if (p.plan) c.plan = p.plan;
     c.started = true;
     pushMsg('gm', p.narration || raw, { raw: p.narration + (p.commands.length ? '\n<engine>' + JSON.stringify(p.commands) + '</engine>' : '') });
     applyCommands(p.commands);
@@ -1347,7 +1355,7 @@
     if (c.wishes.length > 12) c.wishes.splice(0, c.wishes.length - 12);
     markDirty(); renderLog();
     S.oocStream = true;
-    const raw = await streamGM(Keeper.buildMessages(c, { extra: Keeper.oocTask(c, text, who) }));
+    const raw = await streamGM(Keeper.buildMessages(c, { extra: Keeper.oocTask(c, text, who), wiki: S.wiki, noPlan: true }));
     S.oocStream = false;
     if (raw !== null) {
       const reply = Keeper.visible(raw).trim() || Keeper.stripThink(raw).replace(/<engine>[\s\S]*?(<\/engine>|$)/gi, '').trim();
@@ -1359,18 +1367,87 @@
 
   async function gmTurn() {
     const c = S.campaign;
-    const raw = await streamGM(Keeper.buildMessages(c));
+    const raw = await streamGM(Keeper.buildMessages(c, { wiki: S.wiki }));
     if (raw === null) return;
     const p = Keeper.parse(raw);
+    if (p.plan) c.plan = p.plan;
     const narration = p.narration || (p.commands.length ? '' : raw);
-    if (narration || p.commands.length) pushMsg('gm', narration, { raw: Keeper.stripThink(raw).replace(/<secret>[\s\S]*?<\/secret>/i, '').trim() });
+    if (narration || p.commands.length) pushMsg('gm', narration, { raw: Keeper.stripThink(raw).replace(/<secret>[\s\S]*?<\/secret>/i, '').replace(/<plan>[\s\S]*?(<\/plan>|(?=<engine)|$)/i, '').trim() });
     S.quietUntil = Date.now() + 1500; // schon live mitgelesen: nicht noch einmal einblenden
     applyCommands(p.commands);
     markDirty();
     renderLog(); renderScene(); renderPending(); renderSide(); updateComposer();
     maybeChronicle();
+    worldTick();
     if (S.settings.ui.autoRoll) autoResolve();
   }
+
+  // ---------------------------------------------------------------- Welt-KI („Weltenlenker“) und Wiki auf dem Server
+  const worldOn = () => !!S.campaign && (S.campaign.settings || {}).worldAi !== false;
+  async function loadWiki() {
+    const id = S.campaignId; if (!id) return;
+    try {
+      const r = await API.wiki(id);
+      if (id !== S.campaignId) return;
+      S.wiki = r.pages || [];
+      if (S.view === 'game' && $('.wiki') && !(document.activeElement && document.activeElement.id === 'wikiQ')) renderSide();
+    } catch (e) { /* später erneut */ }
+  }
+  /** Welt und Abenteuer erschaffen. true = Wiki angelegt, false = Fallback (klassischer Start), null = abgebrochen */
+  async function worldGenesis() {
+    const c = S.campaign; const id = S.campaignId;
+    S.busy = true; S.busyNote = t('world.genesis'); renderLog(); updateComposer();
+    try {
+      let w = null;
+      for (let i = 0; i < 2 && !w; i++) {
+        const out = await API.chat(Keeper.worldGenesisTask(c), { stream: false, temperature: 0.8, max_tokens: 6000, campaignId: id });
+        w = Keeper.parseWorld(out);
+        if (w && w.pages.length < 3) w = null;
+      }
+      if (!w || id !== S.campaignId) return false;
+      await API.wikiSave(id, w.pages, [], true);
+      S.wiki = w.pages.map(p => Object.assign({ updatedAt: Date.now() }, p));
+      if (w.title) c.title = w.title;
+      if (w.secret) c.secret = w.secret;
+      c.world = { turn: 0, directives: [], events: [] };
+      markDirty();
+      return true;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return null;
+      return false; // Welt-KI nicht verfügbar: klassischer Start
+    } finally {
+      S.busy = false; S.busyNote = '';
+    }
+  }
+  /** Nach jedem Zug im Hintergrund: Wiki pflegen, Welt weiterlaufen lassen, Anweisungen für die Spielleitung */
+  let worldRunning = false;
+  async function worldTick() {
+    const c = S.campaign; const id = S.campaignId;
+    if (!worldOn() || worldRunning || !id || !c.started) return;
+    worldRunning = true; S.worldBusy = true; refreshWikiBadge();
+    try {
+      const pages = S.wiki || [];
+      const out = await API.chat(Keeper.worldUpdateTask(c, pages, { bootstrap: !pages.length }), { stream: false, temperature: 0.5, max_tokens: 3500, campaignId: id });
+      const w = Keeper.parseWorld(out);
+      if (!w || id !== S.campaignId || S.campaign !== c) return;
+      // bestehende Seiten unter ihrem bisherigen Kennzeichen fortschreiben
+      const known = new Map(pages.map(p => [p.slug, p]));
+      const byTitle = new Map(pages.map(p => [String(p.title).toLowerCase(), p]));
+      w.pages.forEach(p => { const o = byTitle.get(p.title.toLowerCase()); if (o) p.slug = o.slug; if (!p.body && known.get(p.slug)) p.body = known.get(p.slug).body; });
+      const remove = w.remove.filter(sl => known.has(sl) && !w.pages.some(p => p.slug === sl));
+      if (w.pages.length || remove.length) {
+        await API.wikiSave(id, w.pages, remove);
+        await loadWiki();
+      }
+      c.world = c.world || {};
+      c.world.turn = (c.world.turn || 0) + 1;
+      c.world.directives = w.directives;
+      c.world.events = (w.events || []).concat(c.world.events || []).slice(0, 12);
+      markDirty();
+    } catch (e) { /* beim nächsten Zug erneut */ }
+    finally { worldRunning = false; S.worldBusy = false; refreshWikiBadge(); }
+  }
+  function refreshWikiBadge() { const b = $('#wikiBusy'); if (b) b.hidden = !S.worldBusy; }
 
   async function retryGM() {
     const c = S.campaign;
@@ -2079,6 +2156,7 @@
       ${c.npcs.length ? `<dl class="npcs">${c.npcs.map(n => `<dt>${esc(n.name)}</dt><dd>${esc(n.note || '')}</dd>`).join('')}</dl>` : `<p class="muted small">—</p>`}
       <h3>${esc(t('ooc.wishes'))} <span class="count">${(c.wishes || []).length}</span></h3>
       ${(c.wishes || []).length ? `<ol class="clues wishes">${c.wishes.map((x, i) => `<li><span>${x.name && MP() ? `<b>${esc(x.name)}:</b> ` : ''}${esc(x.text)}</span><button class="icon-btn small" data-unwish="${i}" aria-label="${esc(t('remove'))}">✕</button></li>`).join('')}</ol>` : `<p class="muted small">${esc(t('ooc.noWishes'))}</p>`}
+      ${wikiHtml()}
       <h3>${esc(t('file.chronicle'))}</h3>
       <p class="chronicle">${c.chronicle ? esc(c.chronicle) : `<span class="muted small">${esc(t('file.noChronicle'))}</span>`}</p>
       <h3>${esc(t('file.setup'))}</h3>
@@ -2094,6 +2172,33 @@
     $('#clueForm').onsubmit = e => { e.preventDefault(); const v = $('#clueIn').value.trim(); if (v) { c.clues.push({ text: v, t: Date.now() }); markDirty(); renderFile(el); } };
     if ($('#showSecret')) $('#showSecret').onclick = async () => { if (await confirmBox(t('file.revealQ'), t('file.revealGo'), true)) { S.showSecret = true; renderFile(el); } };
     if ($('#hideSecret')) $('#hideSecret').onclick = () => { S.showSecret = false; renderFile(el); };
+    bindWiki(el);
+  }
+
+  // ---------------------------------------------------------------- Welt-Wiki im Journal
+  const WIKI_ORDER = ['world', 'thread', 'place', 'person', 'faction', 'item', 'lore', 'timeline', 'secret'];
+  function wikiHtml() {
+    const c = S.campaign;
+    const all = (S.wiki || []).filter(p => S.showSecret || !p.secret);
+    const q = (S.wikiQ || '').trim().toLowerCase();
+    const list = q ? all.filter(p => [p.title, p.summary, p.body].concat(p.tags || []).join(' ').toLowerCase().includes(q)) : all;
+    const groups = WIKI_ORDER.map(k => [k, list.filter(p => p.kind === k)]).filter(g => g[1].length);
+    const on = worldOn();
+    const head = `<h3 class="wiki-h">${esc(t('wiki.head'))} <span class="count">${all.length}</span><span id="wikiBusy" class="wiki-busy" ${S.worldBusy ? '' : 'hidden'}>${esc(t('wiki.busy'))}</span></h3>`;
+    const tog = isOwner() ? `<label class="check small wiki-toggle"><input type="checkbox" id="worldAi" ${on ? 'checked' : ''}> ${esc(t('wiki.toggle'))}</label>` : '';
+    if (!all.length) return `<div class="wiki">${head}<p class="muted small">${esc(t(on ? 'wiki.empty' : 'wiki.off'))}</p>${tog}</div>`;
+    const dirs = S.showSecret && c.world && (c.world.directives || []).length ? `<div class="wiki-dirs"><b>${esc(t('wiki.directives'))}</b><ul>${c.world.directives.map(d => `<li>${esc(d)}</li>`).join('')}</ul>${c.plan ? `<b>${esc(t('wiki.plan'))}</b><p>${esc(c.plan)}</p>` : ''}</div>` : '';
+    return `<div class="wiki">${head}
+      <input id="wikiQ" class="wiki-q" type="search" placeholder="${esc(t('wiki.search'))}" value="${esc(S.wikiQ || '')}">
+      ${groups.map(([k, ps]) => `<div class="wiki-group"><div class="wiki-kind">${esc(t('wiki.k.' + k))}</div>${ps.map(p => `<details class="wiki-page ${p.secret ? 'secret' : ''}" data-slug="${esc(p.slug)}" ${S.wikiOpen === p.slug ? 'open' : ''}><summary><span class="wp-title">${esc(p.title)}</span>${p.summary ? `<span class="wp-sum">${esc(p.summary)}</span>` : ''}</summary><div class="wp-body">${md(p.body || p.summary || '')}${(p.tags || []).length ? `<p class="muted small">${esc(p.tags.join(' · '))}</p>` : ''}</div></details>`).join('')}</div>`).join('') || `<p class="muted small">${esc(t('wiki.none'))}</p>`}
+      ${dirs}${tog}</div>`;
+  }
+  function bindWiki(el) {
+    const q = $('#wikiQ', el);
+    if (q) q.oninput = () => { S.wikiQ = q.value; const pos = q.selectionStart; renderSide(); const n = $('#wikiQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
+    $$('.wiki-page', el).forEach(d => (d.ontoggle = () => { if (d.open) S.wikiOpen = d.dataset.slug; else if (S.wikiOpen === d.dataset.slug) S.wikiOpen = null; }));
+    const tg = $('#worldAi', el);
+    if (tg) tg.onchange = () => { S.campaign.settings.worldAi = tg.checked; markDirty(); if (tg.checked && S.campaign.started && !(S.wiki || []).length) worldTick(); renderSide(); };
   }
 
   function renderDice(el) {

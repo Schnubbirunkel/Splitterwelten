@@ -31,3 +31,25 @@ test('Nachrichten bauen', () => {
   assert.equal(m[0].role, 'system'); assert.equal(m.filter(x => x.role === 'system').length, 1);
   assert.equal(m[2].content, '[ENGINE] r1\np');
 });
+
+test('Plan wird gelesen und nie angezeigt', () => {
+  const raw = 'Erzählung.\n<plan>\n1. A\n2. B\n</plan>\n<engine>[{"cmd":"clue","text":"x"}]</engine>';
+  const p = K.parse(raw);
+  assert.equal(p.narration, 'Erzählung.'); assert.equal(p.plan, '1. A\n2. B'); assert.equal(p.commands.length, 1);
+  assert.equal(K.visible('Text <plan>1. geheim'), 'Text');
+  assert.equal(K.visible(raw), 'Erzählung.');
+});
+
+test('Welt-KI: Antwort lesen und Wiki-Kontext', () => {
+  const w = K.parseWorld('```json\n{"title":"T","pages":[{"title":"Merle","kind":"person","summary":"Botin","body":"Sucht den Bruder.","tags":["Botin Merle"]},{"title":"Ansgar","kind":"PERSON","body":"geheim","secret":true},{"kind":"place"}],"directives":"Ein Fremder kommt."}\n```');
+  assert.equal(w.pages.length, 2); assert.equal(w.pages[1].kind, 'person'); assert.equal(w.pages[0].slug, 'merle');
+  assert.deepEqual(w.directives, ['Ein Fremder kommt.']);
+  assert.equal(K.parseWorld('kein json'), null);
+  const c = { system: 'dnd', settings: { narrLang: 'de' }, character: R.createCharacter('dnd', { name: 'X' }), scene: { title: 'Taverne' }, clues: [], npcs: [], notes: [], secret: '', chronicle: '', plan: '1. weiter',
+    world: { directives: ['Ein Fremder kommt.'] }, messages: [{ role: 'gm', text: 'Merle winkt dir zu.' }] };
+  const pages = [{ title: 'Welt', kind: 'world', body: 'Überblick' }, { title: 'Merle', kind: 'person', summary: 'Botin', body: 'Sucht den Bruder.' }, { title: 'Hafen', kind: 'place', summary: 'Kai', body: 'LANGTEXT' }];
+  const ctx = K.wikiContext(c, pages);
+  assert.match(ctx, /### Merle/); assert.match(ctx, /### Welt/); assert.doesNotMatch(ctx, /LANGTEXT/); assert.match(ctx, /- Hafen \[place\]: Kai/);
+  const m = K.buildMessages(c, { wiki: pages });
+  assert.match(m[0].content, /<plan>/); assert.match(m[0].content, /WORLD MASTER DIRECTIVES/); assert.match(m[0].content, /YOUR PLAN/);
+});

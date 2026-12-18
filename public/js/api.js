@@ -116,6 +116,8 @@
     chatList: id => req('GET', '/api/campaigns/' + encodeURIComponent(id) + '/chat'),
     chatSend: (id, text, name) => req('POST', '/api/campaigns/' + encodeURIComponent(id) + '/chat', { text, name }),
     lock: (id, release) => req('POST', '/api/campaigns/' + encodeURIComponent(id) + '/lock', { release: !!release }),
+    wiki: id => req('GET', '/api/campaigns/' + encodeURIComponent(id) + '/wiki'),
+    wikiSave: (id, pages, remove, replace) => req('POST', '/api/campaigns/' + encodeURIComponent(id) + '/wiki', { pages: pages || [], remove: remove || [], replace: !!replace }),
     models: () => req('GET', '/api/llm/models'),
     adminUsers: () => req('GET', '/api/admin/users'),
     adminDeleteUser: id => req('DELETE', '/api/admin/users/' + id, {}),

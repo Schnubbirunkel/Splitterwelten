@@ -6,13 +6,25 @@ const PORT = +(process.env.MOCK_PORT || 9911);
 function reply(messages) {
   const last = messages[messages.length - 1].content;
   const sys = messages[0].content;
+  if (/WORLD GENESIS/.test(last)) return JSON.stringify({ title: 'Die Welt der Scherben', secret: 'Der Leuchtturmwärter Ansgar hütet einen Splitter, der Seelen frisst. Der Orden der Ebbe will ihn bei Neumond öffnen.', pages: [
+    { title: 'Die Bucht von Grauwasser', kind: 'world', summary: 'Ein nebliges Fischernest am Rand der Welt.', body: 'Grauwasser lebt vom Fang und vom Schweigen. Seit Wochen verschwinden Fischer.', tags: ['Grauwasser'] },
+    { title: 'Leuchtturm', kind: 'place', summary: 'Alter Turm auf den Klippen.', body: 'Das Licht brennt nachts grün.', tags: [] },
+    { title: 'Merle', kind: 'person', summary: 'Botin des Vogts.', body: 'Merle sucht ihren Bruder.', tags: [] },
+    { title: 'Ansgar', kind: 'person', summary: 'Leuchtturmwärter.', body: 'Ansgar hütet den Splitter.', tags: [], secret: true },
+    { title: 'Orden der Ebbe', kind: 'faction', summary: 'Geheimbund.', body: 'Will den Splitter öffnen.', tags: [], secret: true },
+    { title: 'Die verschwundenen Fischer', kind: 'thread', summary: 'Drei Männer fehlen.', body: 'Spuren führen zum Turm.', tags: [] },
+    { title: 'Zeitleiste', kind: 'timeline', summary: 'Neumond in drei Tagen.', body: 'Tag 3: Ritual.', tags: [], secret: true } ] });
+  if (/WORLD UPDATE/.test(last)) return '```json\n' + JSON.stringify({ pages: [
+    { title: 'Merle', kind: 'person', summary: 'Botin des Vogts, vertraut den Helden.', body: 'Merle sucht ihren Bruder und hat den Helden von den Holzfällern erzählt.', tags: [] },
+    { title: 'Krummer Kessel', kind: 'place', summary: 'Taverne in Eichenfurt.', body: 'Hier trafen die Helden Merle.', tags: ['Zum Krummen Kessel'] } ],
+    events: ['Der Orden schickt einen Späher in die Taverne.'], directives: ['Ein Fremder in der Taverne beobachtet die Gruppe.'] }) + '\n```';
   if (/OUT-OF-CHARACTER MESSAGE/.test(last)) return 'Gute Idee! Ich lasse den Drachen in den nächsten Szenen auftauchen, erst als Gerücht, dann als Schatten am Himmel.';
   if (/CLASS TASK/.test(last)) {
     if (/Attribute ids: MU/.test(last)) return '{"name":"Sumpfhexe","description":"Eine Hexe aus den Sümpfen.","features":"Spricht mit Tieren.","attr":{"KL":1,"IN":2,"CH":1},"ap":"asp","bonus":{"spellcasting":8,"plants":7,"animals":6,"healing":5,"perception":4},"equipment":["Dolch","Kräuterbeutel"]}';
     return 'Hier ist deine Klasse:\n```json\n{"name":"Runenschmied","description":"Brennt Runen in Waffen.","features":"Runen verstärken Schläge.","hd":10,"ac":16,"dexAc":false,"cast":"INT","prio":["STR","INT","CON","DEX","WIS","CHA"],"saves":["STR","INT"],"skills":["arcana","athletics","history"],"equipment":["Schmiedehammer","Runensteine"]}\n```';
   }
   if (/high-tech, low-life cyberpunk/.test(sys)) {
-    if (/SZENARIO-AUFGABE|SCENARIO TASK/.test(last)) {
+    if (/SZENARIO-AUFGABE|SCENARIO TASK|OPENING TASK/.test(last)) {
       return `<title>Chrom und Asche</title>
 <secret>Der Fixer Dex Moreau verkauft die Crew an den Konzern Halvorsen Dynamics. Der Datenchip enthält Beweise für illegale Menschenversuche.</secret>
 Neonlicht flackert über dem Nudelstand unter der Hochstraße. Dein Fixer Dex Moreau schiebt dir einen Datenchip über die Theke. „Einfacher Job, Choom. Abholen, abliefern, fünftausend Eddies.“ Hinter ihm parkt ein schwarzer Van ohne Kennzeichen.
@@ -26,7 +38,7 @@ Neonlicht flackert über dem Nudelstand unter der Hochstraße. Dein Fixer Dex Mo
 <engine>[{"cmd":"options","choices":[{"text":"Ich lehne den Job ab."},{"text":"Ich drohe Dex.","skill":"Verhör & Einschüchtern"},{"text":"Ich hacke den Chip.","skill":"Netrunning","difficulty":"hard"}]}]</engine>`;
   }
   if (/neo-noir science fiction/.test(sys)) {
-    if (/SZENARIO-AUFGABE|SCENARIO TASK/.test(last)) {
+    if (/SZENARIO-AUFGABE|SCENARIO TASK|OPENING TASK/.test(last)) {
       return `<title>Tränen im Regen</title>
 <secret>Ein Nexus-Modell versteckt sich als Barkeeperin im Sektor 4. Ihr Erinnerungsimplantat stammt von der Tochter des Polizeichefs.</secret>
 Säureregen läuft in Schlieren über die Frontscheibe deines Spinners. Unter dir flackert der Sektor 4 in Pink und Cyan. Dein Funkgerät knackt: „Inspektor, Leiche im Nudelmarkt. Augen entfernt. Sieht nach Replikantenarbeit aus.“
@@ -42,7 +54,7 @@ Säureregen läuft in Schlieren über die Frontscheibe deines Spinners. Unter di
   if (/fantasy roleplaying/.test(sys)) {
     const dsa = /Schwarze Auge/.test(sys);
     const sneak = dsa ? 'Verbergen' : 'Heimlichkeit', climb = dsa ? 'Klettern' : 'Athletik';
-    if (/SZENARIO-AUFGABE|SCENARIO TASK/.test(last)) {
+    if (/SZENARIO-AUFGABE|SCENARIO TASK|OPENING TASK/.test(last)) {
       return `<title>Der Schatten über Eichenfurt</title>
 <secret>Ein verbannter Magier hat im alten Wachturm einen Pakt mit einem Waldgeist geschlossen. Die verschwundenen Holzfäller sind in seinem Bann.</secret>
 Regen trommelt auf das Schindeldach der Taverne „Zum Krummen Kessel“. Am Kamin sitzt eine Frau in nassem Reisemantel und mustert dich. „Du siehst aus, als könntest du ein Schwert halten“, sagt sie. „Drei Holzfäller sind im Grauwald verschwunden. Der Vogt zahlt gut.“
@@ -56,7 +68,7 @@ Regen trommelt auf das Schindeldach der Taverne „Zum Krummen Kessel“. Am Kam
 <engine>[{"cmd":"options","choices":[{"text":"Ich breche sofort zum Turm auf."},{"text":"Ich bitte Merle, mich zu begleiten.","skill":"${dsa ? 'Überreden' : 'Überzeugen'}"},{"text":"Ich bestelle noch ein Bier."}]}]</engine>`;
   }
   if (/<chronicle>|CHRONIK-AUFGABE|CHRONICLE TASK/.test(last)) return 'Die Ermittlerin kam in Kingsport an und befragte den Wirt der „Grauen Möwe“. Sie fand Hinweise auf den verschwundenen Fischer.';
-  if (/SZENARIO-AUFGABE|SCENARIO TASK/.test(last)) {
+  if (/SZENARIO-AUFGABE|SCENARIO TASK|OPENING TASK/.test(last)) {
     return `<title>Das Schweigen von Kingsport</title>
 <secret>Der verschwundene Fischer Elias Marsh hat in der Bucht ein Relikt geborgen. Ein Kult im Leuchtturm will es zurück. Das Relikt ruft etwas aus der Tiefe.</secret>
 Nebel liegt schwer über dem Hafen von Kingsport, als der Bus Sie am Kai absetzt. Es ist Oktober 1925, und die Möwen schreien, als wüssten sie etwas, das Sie nicht wissen.
@@ -81,6 +93,10 @@ Durch das beschlagene Fenster sehen Sie für einen Herzschlag eine Gestalt am Ka
   return `<think>Der Spieler sucht nach Hinweisen, ich fordere eine Probe an.</think>Die Gaststube der „Grauen Möwe“ riecht nach Teer und kaltem Tabak. Drei Fischer verstummen, als Sie eintreten. Hinter der Theke steht ein bulliger Mann mit Narbe über der Lippe.
 
 „Wir haben geschlossen“, sagt er, obwohl die Lampen brennen. Seine Augen wandern immer wieder zum Rand der Theke.
+<plan>
+1. Der Wirt versteckt einen Zettel.
+2. Danach erscheint eine Gestalt am Kai.
+</plan>
 <engine>[{"cmd":"check","skill":"Verborgenes erkennen","difficulty":"regular","reason":"Was verbirgt der Wirt an der Theke?"}]</engine>`;
 }
 

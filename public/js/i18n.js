@@ -50,6 +50,8 @@
     'cond.major_wound': 'schwere Verletzung', 'cond.unconscious': 'bewusstlos', 'cond.dying': 'im Sterben', 'cond.dead': 'tot',
 
     'file.scene': 'Schauplatz', 'file.clues': 'Hinweise', 'file.noClues': 'Noch keine Hinweise.', 'file.addClue': 'Eigene Notiz hinzufügen', 'file.npcs': 'Personen',
+    'world.genesis': 'Der Weltenlenker erschafft die Welt …', 'wiki.head': 'Welt-Wiki', 'wiki.busy': 'Weltenlenker schreibt …', 'wiki.toggle': 'Welt-KI (Weltenlenker) aktiv', 'wiki.empty': 'Das Wiki entsteht nach dem nächsten Zug: Der Weltenlenker trägt Orte, Personen und Ereignisse ein.', 'wiki.off': 'Die Welt-KI ist ausgeschaltet.', 'wiki.search': 'Im Wiki suchen …', 'wiki.none': 'Nichts gefunden.', 'wiki.directives': 'Anweisungen des Weltenlenkers', 'wiki.plan': 'Plan der Spielleitung',
+    'wiki.k.world': 'Die Welt', 'wiki.k.thread': 'Offene Fäden', 'wiki.k.place': 'Orte', 'wiki.k.person': 'Personen', 'wiki.k.faction': 'Gruppen & Mächte', 'wiki.k.item': 'Gegenstände', 'wiki.k.lore': 'Wissen', 'wiki.k.timeline': 'Zeitleiste', 'wiki.k.secret': 'Geheimnisse',
     'file.chronicle': 'Chronik', 'file.noChronicle': 'Die Chronik entsteht automatisch, sobald die Geschichte länger wird.', 'file.setup': 'Rahmen',
     'file.secret': 'Geheimnis des Spielleiters', 'file.notes': 'Notizen des Spielleiters', 'file.reveal': 'Geheimnis aufdecken', 'file.hide': 'Wieder verbergen',
     'file.revealHint': 'Spoiler: Die verborgene Wahrheit hinter dem Fall.', 'file.revealQ': 'Wirklich die verborgene Wahrheit lesen? Das verdirbt die Spannung.', 'file.revealGo': 'Aufdecken',
@@ -197,6 +199,8 @@
     'cond.major_wound': 'major wound', 'cond.unconscious': 'unconscious', 'cond.dying': 'dying', 'cond.dead': 'dead',
 
     'file.scene': 'Location', 'file.clues': 'Clues', 'file.noClues': 'No clues yet.', 'file.addClue': 'Add your own note', 'file.npcs': 'People',
+    'world.genesis': 'The world master is creating the world …', 'wiki.head': 'World wiki', 'wiki.busy': 'World master is writing …', 'wiki.toggle': 'World AI (world master) active', 'wiki.empty': 'The wiki is created after the next turn: the world master records places, people and events.', 'wiki.off': 'The world AI is switched off.', 'wiki.search': 'Search the wiki …', 'wiki.none': 'Nothing found.', 'wiki.directives': 'World master directives', 'wiki.plan': 'Game master plan',
+    'wiki.k.world': 'The world', 'wiki.k.thread': 'Open threads', 'wiki.k.place': 'Places', 'wiki.k.person': 'People', 'wiki.k.faction': 'Factions & powers', 'wiki.k.item': 'Items', 'wiki.k.lore': 'Lore', 'wiki.k.timeline': 'Timeline', 'wiki.k.secret': 'Secrets',
     'file.chronicle': 'Chronicle', 'file.noChronicle': 'The chronicle is written automatically once the story grows longer.', 'file.setup': 'Framework',
     'file.secret': 'The game master’s secret', 'file.notes': 'Game master notes', 'file.reveal': 'Reveal the secret', 'file.hide': 'Hide again',
     'file.revealHint': 'Spoiler: the hidden truth behind the case.', 'file.revealQ': 'Really read the hidden truth? It spoils the suspense.', 'file.revealGo': 'Reveal',

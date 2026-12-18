@@ -1,3 +1,4 @@
-- Mehrspieler: Die KI gibt jeder Figur eigene Vorschläge, passend zu ihrer Lage und ihren Fähigkeiten.
-- Gruppenentscheidungen werden abgestimmt: Jeder tippt eine Option an und sieht, wer wofür gestimmt hat. Die Mehrheit gewinnt, bei Gleichstand entscheidet der Zufall. Der Kampagnen-Ersteller kann vorzeitig auswerten.
-- Braucht eine Option eine Probe, wählt ihr, wer würfelt. Für jede Figur stehen Wert und ungefähre Erfolgschance daneben, die Figur mit dem besten Wert ist mit ★ markiert und vorausgewählt.
+- Zweite KI, der Weltenlenker: Bei einer neuen Kampagne erschafft er zuerst die Welt mit Orten, Personen, Gruppen, Geheimnissen, offenen Fäden und einer Zeitleiste. Danach eröffnet die Spielleitung die erste Szene.
+- Welt-Wiki auf dem Server: Der Weltenlenker trägt nach jedem Zug im Hintergrund neue Fakten ein, lässt die Welt abseits der Szene weiterlaufen und gibt der Spielleitung Anweisungen. Bestehende Kampagnen bekommen ihr Wiki automatisch beim nächsten Zug.
+- Die Spielleitung plant jetzt immer mindestens zwei Schritte voraus (für Spieler unsichtbar) und bekommt die passenden Wiki-Seiten in den Kontext, damit sie sich nicht verliert.
+- Das Wiki steht im Journal mit Suche. Geheime Seiten, Anweisungen und Plan siehst du nur über den Spoiler. Die Welt-KI lässt sich dort pro Kampagne abschalten.

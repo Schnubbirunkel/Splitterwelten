@@ -556,6 +556,52 @@ route('POST', '/api/campaigns/:id/chat', {}, (req, res, body, user, p) => {
   send(res, 200, { message: msg });
 });
 
+// ----- Welt-Wiki: Gedächtnis der Welt-KI, auf dem Server je Kampagne
+const WIKI_KINDS = ['world', 'place', 'person', 'faction', 'item', 'lore', 'thread', 'secret', 'timeline'];
+const WIKI_MAX_PAGES = 300;
+const wikiSlug = x => String(x || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+const wikiRow = r => ({ slug: r.slug, title: r.title, kind: r.kind, summary: r.summary, body: r.body, tags: r.tags ? r.tags.split('|').filter(Boolean) : [], secret: !!r.secret, updatedAt: r.updated_at });
+route('GET', '/api/campaigns/:id/wiki', {}, (req, res, body, user, p) => {
+  if (!campaignAccess(p.id, user)) return fail(res, 404, 'not_found');
+  const rows = db.prepare('SELECT * FROM campaign_wiki WHERE campaign_id = ? ORDER BY kind, title COLLATE NOCASE').all(p.id);
+  send(res, 200, { pages: rows.map(wikiRow) });
+});
+/** Seiten anlegen/ändern (zusammenführen) und entfernen: { pages: [...], remove: [slug], replace: bool } */
+route('POST', '/api/campaigns/:id/wiki', {}, (req, res, body, user, p) => {
+  if (!campaignAccess(p.id, user)) return fail(res, 404, 'not_found');
+  const pages = Array.isArray(body.pages) ? body.pages.slice(0, 120) : [];
+  const remove = Array.isArray(body.remove) ? body.remove.slice(0, 120).map(wikiSlug).filter(Boolean) : [];
+  const t = now();
+  let changed = 0;
+  db.exec('BEGIN');
+  try {
+    if (body.replace) db.prepare('DELETE FROM campaign_wiki WHERE campaign_id = ?').run(p.id);
+    const get = db.prepare('SELECT * FROM campaign_wiki WHERE campaign_id = ? AND slug = ?');
+    const count = () => db.prepare('SELECT COUNT(*) n FROM campaign_wiki WHERE campaign_id = ?').get(p.id).n;
+    const up = db.prepare(`INSERT INTO campaign_wiki (campaign_id, slug, title, kind, summary, body, tags, secret, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(campaign_id, slug) DO UPDATE SET title = excluded.title, kind = excluded.kind, summary = excluded.summary, body = excluded.body, tags = excluded.tags, secret = excluded.secret, updated_at = excluded.updated_at`);
+    for (const x of pages) {
+      if (!x || typeof x !== 'object') continue;
+      const title = String(x.title || '').trim().slice(0, 120);
+      const slug = wikiSlug(x.slug || title);
+      if (!slug || !title && !x.slug) continue;
+      const old = get.get(p.id, slug);
+      if (!old && count() >= WIKI_MAX_PAGES) continue;
+      const kind = WIKI_KINDS.includes(x.kind) ? x.kind : old ? old.kind : 'lore';
+      const pick = (k, max) => (x[k] !== undefined && x[k] !== null ? String(x[k]).slice(0, max) : old ? old[k] : '');
+      const tags = Array.isArray(x.tags) ? x.tags.map(v => String(v).replace(/\|/g, ' ').trim().slice(0, 60)).filter(Boolean).slice(0, 12).join('|') : old ? old.tags : '';
+      const secret = x.secret !== undefined ? (x.secret ? 1 : 0) : old ? old.secret : 0;
+      up.run(p.id, slug, title || old.title, kind, pick('summary', 400), pick('body', 6000), tags, secret, old ? old.created_at : t, t);
+      changed++;
+    }
+    const del = db.prepare('DELETE FROM campaign_wiki WHERE campaign_id = ? AND slug = ?');
+    for (const sl of remove) changed += Number(del.run(p.id, sl).changes);
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  if (changed) broadcast(p.id, 'wiki', { by: user.id, t });
+  send(res, 200, { ok: true, changed });
+});
+
 // Nur ein Gerät darf gleichzeitig den Spielleiter-Zug ausführen
 const turnLocks = new Map(); // campaignId -> { userId, until }
 route('POST', '/api/campaigns/:id/lock', {}, (req, res, body, user, p) => {

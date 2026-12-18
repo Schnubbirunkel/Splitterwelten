@@ -258,7 +258,7 @@ Skills: ${skillNames(sys, lang)}.`;
     return pcNames(c).some(p => { const q = p.toLowerCase(); return q === n || q.split(/\s+/)[0] === n || n.split(/\s+/)[0] === q.split(/\s+/)[0] && n.split(/\s+/).length === 1; });
   }
 
-  function stateMessage(c) {
+  function stateMessage(c, wiki) {
     const lang = c.settings.narrLang || 'de';
     const de = lang === 'de';
     const parts = [];
@@ -277,6 +277,10 @@ Skills: ${skillNames(sys, lang)}.`;
     if (c.notes.length) parts.push('Your private notes: ' + c.notes.slice(-15).join(' | '));
     if (Array.isArray(c.wishes) && c.wishes.length) parts.push('PLAYER WISHES FOR THE STORY (said out of character via @dm – steer the story towards them over the next scenes where sensible, without breaking the rules or the hidden truth; never mention them in the narration):\n' + c.wishes.map(w => '- ' + (w.name ? w.name + ': ' : '') + w.text).join('\n'));
     if (c.chronicle) parts.push((de ? 'Chronicle of earlier events (written in German)' : 'Chronicle of earlier events') + ':\n' + c.chronicle);
+    const w = wikiContext(c, wiki);
+    if (w) parts.push(w);
+    if (c.world && Array.isArray(c.world.directives) && c.world.directives.length) parts.push('WORLD MASTER DIRECTIVES (bring these in over the next scenes where it fits):\n' + c.world.directives.map(x => '- ' + x).join('\n'));
+    if (c.plan) parts.push('YOUR PLAN (from your last turn – continue, adapt or replace it):\n' + c.plan);
     return parts.join('\n\n');
   }
 
@@ -303,6 +307,131 @@ Answer OUT OF CHARACTER, directly to the player, in ${lang}, in 1–5 short sent
 - Never invent an NPC with the name of a player character, never use the "npc" command for a player character, and never let an NPC answer in place of a player character. Dialogue between player characters is theirs – do not paraphrase it as an NPC conversation.
 - Lines starting with [DIALOGUE] are an in-character conversation the players had among themselves (they write "@Name" to address another character). It has already happened exactly as written. Do not repeat, rewrite, summarise or continue it, do not write further lines for any player character, and do not answer a [DIALOGUE] line yourself. Treat everything said there as known: agreements, plans, revealed information and feelings shape what happens next, and NPCs who are present may notice what was said openly. Then continue the story from the players' actions.
 - If one player character acts against another (e.g. a contest of strength or persuasion), request the check only from the acting character; the other character's player decides how to respond next round.`;
+  }
+
+  // ---------------------------------------------------------------- Welt-KI und Wiki
+  const WIKI_KINDS = ['world', 'place', 'person', 'faction', 'item', 'lore', 'thread', 'secret', 'timeline'];
+  const normName = x => String(x || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
+  function wikiSlug(x) { return normName(x).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80); }
+
+  /** Kurzer Text des bisherigen Geschehens für die Welt-KI */
+  function transcript(c, n) {
+    const live = c.messages.filter(m => ['player', 'gm', 'engine'].includes(m.role)).slice(-(n || 8));
+    return live.map(m => (m.role === 'player' ? (m.name ? m.name.toUpperCase() + ': ' : 'PLAYER: ') : m.role === 'engine' ? 'ENGINE: ' : 'GM: ') + String(m.text || '').slice(0, 1500)).join('\n');
+  }
+  function partyText(c) {
+    const lang = c.settings.narrLang || 'de';
+    return [c.character].concat(Object.values(c.players || {}).map(p => p.character)).filter(Boolean).map(ch => '- ' + Rules.summary(ch, lang).split('\n')[0].slice(0, 400)).join('\n');
+  }
+
+  /**
+   * Seiten für den Kontext der Spielleitung auswählen: Überblick, offene Fäden, Geheimnisse
+   * und alles, was in der Szene oder den letzten Zügen vorkommt. Der Rest nur als Index.
+   */
+  function wikiContext(c, pages, budget) {
+    if (!Array.isArray(pages) || !pages.length) return '';
+    budget = budget || 7000;
+    const recent = normName([c.scene && c.scene.title, c.scene && c.scene.time].concat(c.messages.slice(-6).map(m => m.text)).join(' \n '));
+    const hit = p => [p.title].concat(p.tags || []).some(x => { const k = normName(x).trim(); if (k.length < 3) return false; if (recent.includes(k)) return true; const first = k.split(/\s+/)[0]; return first.length > 3 && new RegExp('(^|[^a-z0-9])' + first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)').test(recent); });
+    const score = p => (p.kind === 'world' ? 100 : 0) + (hit(p) ? 50 : 0) + (p.kind === 'thread' ? 30 : 0) + (p.kind === 'secret' ? 25 : 0) + (p.kind === 'timeline' ? 20 : 0) + (p.updatedAt || 0) / 1e13;
+    const sorted = pages.slice().sort((a, b) => score(b) - score(a));
+    const full = []; let used = 0;
+    for (const p of sorted) {
+      if (!(p.kind === 'world' || hit(p) || p.kind === 'thread' || p.kind === 'secret' || p.kind === 'timeline')) continue;
+      const txt = `### ${p.title} [${p.kind}${p.secret ? ', SECRET' : ''}]\n${p.body || p.summary}`;
+      if (used + txt.length > budget && full.length) continue;
+      full.push(txt); used += txt.length; p._full = true;
+    }
+    const index = pages.filter(p => !p._full).map(p => `- ${p.title} [${p.kind}${p.secret ? ', secret' : ''}]: ${p.summary || ''}`.slice(0, 220));
+    pages.forEach(p => delete p._full);
+    return `WORLD WIKI (kept by the world master – the authoritative canon of this world; stay consistent with it, never contradict it; SECRET pages are hidden truth for you only)\n${full.join('\n\n')}${index.length ? '\n\nOther wiki pages (index):\n' + index.join('\n') : ''}`;
+  }
+
+  const WIKI_PAGE_SCHEMA = `{"title":"<name>","kind":"world|place|person|faction|item|lore|thread|secret|timeline","summary":"<one sentence>","body":"<the full page: facts, description, motives, relations, current state; 2–8 sentences>","tags":["<other names or spellings>"],"secret":<true if players must not know it yet>}`;
+
+  /** Welt-KI: Welt und Abenteuer vor der ersten Szene erschaffen (Antwort: JSON) */
+  function worldGenesisTask(c) {
+    const lang = c.settings.narrLang || 'de';
+    const idea = (c.settings.idea || '').trim();
+    const kind = c.system === 'dg' ? 'operation' : c.system === 'br' ? 'case' : c.system === 'cp' ? 'job (gig)' : Rules.isFantasy(c.system) ? 'adventure' : 'investigation';
+    return [
+      { role: 'system', content: `You are the WORLD MASTER of a tabletop roleplaying game: ${SYSTEM_DESC[c.system]}. You do not narrate to players. You design and keep the world: places, people, factions, secrets, history and what is going on behind the scenes. A separate game master narrates the scenes using your world wiki. Reply with a single JSON object only – no explanation, no markdown fences.` },
+      { role: 'user', content: `WORLD GENESIS: Create the world and a new ${kind} for these player characters.
+Setting: ${c.settings.era || '-'}. Tone: ${c.settings.tone || '-'}.
+Player's wishes: ${idea || 'none – surprise them with something atmospheric and original.'}
+Player characters:
+${partyText(c)}
+
+Write all text in ${LANG_NAME[lang]}. Be concrete and consistent: proper names, places that can be visited, people with motives and secrets, factions with goals, a hidden truth that can be uncovered through clues, and a clock of what happens if nobody intervenes.
+JSON format:
+{"title":"<short evocative title>","secret":"<the hidden truth in 4–8 sentences: what is really going on, who is behind it and why, the threat, three core clues and where to find them, what happens over time>","pages":[ 12 to 20 page objects ]}
+Page object: ${WIKI_PAGE_SCHEMA}
+Required pages: one "world" page (overview of setting and situation), 3–5 "place", 4–7 "person" (incl. antagonist), 1–3 "faction", 1–2 "secret" (the hidden truth, the antagonist's plan), 2–4 "thread" (open plot threads and hooks that lead the characters in), 1 "timeline" (what has happened and what will happen when, if nobody intervenes).` },
+    ];
+  }
+
+  /** Welt-KI: nach einem Zug die Welt fortschreiben und das Wiki pflegen (Antwort: JSON) */
+  function worldUpdateTask(c, pages, opts) {
+    opts = opts || {};
+    const lang = c.settings.narrLang || 'de';
+    const list = (pages || []).map(p => `- ${p.title} [${p.kind}${p.secret ? ', secret' : ''}]: ${p.summary || ''}`.slice(0, 220)).join('\n') || '(empty)';
+    const ctx = wikiContext(c, pages || [], 6000);
+    const boot = opts.bootstrap ? `\nThe wiki is still empty although the game is running. Build it from everything known so far: the hidden truth, the chronicle, NPCs, clues and the recent events. Create 8–16 pages.\nHidden truth: ${c.secret || '-'}\nChronicle: ${c.chronicle || '-'}\nKnown NPCs: ${(c.npcs || []).map(n => n.name + (n.note ? ' (' + n.note + ')' : '')).join('; ') || '-'}\nClues found: ${(c.clues || []).map(x => x.text).join(' | ') || '-'}\n` : '';
+    return [
+      { role: 'system', content: `You are the WORLD MASTER of a tabletop roleplaying game: ${SYSTEM_DESC[c.system]}. You do not narrate to players. You keep the world wiki accurate and let the world live: factions pursue their goals, antagonists act off-screen, time passes, consequences follow. A separate game master narrates the scenes. Reply with a single JSON object only – no explanation, no markdown fences.` },
+      { role: 'user', content: `WORLD UPDATE after the latest turn.${boot}
+Player characters:
+${partyText(c)}
+Current scene: ${(c.scene && c.scene.title) || '-'}${c.scene && c.scene.time ? ' – ' + c.scene.time : ''}
+Game master's plan: ${c.plan || '-'}
+
+${ctx || 'WORLD WIKI: (empty)'}
+
+All wiki pages (index):
+${list}
+
+Latest events:
+${transcript(c, opts.bootstrap ? 14 : 8)}
+
+Tasks:
+1. Record new or changed facts from the latest events: new people, places, items, what the characters learned or did, changed relationships, deaths, resolved or new plot threads. Update existing pages instead of duplicating them (use the exact existing title). Keep each page complete – "body" replaces the old body, so include the old facts that are still true.
+2. Let the world move on off-screen where it makes sense (antagonists, factions, timers). Record it on the relevant pages / timeline (mark as secret if the characters cannot know it).
+3. Give the game master 1–3 short directives: what the world brings into play in the next scenes (consequences, NPC moves, a ticking clock) – consistent with the wiki.
+Write all text in ${LANG_NAME[lang]}. Only include pages that changed (0–6). Never invent facts that contradict the latest events – what was narrated is canon.
+JSON format:
+{"pages":[ page objects ],"remove":["<title of an obsolete page>"],"events":["<off-screen development>"],"directives":["<for the game master>"]}
+Page object: ${WIKI_PAGE_SCHEMA}` },
+    ];
+  }
+
+  /** Antwort der Welt-KI lesen */
+  function parseWorld(raw) {
+    let t = stripThink(String(raw || '')).trim().replace(/^```(?:json)?/i, '').replace(/```\s*$/, '').trim();
+    const a = t.indexOf('{'), b = t.lastIndexOf('}');
+    if (a < 0 || b <= a) return null;
+    t = t.slice(a, b + 1).replace(/[\u201c\u201d\u201e]/g, '"').replace(/,\s*([\]}])/g, '$1');
+    let j; try { j = JSON.parse(t); } catch (e) { return null; }
+    if (!j || typeof j !== 'object') return null;
+    const str = (x, n) => (x === undefined || x === null ? '' : String(x).trim().slice(0, n));
+    const pages = (Array.isArray(j.pages) ? j.pages : []).filter(p => p && typeof p === 'object' && str(p.title, 120)).map(p => ({
+      slug: wikiSlug(p.title), title: str(p.title, 120), kind: WIKI_KINDS.includes(String(p.kind || '').toLowerCase()) ? String(p.kind).toLowerCase() : 'lore',
+      summary: str(p.summary, 400), body: str(p.body || p.text || p.content, 6000), tags: Array.isArray(p.tags) ? p.tags.map(x => str(x, 60)).filter(Boolean).slice(0, 12) : [], secret: !!p.secret,
+    }));
+    const arr = x => (Array.isArray(x) ? x : x ? [x] : []).map(v => str(typeof v === 'object' ? v.text || JSON.stringify(v) : v, 400)).filter(Boolean);
+    return { title: str(j.title, 120), secret: str(j.secret, 4000), pages, remove: arr(j.remove).map(wikiSlug).filter(Boolean), events: arr(j.events).slice(0, 5), directives: arr(j.directives).slice(0, 4) };
+  }
+
+  /** Regeln für die Spielleitung: Vorausplanung und Zusammenarbeit mit der Welt-KI */
+  function planRules(c, hasWiki) {
+    return `PLANNING (mandatory every turn)
+- You always plan at least TWO steps ahead. After the narration and BEFORE the <engine> block, write a hidden block:
+<plan>
+1. <next step: what happens next / how the world reacts to the likely player choices>
+2. <the step after that: where this leads, which clue, NPC or complication comes in>
+(optional 3.: longer arc)
+</plan>
+- The plan is never shown to the players. Update it every turn: keep what still fits, adapt it to what the players actually did – never force it on them. Your previous plan is given in the state as YOUR PLAN.
+${hasWiki ? `- A separate WORLD MASTER keeps the world wiki and lets the world move off-screen. Use the wiki as canon for names, places, people and secrets, and follow the WORLD MASTER DIRECTIVES where it fits the scene. You focus on the current scene and the next steps; the world master records what happens.` : ''}`;
   }
 
   /** Aufgabe: eine vom Spieler beschriebene Klasse in Spielwerte übersetzen (Antwort als JSON) */
@@ -341,6 +470,13 @@ Then the opening scene (${LANG_NAME[lang]}): a strong hook with a concrete reaso
 Then an <engine> block with at least a "scene" command (with "mood"), "npc" commands for introduced NPCs and an "options" command with 3 choices.`;
   }
 
+  /** Start, wenn die Welt-KI die Welt schon erschaffen hat: nur noch die Eröffnungsszene */
+  function openingTask(c) {
+    const lang = c.settings.narrLang || 'de';
+    return `OPENING TASK: The world master has created the world (see WORLD WIKI and HIDDEN TRUTH). Start the game now with the opening scene in ${LANG_NAME[lang]}: a strong hook with a concrete reason for the character${Object.keys(c.players || {}).length ? 's' : ''} to be involved, using places and people from the wiki, ending in an open situation.
+Then the hidden <plan> block (at least 2 steps ahead), then an <engine> block with at least a "scene" command (with "mood"), "npc" commands for introduced NPCs and an "options" command with 3 choices.`;
+  }
+
   function chronicleTask(c, transcript) {
     const lang = c.settings.narrLang || 'de';
     return `CHRONICLE TASK: Update the chronicle of this game. Write in ${LANG_NAME[lang]}, plain prose, max 250 words. Keep everything important: events, decisions, clues, NPCs met, injuries, sanity losses, open threads. Merge the previous chronicle with the new events.
@@ -366,7 +502,7 @@ ${transcript}
     const open = t.search(/<think(ing)?>/i);
     if (open >= 0 && !/<\/think(ing)?>/i.test(t.slice(open))) t = t.slice(0, open);
     t = stripThink(t);
-    t = t.replace(/<title>[\s\S]*?<\/title>/gi, '').replace(/<secret>[\s\S]*?(<\/secret>|$)/gi, '').replace(/<title>[\s\S]*$/i, '');
+    t = t.replace(/<title>[\s\S]*?<\/title>/gi, '').replace(/<secret>[\s\S]*?(<\/secret>|$)/gi, '').replace(/<plan>[\s\S]*?(<\/plan>|$)/gi, '').replace(/<title>[\s\S]*$/i, '');
     const e = t.search(/<engine/i);
     if (e >= 0) t = t.slice(0, e);
     t = t.replace(/<[a-z]{0,8}$/i, '');          // angefangenes Tag am Ende
@@ -394,9 +530,10 @@ ${transcript}
 
   function parse(raw) {
     let t = stripThink(String(raw || ''));
-    const out = { title: '', secret: '', narration: '', commands: [], raw: String(raw || '') };
+    const out = { title: '', secret: '', plan: '', narration: '', commands: [], raw: String(raw || '') };
     t = t.replace(/<title>([\s\S]*?)<\/title>/i, (_, x) => { out.title = x.trim(); return ''; });
     t = t.replace(/<secret>([\s\S]*?)<\/secret>/i, (_, x) => { out.secret = x.trim(); return ''; });
+    t = t.replace(/<plan>([\s\S]*?)(<\/plan>|(?=<engine)|$)/i, (_, x) => { out.plan = x.trim().slice(0, 2000); return ''; });
     let block = '';
     const m = t.match(/<engine>([\s\S]*?)(<\/engine>|$)/i);
     if (m) { block = m[1]; t = t.slice(0, m.index); }
@@ -417,7 +554,8 @@ ${transcript}
   /** Spielverlauf in Chat-Nachrichten umwandeln (aufeinanderfolgende User-Nachrichten zusammenführen) */
   function buildMessages(c, opts) {
     opts = opts || {};
-    const msgs = [{ role: 'system', content: c.system === 'br' ? noirPrompt(c) : c.system === 'cp' ? cyberPrompt(c) : Rules.isFantasy(c.system) ? fantasyPrompt(c) : systemPrompt(c) }, { role: 'system', content: stateMessage(c) }];
+    const msgs = [{ role: 'system', content: c.system === 'br' ? noirPrompt(c) : c.system === 'cp' ? cyberPrompt(c) : Rules.isFantasy(c.system) ? fantasyPrompt(c) : systemPrompt(c) }, { role: 'system', content: stateMessage(c, opts.wiki) }];
+    if (!opts.noPlan) msgs[0].content += '\n\n' + planRules(c, Array.isArray(opts.wiki) && opts.wiki.length > 0);
     const group = Object.keys(c.players || {}).length > 0;
     const gr = groupRules(c);
     if (gr) msgs[0].content += '\n\n' + gr;
@@ -428,7 +566,7 @@ ${transcript}
       let content = m.role === 'gm' ? (m.raw || m.text) : m.role === 'engine' ? '[ENGINE] ' + m.text
         : Array.isArray(m.dialog) && m.dialog.length && group ? `[DIALOGUE] ${m.name} to ${m.dialog.join(', ')}: ${m.text}`
         : (m.name && group ? `${m.name}: ${m.text}` : m.text);
-      if (m.role === 'gm') content = stripThink(content).replace(/<secret>[\s\S]*?<\/secret>/i, '').trim();
+      if (m.role === 'gm') content = stripThink(content).replace(/<secret>[\s\S]*?<\/secret>/i, '').replace(/<plan>[\s\S]*?(<\/plan>|(?=<engine)|$)/i, '').trim();
       const prev = msgs[msgs.length - 1];
       if (prev.role === role && role === 'user') prev.content += '\n' + content;
       else msgs.push({ role, content });
@@ -444,7 +582,7 @@ ${transcript}
     return msgs;
   }
 
-  const api = { pcNames, isPcName, systemPrompt, stateMessage, groupRules, oocTask, classTask, scenarioTask, chronicleTask, parse, visible, buildMessages, stripThink };
+  const api = { pcNames, isPcName, systemPrompt, stateMessage, groupRules, oocTask, classTask, scenarioTask, openingTask, chronicleTask, parse, visible, buildMessages, stripThink, worldGenesisTask, worldUpdateTask, parseWorld, wikiContext, wikiSlug, WIKI_KINDS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Keeper = api;
 })(typeof window !== 'undefined' ? window : globalThis);

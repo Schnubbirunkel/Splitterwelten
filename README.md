@@ -28,6 +28,7 @@
 - **Die KI würfelt nie selbst.** Sie verlangt Proben, Stabilitätswürfe, Schaden, Hinweise oder Gegenstände über einen `<engine>`-Block. Die Engine würfelt und meldet das Ergebnis zurück, erst dann erzählt die KI weiter.
 - **Konten & Geräte-Sync:** Kampagnen liegen auf dem Server. Bei gleichzeitigem Spiel auf zwei Geräten erkennt die App Konflikte und fragt nach. Nach dem Zurückwechseln lädt sie den neuen Stand automatisch.
 - **Eigene oder gemeinsame KI:** Jeder Nutzer kann eine eigene KI eintragen. Der Admin kann eine Server-KI für alle freigeben. API-Keys liegen AES-verschlüsselt auf dem Server und erreichen nie den Browser.
+- **Zwei KIs:** Der *Weltenlenker* erschafft vor der ersten Szene die Welt (Orte, Personen, Gruppen, Geheimnisse, offene Fäden, Zeitleiste) und legt dafür auf dem Server ein Wiki pro Kampagne an. Nach jedem Zug pflegt er es im Hintergrund, lässt die Welt abseits der Szene weiterlaufen und gibt der Spielleitung Anweisungen. Die Spielleitung konzentriert sich auf die aktuelle Szene, plant dabei immer mindestens zwei Schritte voraus (unsichtbar für die Spieler) und bekommt die passenden Wiki-Seiten in den Kontext. Das Wiki steht im Journal (Geheimes nur mit Spoiler), die Welt-KI lässt sich dort pro Kampagne abschalten.
 - **Akte:** Schauplatz, Hinweise, Personen, eine automatische Chronik (fasst alte Züge zusammen, damit das Kontextfenster klein bleibt) und das verborgene Geheimnis des Spielleiters (als Spoiler).
 - **Mehrsprachig:** Oberfläche und Erzählung auf Deutsch oder Englisch.
 - **Handy-tauglich**, als App installierbar (PWA-Manifest), Schriften lokal (keine Anfragen an Google).
@@ -125,6 +126,7 @@ Splitterwelten ist ein Fanprojekt und steht in keiner Verbindung zu Chaosium Inc
 - The AI never rolls: it requests checks, sanity rolls, damage, clues and items through an `<engine>` block; the engine rolls and reports back.
 - Accounts with server-side campaigns, conflict detection between devices, auto-refresh when you switch back.
 - Per-user AI or a shared server AI set by the admin; API keys are encrypted at rest and never sent to the browser.
+- Two AIs: a world master creates the world and keeps a per-campaign wiki on the server; the game master plans at least two steps ahead.
 - Case file with clues, people, an automatic chronicle and the hidden truth (spoiler).
 - German and English UI and narration, mobile-friendly, installable, self-hosted fonts.
 

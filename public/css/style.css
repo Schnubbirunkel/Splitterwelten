@@ -498,3 +498,24 @@ body[data-theme=cp] .portrait .pt-img { border-color: #fcee0a; clip-path: polygo
 .vr.picked { background: color-mix(in srgb, var(--brass) 26%, var(--bg2)); border: 2px solid var(--brass); }
 .vr.picked::before { content: '🎲'; }
 .vote-count b { font-variant-numeric: lining-nums; }
+
+/* ---------------------------------------------------------------- Welt-Wiki */
+.wiki { margin: 6px 0 4px; }
+.wiki-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wiki-busy { font-size: .72em; font-weight: 400; letter-spacing: 0; text-transform: none; opacity: .75; animation: wikiPulse 1.6s ease-in-out infinite; }
+@keyframes wikiPulse { 50% { opacity: .35; } }
+.wiki-q { width: 100%; margin: 2px 0 8px; }
+.wiki-group { margin-bottom: 8px; }
+.wiki-kind { font-size: .75em; letter-spacing: .08em; text-transform: uppercase; opacity: .7; margin: 8px 0 4px; }
+.wiki-page { border: 1px solid var(--line); border-radius: 8px; margin: 4px 0; background: color-mix(in srgb, var(--bg2) 70%, transparent); }
+.wiki-page > summary { cursor: pointer; padding: 7px 10px; list-style: none; display: grid; gap: 1px; }
+.wiki-page > summary::-webkit-details-marker { display: none; }
+.wiki-page .wp-title { font-weight: 600; }
+.wiki-page .wp-sum { font-size: .85em; opacity: .75; }
+.wiki-page[open] > summary { border-bottom: 1px dashed var(--line); }
+.wiki-page .wp-body { padding: 6px 10px 8px; font-size: .92em; }
+.wiki-page .wp-body p { margin: .3em 0; }
+.wiki-page.secret { border-style: dashed; border-color: color-mix(in srgb, #b4423a 60%, var(--line)); }
+.wiki-dirs { margin: 8px 0; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; font-size: .9em; }
+.wiki-dirs ul { margin: 4px 0 6px 1.1em; padding: 0; }
+.wiki-toggle { margin-top: 6px; }
