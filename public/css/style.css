@@ -420,3 +420,8 @@ body[data-view=game] .sndbar { left: auto; right: 12px; bottom: 12px; }
 .sk-name:has(.sk-sub) { display: grid; gap: 0; justify-items: start; }
 .sk-name:has(.sk-sub) .mark { position: absolute; margin-left: -10px; }
 .skill { position: relative; }
+
+/* ---------- 3D-Würfel */
+.dice3d { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 150; pointer-events: none; opacity: 0; }
+.dice3d.on { opacity: 1; pointer-events: auto; cursor: pointer; }
+.roll-card.await-dice .res, .roll-card.await-dice .rc-actions { visibility: hidden; }

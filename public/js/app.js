@@ -101,6 +101,7 @@
   function applyUi() {
     document.documentElement.lang = lang();
     document.documentElement.style.setProperty('--story-size', (S.settings.ui.fontSize || 17) + 'px');
+    if (window.Dice3D) window.Dice3D.setEnabled(S.settings.ui.dice3d !== false);
   }
 
   function setTheme(sys) { if (sys) document.body.dataset.theme = sys; else delete document.body.dataset.theme; }
@@ -876,7 +877,7 @@
         if (r.canReroll) actions += `<button class="btn ghost small" data-reroll="${p.id}">${esc(t('roll.reroll.' + c.system))} (${c.character.fate.cur})</button>`;
         actions += `<button class="btn primary small" data-accept="${p.id}">${esc(t('roll.accept'))}</button>`;
       }
-      return `<div class="roll-card ${p.cmd.cmd} ${r ? (r.success === false || r.hit ? 'is-bad' : 'is-ok') : ''}" id="card-${p.id}">
+      return `<div class="roll-card ${p.cmd.cmd} ${r ? (r.success === false || r.hit ? 'is-bad' : 'is-ok') : ''}${S.awaitDice === p.id ? ' await-dice' : ''}" id="card-${p.id}">
         <div class="rc-title">${pendingTitle(p)}</div>
         ${p.cmd.reason || p.cmd.source ? `<div class="rc-reason">${esc(p.cmd.reason || p.cmd.source)}</div>` : ''}
         ${resultHtml(p)}
@@ -974,12 +975,21 @@
       doRoll(p.id);
     }
     const ids = S.campaign.pending.filter(x => x.state === 'rolled').map(x => x.id);
-    setTimeout(() => ids.forEach(id => { const p = findP(id); if (p && p.state === 'rolled') accept(id); }), 900);
+    setTimeout(() => ids.forEach(id => { const p = findP(id); if (p && p.state === 'rolled') accept(id); }), S.settings.ui.dice3d !== false && window.Dice3D ? 2600 : 900);
   }
 
   function animateDie(id) {
-    const el = $('#card-' + id);
-    if (el) { el.classList.remove('rolled'); void el.offsetWidth; el.classList.add('rolled'); }
+    const p = findP(id);
+    const dice = window.Dice3D && p && p.result ? window.Dice3D.fromResult(p.result) : [];
+    const pop = () => { const el = $('#card-' + id); if (el) { el.classList.remove('await-dice', 'rolled'); void el.offsetWidth; el.classList.add('rolled'); } };
+    if (dice.length && S.settings.ui.dice3d !== false) {
+      // Ergebnis erst zeigen, wenn die Würfel liegen
+      S.awaitDice = id;
+      const el = $('#card-' + id); if (el) el.classList.add('await-dice');
+      window.Dice3D.roll(dice).then(() => { if (S.awaitDice === id) S.awaitDice = null; pop(); });
+      return;
+    }
+    pop();
     if (window.Sound) window.Sound.dice();
   }
 
@@ -1142,8 +1152,9 @@
     pushMsg('engine', line, { free: true });
     logRoll(line);
     markDirty();
-    toast(`${ref.label}: ${r.roll}${r.qs ? ' (QS ' + r.qs + ')' : ''} – ${Rules.levelText(r.level, lang())}`, r.success ? 'ok' : 'bad');
+    const show = () => toast(`${ref.label}: ${r.roll}${r.qs ? ' (QS ' + r.qs + ')' : ''} – ${Rules.levelText(r.level, lang())}`, r.success ? 'ok' : 'bad');
     renderLog(); renderSide();
+    if (window.Dice3D && S.settings.ui.dice3d !== false) window.Dice3D.roll(window.Dice3D.fromResult(r)).then(show); else show();
   }
 
   async function sessionEnd() {
@@ -1197,7 +1208,10 @@
       <ol class="rolllog" reversed>${c.rollLog.slice().reverse().slice(0, 120).map(r => `<li><time>${esc(new Date(r.t).toLocaleTimeString(lang(), { hour: '2-digit', minute: '2-digit' }))}</time><span>${esc(r.text)}</span></li>`).join('')}</ol>
     </div>`;
     const roll = expr => {
-      try { const r = Dice.roll(expr); const line = `${t('dice.manual')}: ${Dice.describe(r)}`; logRoll(line); markDirty(); renderDice(el); toast(line); }
+      try {
+        const r = Dice.roll(expr); const line = `${t('dice.manual')}: ${Dice.describe(r)}`; logRoll(line); markDirty(); renderDice(el);
+        if (window.Dice3D && S.settings.ui.dice3d !== false) window.Dice3D.roll(window.Dice3D.fromExpr(r)).then(() => toast(line)); else toast(line);
+      }
       catch (e) { toast(t('dice.bad'), 'bad'); }
     };
     $('#diceForm').onsubmit = e => { e.preventDefault(); roll($('#diceIn').value); };
@@ -1282,6 +1296,7 @@
           </div>
           <label>${esc(t('set.fontSize'))} <input id="fontSize" type="range" min="14" max="22" value="${s.ui.fontSize || 17}"></label>
           <label class="check"><input type="checkbox" id="autoRoll" ${s.ui.autoRoll ? 'checked' : ''}> ${esc(t('set.autoRoll'))}</label>
+          <label class="check"><input type="checkbox" id="dice3d" ${s.ui.dice3d !== false ? 'checked' : ''}> ${esc(t('set.dice3d'))}</label>
           <div class="row end"><button class="btn primary">${esc(t('save'))}</button></div>
         </form>
       </section>
@@ -1353,7 +1368,7 @@
     };
     $('#uiForm', m).onsubmit = async e => {
       e.preventDefault();
-      const ui = { lang: $('#uiLang', m).value, narrLang: $('#narrLang', m).value, fontSize: +$('#fontSize', m).value, autoRoll: $('#autoRoll', m).checked };
+      const ui = { lang: $('#uiLang', m).value, narrLang: $('#narrLang', m).value, fontSize: +$('#fontSize', m).value, autoRoll: $('#autoRoll', m).checked, dice3d: $('#dice3d', m).checked };
       try {
         await API.saveSettings({ ui });
         Object.assign(S.settings.ui, ui);
