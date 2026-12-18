@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "All theme animations and decorations now stay in the background, behind text, paper, cards and options.",
+  "release_note": "The browser tab now tells you when the story is waiting for you: a blinking \"Your turn\" in the title and a red dot on the icon while the tab is in the background.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.4.3",
+  "version": "1.5.0",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62587981,
-    "arm64": 62233212
+    "amd64": 62588845,
+    "arm64": 62234088
   }
 }
