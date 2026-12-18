@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "Campaign list is now grouped by rule system, each with its own heading, newest first.",
+  "release_note": "Write @dm to talk to the AI game master outside the story. It answers out of character and steers the story towards your wishes, which are listed in the journal.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.9.1",
+  "version": "1.10.0",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62611030,
-    "arm64": 62256266
+    "amd64": 62612687,
+    "arm64": 62257924
   }
 }
