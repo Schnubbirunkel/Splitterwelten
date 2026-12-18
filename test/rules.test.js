@@ -142,8 +142,88 @@ test('Schaden: schwere Wunde, Tod', () => {
   const r = R.damage(c, '6');
   assert.ok(r.effects.includes('major_wound'));
   assert.equal(r.after, 6);
+  // Schaden gleich dem Maximum tötet nicht sofort: 0 TP mit Schwerer Wunde = im Sterben
   const k = R.damage(c, 12);
-  assert.ok(k.effects.includes('dead'));
+  assert.ok(!k.effects.includes('dead'));
+  assert.ok(k.effects.includes('dying') && k.effects.includes('unconscious'));
+  c.hp.cur = 12; c.conditions = [];
+  const k2 = R.damage(c, 13);
+  assert.ok(k2.effects.includes('dead'));
+  Dice.setRng(null);
+});
+
+test('CoC Grundregelwerk: Alter, Berufspunkte, Verteilung', () => {
+  const raw = { STR: 60, CON: 60, DEX: 60, APP: 60, POW: 60, SIZ: 60, INT: 70, EDU: 70 };
+  Dice.setRng(() => 0.99);
+  const a = R.cocAgeStats(raw, 45);
+  assert.equal(a.loss.APP, 5);
+  assert.equal((a.loss.STR || 0) + (a.loss.CON || 0) + (a.loss.DEX || 0), 5);
+  assert.equal(a.edu.length, 2);
+  assert.ok(a.stats.EDU > 70);
+  const t = R.cocAgeStats(raw, 17);
+  assert.equal(t.stats.EDU, 65);
+  Dice.setRng(null);
+  assert.equal(R.cocAgeMove(45), 1); assert.equal(R.cocAgeMove(85), 5); assert.equal(R.cocAgeMove(39), 0);
+  const pi = R.cocOcc('pi');
+  assert.equal(R.occPoints(pi, raw), 70 * 2 + 60 * 2);
+  assert.equal(R.occPoints(R.cocOcc('professor'), raw), 280);
+  const al = R.cocAutoAlloc(pi, raw);
+  const chk = R.cocAllocCheck(pi, raw, al);
+  assert.deepEqual(chk.errs, []);
+  assert.equal(chk.used.occ, chk.pools.occ);
+  assert.equal(chk.used.hobby, 140);
+  assert.ok(al.occ.credit >= 9 && al.occ.credit <= 30);
+  assert.ok(R.cocAllocCheck(pi, raw, { occ: { credit: 50 }, hobby: { mythos: 5 } }).errs.includes('credit_range'));
+  assert.ok(R.cocAllocCheck(pi, raw, { occ: { credit: 10, mechrepair: 5, drive: 5, ride: 5 }, hobby: {} }).errs.includes('occ_skills'));
+  const ch = R.createCharacter('coc', { occupation: 'pi', stats: raw, alloc: al, age: 45 });
+  assert.equal(ch.skills.spot, 25 + (al.occ.spot | 0) + (al.hobby.spot | 0));
+  assert.equal(ch.move, 8 - 1);
+  assert.equal(R.resolve(ch, 'Heimlichkeit').id, 'stealth');
+  assert.equal(R.resolve(ch, 'Schließtechnik').id, 'locksmith');
+});
+
+test('CoC Grundregelwerk: Haken, Steigerung über 99, Glück erholt sich', () => {
+  const c = R.createCharacter('coc', {});
+  c.skills.spot = 40; c.marks = {};
+  Dice.setRng(() => 0.15);
+  R.check(c, { name: 'spot', bonus: 1 });
+  assert.ok(!c.marks.spot, 'kein Haken mit Bonuswürfel');
+  R.check(c, { name: 'spot' });
+  assert.ok(c.marks.spot);
+  Dice.setRng(null);
+  c.skills.spot = 98; c.marks = { spot: true }; c.luck = 20;
+  Dice.setRng(() => 0.999);
+  const r = R.improve(c);
+  assert.ok(c.skills.spot > 99);
+  assert.ok(r.luckGain && r.luckGain.after > 20 && r.luckGain.after <= 99);
+  Dice.setRng(null);
+});
+
+test('CoC Grundregelwerk: Kräftemessen-Haken, Angriffe, Grauen', () => {
+  const c = R.createCharacter('coc', {});
+  c.skills.dodge = 50; c.skills.brawl = 50; c.marks = {};
+  // Ausweichen: Gleichstand gewinnt der Ausweichende
+  let seq = [0.3, 0.0, 0.3, 0.0];
+  Dice.setRng(() => seq.length ? seq.shift() : 0.5);
+  let r = R.npcAttack(c, { npc: 'Kultist', skill: 50, reaction: 'dodge' }, 'de');
+  assert.equal(r.level, r.npcRoll.level);
+  assert.equal(r.hit, false);
+  // Gegenschlag: Gleichstand gewinnt der Angreifer
+  seq = [0.3, 0.0, 0.3, 0.0];
+  r = R.npcAttack(c, { npc: 'Kultist', skill: 50, reaction: 'fight' }, 'de');
+  assert.equal(r.hit, true);
+  assert.ok(!c.marks.brawl, 'kein Haken für verlorenes Kräftemessen');
+  Dice.setRng(null);
+  assert.equal(R.cocExtremeDamage('1d6', false), '6');
+  assert.equal(R.cocExtremeDamage('1d10', true), '10+1d10');
+  // Mit dem Grauen leben: höchstens Maximalverlust je Kreaturenart
+  c.san.cur = 60; c.san.max = 99; c.sanDayStart = 1000; c.sanLostToday = 0;
+  Dice.setRng(() => 0.999);
+  const s1 = R.sanityCheck(c, '0/1d6', { creature: 'Ghul' });
+  assert.equal(s1.loss, 6);
+  const s2 = R.sanityCheck(c, '0/1d6', { creature: 'Ghul' });
+  assert.equal(s2.loss, 0);
+  assert.ok(s2.hardened);
   Dice.setRng(null);
 });
 

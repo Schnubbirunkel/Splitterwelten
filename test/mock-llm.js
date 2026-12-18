@@ -79,6 +79,10 @@ Das Telegramm in Ihrer Manteltasche ist knapp: *Elias verschwunden. Bitte kommen
 Was tun Sie?
 <engine>[{"cmd":"scene","title":"Hafen von Kingsport","time":"Abend, Oktober 1925"},{"cmd":"npc","name":"Martha Marsh","note":"Schwester des Verschwundenen, schickte das Telegramm"}]</engine>`;
   }
+  if (/Kultist|Leuchtturm stürmen/.test(last) && !/^\[(ENGINE|REGELENGINE)\]/.test(last)) {
+    return `Aus dem Schatten des Leuchtturms stürzt ein Kultist mit erhobenem Messer auf Sie zu, ein zweiter legt mit einem Revolver an.
+<engine>[{"cmd":"attack","npc":"Kultist","skill":45,"damage":"1d4+2","impale":true,"reason":"Der Kultist sticht zu."},{"cmd":"attack","npc":"Schütze","skill":40,"damage":"1d10","ranged":true,"reason":"Ein Schuss aus dem Revolver."},{"cmd":"sanity","loss":"0/1d6","source":"Tiefes Wesen","creature":"Tiefes Wesen","mythos":true}]</engine>`;
+  }
   if (last.startsWith('[ENGINE]') || last.startsWith('[REGELENGINE]')) {
     if (/erfolg|success/i.test(last.split('\n').pop()) && !/misserfolg|patzer|failure|fumble/i.test(last.split('\n').pop())) {
       return `Ihr Blick bleibt an der Theke hängen: Unter dem Rand klebt ein Zettel, mit zittriger Hand beschrieben. *Leuchtturm. Mitternacht. Bring es nicht mit.*

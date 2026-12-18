@@ -451,9 +451,71 @@
 
   /** Charakter im Assistenten erzeugen. reroll: neue Grundwerte würfeln */
   function draftChar(d, reroll) {
-    if (reroll || !d.baseStats || d.baseSys !== d.system) { d.baseStats = Rules.rollStats(d.system); d.baseSys = d.system; }
+    if (reroll || !d.baseStats || d.baseSys !== d.system) { d.baseStats = Rules.rollStats(d.system); d.baseSys = d.system; d.aged = null; d.alloc = null; }
+    if (d.system === 'coc') {
+      // Alterseinflüsse einmal würfeln (BI-Verbesserung, Glück), danach Punkte nach den Erschaffungsregeln verteilen
+      if (!d.aged || d.aged.age !== d.age) { d.aged = Rules.cocAgeStats(d.baseStats, d.age); d.alloc = null; }
+      const occ = Rules.cocOcc(d.occupation) || Rules.system('coc').occupations[0];
+      if (!d.alloc || d.allocOcc !== occ.id) { d.alloc = Rules.cocAutoAlloc(occ, d.aged.stats); d.allocOcc = occ.id; }
+      d.character = Rules.createCharacter('coc', { occupation: occ.id, stats: d.aged.stats, age: d.age, luck: d.aged.luck, alloc: d.alloc });
+      return;
+    }
     d.character = isF(d.system) ? Rules.createCharacter(d.system, { occupation: d.occupation, rawStats: d.baseStats, customOcc: d.occupation === 'custom' ? d.customOcc : null })
       : Rules.createCharacter(d.system, { occupation: d.occupation, stats: d.baseStats });
+  }
+
+  /** CoC-Erschaffung: Alterseinflüsse und frei verteilbare Fertigkeitspunkte */
+  function cocCreateHtml(d) {
+    const L = lang(); const ch = d.character; const sys = Rules.system('coc');
+    const occ = Rules.cocOcc(d.occupation) || sys.occupations[0];
+    const a = d.aged || { loss: {}, edu: [] };
+    const statN = k => sys.statNames[L][k];
+    const lossTxt = Object.entries(a.loss || {}).filter(([, v]) => v).map(([k, v]) => `${statN(k)} −${v}`).join(', ');
+    const eduTxt = (a.edu || []).map(e => e.gain ? `${e.roll} → +${e.gain}` : `${e.roll} → ±0`).join(' · ');
+    const mv = Rules.cocAgeMove(d.age);
+    const ageLine = [lossTxt, eduTxt ? `${t('alloc.eduRolls')}: ${eduTxt}` : '', mv ? `${t('sheet.move')} −${mv}` : '', d.age < 20 ? t('alloc.teenLuck') : ''].filter(Boolean).join(' · ');
+    const chk = Rules.cocAllocCheck(occ, ch.stats, d.alloc);
+    const own = new Set(Rules.occSkillList(occ).concat(occ.skills));
+    const base = Rules.baseSkills('coc', ch.stats);
+    const ptsTxt = occ.pts.any ? `${t('alloc.edu')}×2 + (${occ.pts.any.map(statN).join(` ${t('alloc.or')} `)})×2` : `${t('alloc.edu')}×${occ.pts.edu}`;
+    const rows = sys.skills.filter(([id]) => id !== 'mythos').map(([id, , , , fl]) => {
+      const o = d.alloc.occ[id] | 0, h = d.alloc.hobby[id] | 0;
+      const isOwn = occ.skills.includes(id);
+      const hide = fl && (fl.rare || fl.modern) && !o && !h && !own.has(id);
+      return `<tr class="${isOwn ? 'own' : own.has(id) ? 'sugg' : ''} ${hide ? 'rare' : ''}" data-row="${id}"><td>${isOwn ? '★ ' : own.has(id) ? '☆ ' : ''}${esc(Rules.skillLabel('coc', id, L))}</td><td class="an">${base[id]}</td>
+        <td><input type="number" min="0" max="99" data-ao="${id}" value="${o || ''}" ${id === 'credit' ? `title="${occ.credit[0]}–${occ.credit[1]}"` : ''}></td>
+        <td>${id === 'credit' ? '' : `<input type="number" min="0" max="99" data-ah="${id}" value="${h || ''}">`}</td><td class="an" data-tot="${id}">${base[id] + o + h}</td></tr>`;
+    }).join('');
+    return `<p class="muted small age-note">${esc(t('alloc.age', { n: d.age }))}: ${esc(ageLine || '—')}</p>
+      <details class="alloc" id="allocBox"><summary>${esc(t('alloc.title'))} <span id="allocSum" class="muted small"></span></summary>
+        <p class="muted small">${esc(t('alloc.help', { pts: ptsTxt, credit: `${occ.credit[0]}–${occ.credit[1]}`, social: occ.social | 0, free: Rules.occFreeSlots(occ) }))}</p>
+        <div class="row wrap"><button type="button" class="btn ghost small" id="allocAuto">${esc(t('alloc.auto'))}</button><button type="button" class="btn ghost small" id="allocClear">${esc(t('alloc.clear'))}</button><label class="inline small"><input type="checkbox" id="allocRare"> ${esc(t('alloc.showRare'))}</label></div>
+        <div class="alloc-wrap"><table class="alloc-t"><thead><tr><th>${esc(t('sheet.skills'))}</th><th>${esc(t('alloc.base'))}</th><th>${esc(t('alloc.occ'))}</th><th>${esc(t('alloc.hobby'))}</th><th>${esc(t('alloc.total'))}</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <p class="alloc-err small" id="allocErr"></p>
+      </details>`;
+  }
+  function bindCocCreate(d) {
+    const box = $('#allocBox'); if (!box) return;
+    if (d.allocOpen) box.open = true;
+    box.ontoggle = () => { d.allocOpen = box.open; };
+    const occ = () => Rules.cocOcc(d.occupation) || Rules.system('coc').occupations[0];
+    const refresh = () => {
+      const ch = d.character; const base = Rules.baseSkills('coc', ch.stats);
+      const chk = Rules.cocAllocCheck(occ(), ch.stats, d.alloc);
+      $('#allocSum').textContent = `${t('alloc.occ')} ${chk.used.occ}/${chk.pools.occ} · ${t('alloc.hobby')} ${chk.used.hobby}/${chk.pools.hobby}`;
+      $('#allocSum').classList.toggle('bad-text', chk.errs.length > 0);
+      $('#allocErr').textContent = chk.errs.map(e => t('alloc.err.' + e)).join(' ');
+      $$('[data-tot]', box).forEach(td => { const id = td.dataset.tot; td.textContent = base[id] + (d.alloc.occ[id] | 0) + (d.alloc.hobby[id] | 0); });
+      const top = Object.keys(ch.skills).filter(id => id !== 'credit' && id !== 'ownlang').map(id => [id, ch.skills[id]]).sort((a, b) => b[1] - a[1]).slice(0, 8);
+      $('#topSkills').textContent = `${t('new.topSkills')}: ` + top.map(([id, v]) => `${Rules.skillLabel('coc', id, lang())} ${v}`).join(' · ');
+    };
+    const rebuild = () => { d.character = Rules.createCharacter('coc', { occupation: occ().id, stats: d.aged.stats, age: d.age, luck: d.aged.luck, alloc: d.alloc }); refresh(); };
+    $$('[data-ao]', box).forEach(i => (i.oninput = () => { const v = Math.max(0, Math.min(99, parseInt(i.value, 10) || 0)); if (v) d.alloc.occ[i.dataset.ao] = v; else delete d.alloc.occ[i.dataset.ao]; rebuild(); }));
+    $$('[data-ah]', box).forEach(i => (i.oninput = () => { const v = Math.max(0, Math.min(99, parseInt(i.value, 10) || 0)); if (v) d.alloc.hobby[i.dataset.ah] = v; else delete d.alloc.hobby[i.dataset.ah]; rebuild(); }));
+    const rare = $('#allocRare'); rare.onchange = () => box.classList.toggle('show-rare', rare.checked);
+    $('#allocAuto').onclick = () => { d.alloc = Rules.cocAutoAlloc(occ(), d.aged.stats); d.allocOpen = true; draftChar(d, false); renderNew(); };
+    $('#allocClear').onclick = () => { d.alloc = { occ: { credit: occ().credit[0] }, hobby: {} }; d.allocOpen = true; draftChar(d, false); renderNew(); };
+    refresh();
   }
 
   function renderNew() {
@@ -463,7 +525,7 @@
     const res = derivedList(ch);
     const occ = (d.occupation === 'custom' && d.customOcc) || sys.occupations.find(o => o.id === d.occupation) || sys.occupations[0];
     const ownClass = d.system === 'dsa' || d.system === 'dnd';
-    const topIds = occ.bonus ? Object.keys(occ.bonus) : occ.skills ? Object.keys(occ.skills) : occ.prof.filter(id => !id.startsWith('save_'));
+    const topIds = occ.bonus ? Object.keys(occ.bonus) : occ.skills ? (Array.isArray(occ.skills) ? occ.skills : Object.keys(occ.skills)) : occ.prof.filter(id => !id.startsWith('save_'));
     const top = topIds.map(k => [Rules.skillLabel(d.system, k, L), ch.skills[k] || 0, k]).sort((a, b) => b[1] - a[1]).slice(0, 8);
     const heroLabel = d.system === 'br' || d.system === 'cp' ? 'new.character' : isF(d.system) ? 'new.hero' : d.system === 'dg' ? 'new.agent' : 'new.investigator';
     app.innerHTML = `${topBar(`<span>${esc(d.join ? t('mp.joinTitle', { title: S.campaign.title }) : t('new.title'))}</span>`)}
@@ -501,7 +563,8 @@
             <div class="derived">${res.map(([k, v]) => `<span><b>${esc(k)}</b> ${esc(v)}</span>`).join('')}</div>
             <button type="button" class="btn ghost small" id="reroll" ${d.system === 'br' ? 'hidden' : ''}>${ICON_DIE} ${esc(t('new.reroll'))}</button>
           </div>
-          <p class="muted small">${esc(t('new.topSkills'))}: ${top.map(([k, v, id]) => `${esc(k)} ${esc(skillValueText(ch, id))}`).join(' · ')}</p>
+          ${d.system === 'coc' ? cocCreateHtml(d) : ''}
+          <p class="muted small" id="topSkills">${esc(t('new.topSkills'))}: ${top.map(([k, v, id]) => `${esc(k)} ${esc(skillValueText(ch, id))}`).join(' · ')}</p>
           ${d.system === 'dg' ? `<div class="grid2">${d.bonds.map((b, i) => `<label>${esc(t('new.bond'))} ${i + 1}<input data-bond="${i}" value="${esc(b)}" maxlength="80" placeholder="${esc(t('new.bondPh'))}"></label>`).join('')}</div>` : ''}
         </section>
         <div class="row end sticky-actions">
@@ -532,11 +595,19 @@
       renderNew();
     };
     $('#reroll').onclick = () => { keep(); draftChar(d, true); renderNew(); };
+    if (d.system === 'coc') {
+      $('#age').onchange = () => { keep(); draftChar(d, false); renderNew(); };
+      bindCocCreate(d);
+    }
     $('#cancelNew').onclick = showHome;
     if ($('#occGen')) $('#occGen').onclick = () => { keep(); generateClass(); };
     $('#newForm').onsubmit = e => {
       e.preventDefault(); keep();
       if (d.occupation === 'custom' && !d.customOcc) { toast(t('new.classFirst'), 'bad'); return; }
+      if (d.system === 'coc') {
+        const chk = Rules.cocAllocCheck(Rules.cocOcc(d.occupation), d.character.stats, d.alloc);
+        if (chk.errs.length) { toast(chk.errs.map(e => t('alloc.err.' + e)).join(' '), 'bad'); const det = $('#allocBox'); if (det) det.open = true; return; }
+      }
       beginCampaign();
     };
   }
@@ -567,7 +638,7 @@
   }
 
   function charFromDraft(d) {
-    const ch = isF(d.system) ? JSON.parse(JSON.stringify(d.character)) : Rules.createCharacter(d.system, { occupation: d.occupation, stats: d.character.stats, name: d.name.trim(), age: d.age });
+    const ch = isF(d.system) ? JSON.parse(JSON.stringify(d.character)) : Rules.createCharacter(d.system, { occupation: d.occupation, stats: d.character.stats, name: d.name.trim(), age: d.age, alloc: d.alloc, luck: d.character.luck });
     ch.name = d.name.trim(); ch.age = d.age;
     if (d.character.luck !== undefined) ch.luck = d.character.luck;
     if (d.system === 'dg') ch.bonds = d.bonds.filter(b => b.trim()).map(b => ({ name: b.trim(), score: ch.stats.CHA }));
@@ -1613,6 +1684,14 @@
             break;
           }
           case 'spend': {
+            if (ch.system === 'coc' && ch.mp) {
+              let n = Math.max(0, Math.min(99, parseInt(cmd.amount, 10) || 0));
+              const fromMp = Math.min(n, ch.mp.cur); ch.mp.cur -= fromMp; n -= fromMp;
+              let line = `MP −${fromMp}${cmd.source ? ' (' + cmd.source + ')' : ''} → ${ch.mp.cur}/${ch.mp.max}`;
+              if (n > 0) { const r = Rules.damage(ch, n, { source: L === 'de' ? 'Magie ohne MP' : 'magic without MP', lang: L }); line += '; ' + Rules.reportDamage(r, L); }
+              engineLines.push(tag(line)); logRoll(tag(line));
+              break;
+            }
             if (ch.ap) {
               const n = Math.max(0, Math.min(99, parseInt(cmd.amount, 10) || 0));
               ch.ap.cur = Math.max(0, ch.ap.cur - n);
@@ -1629,6 +1708,17 @@
           case 'heal': {
             const r = Rules.heal(ch, cmd.amount);
             if (!r.error) { const line = `${L === 'de' ? 'Heilung' : 'Healing'}${cmd.source ? ' (' + cmd.source + ')' : ''}: +${r.amount} → ${r.after}/${ch.hp.max}`; engineLines.push(tag(line)); logRoll(tag(line)); }
+            break;
+          }
+          case 'recovery': {
+            const r = Rules.recovery(ch, { bonus: cmd.bonus, penalty: cmd.penalty, days: cmd.days, amount: cmd.amount });
+            if (r && !r.error) { const line = tag(Rules.reportRecovery(r, L)); engineLines.push(line); logRoll(line); }
+            break;
+          }
+          case 'san_gain': {
+            if (fantasy) break;
+            const r = Rules.gainSanity(ch, cmd.amount || '1d6');
+            const line = tag(`${L === 'de' ? 'Stabilität' : 'Sanity'}${cmd.source ? ' (' + cmd.source + ')' : ''}: +${r.amount} → ${r.after}/${ch.san.max}`); engineLines.push(line); logRoll(line);
             break;
           }
           case 'spell_add': {
@@ -1789,6 +1879,8 @@
       let actions = '';
       if (!mine && !isOwner()) {
         actions = `<span class="muted small">${esc(t(r ? 'mp.decides' : 'mp.rolls', { n: ch.name }))}</span>`;
+      } else if (!r && p.cmd.cmd === 'attack' && ch.system === 'coc') {
+        actions = Rules.cocReactions(ch, cocAtkSpec(p.cmd), lang()).map((o, i) => `<button class="btn ${i ? 'ghost' : 'primary'}" data-roll="${p.id}" data-react="${o.id}" ${o.ref || o.id === 'stand' ? '' : 'disabled'}>${i ? '' : ICON_DIE + ' '}${esc(o.label)}${o.ref ? ` <span class="muted small">${o.ref.value}%</span>` : ''}</button>`).join('');
       } else if (!r) {
         actions = ref ? `<button class="btn primary" data-roll="${p.id}">${ICON_DIE} ${esc(mine ? t('roll.roll') : t('mp.rollFor', { n: ch.name }))}</button>`
           : `<label class="inline">${esc(t('roll.pick'))}<select data-pick="${p.id}"><option value=""></option>${allSkillOptions('', ch)}</select></label>`;
@@ -1806,10 +1898,10 @@
         <div class="rc-push hidden" id="push-${p.id}"><input maxlength="200" placeholder="${esc(t('roll.pushPh'))}"><button class="btn danger small" data-dopush="${p.id}">${esc(t('roll.pushGo'))}</button></div>
         <div class="rc-actions">${actions}</div></div>`;
     }).join('');
-    $$('[data-roll]', el).forEach(b => (b.onclick = () => doRoll(b.dataset.roll)));
+    $$('[data-roll]', el).forEach(b => (b.onclick = () => doRoll(b.dataset.roll, b.dataset.react)));
     $$('[data-pick]', el).forEach(s => (s.onchange = () => { const p = findP(s.dataset.pick); if (s.value) { p.chosen = s.value; renderPending(); } }));
     $$('[data-accept]', el).forEach(b => (b.onclick = () => accept(b.dataset.accept)));
-    $$('[data-luck]', el).forEach(b => (b.onclick = () => { const p = findP(b.dataset.luck); Rules.spendLuck(pc(p), p.result); markDirty(); renderPending(); renderSide(); }));
+    $$('[data-luck]', el).forEach(b => (b.onclick = () => { const p = findP(b.dataset.luck); Rules.spendLuck(pc(p), p.result); if (p.cmd.cmd === 'attack') applyAttackDamage(p); markDirty(); renderPending(); renderSide(); }));
     $$('[data-reroll]', el).forEach(b => (b.onclick = () => {
       const p = findP(b.dataset.reroll); const again = Rules.spendReroll(pc(p), p.result, { bonus: p.cmd.bonus, penalty: p.cmd.penalty });
       if (again) { if (p.result.ref) again.ref = p.result.ref; if (p.result.kind) { again.kind = p.result.kind; again.npc = p.result.npc; again.hit = !again.success; } p.result = again; p.dmgReport = ''; applyAttackDamage(p); animateDie(p.id); }
@@ -1824,16 +1916,22 @@
 
   const findP = id => S.campaign.pending.find(p => p.id === id);
 
-  function doRoll(id) {
+  /** Angriffsbefehl der KI → Werte für die CoC-Kampfregeln */
+  function cocAtkSpec(cmd) {
+    const ranged = cmd.ranged === true || cmd.ranged === 'true' || /schuss|schie(ß|ss)|feuert|pistole|revolver|gewehr|flinte|shot|shoot|fires|gun|rifle|pistol/i.test(String(cmd.weapon || '') + ' ' + String(cmd.reason || ''));
+    return { npc: cmd.npc, skill: cmd.skill | 0 || cmd.npcValue | 0 || cmd.value | 0, ranged, weapon: cmd.weapon, reason: cmd.reason, impale: cmd.impale, bonus: cmd.bonus, penalty: cmd.penalty, difficulty: cmd.difficulty };
+  }
+
+  function doRoll(id, reaction) {
     const p = findP(id); const ch = pc(p); const L = narrLang();
     if (!p || p.state !== 'open') return;
     const cmd = p.cmd;
     if (cmd.cmd === 'sanity') {
-      p.result = Rules.sanityCheck(ch, cmd.loss, { source: cmd.source });
+      p.result = Rules.sanityCheck(ch, cmd.loss, { source: cmd.source, creature: cmd.creature, mythos: cmd.mythos === true || cmd.mythos === 'true' || !!cmd.creature, alone: !MP() && !!cmd.alone });
       p.report = Rules.reportSanity(p.result, L);
       if (p.result.error) { p.result = null; p.report = ''; toast(t('roll.badLoss'), 'bad'); accept(id, Rules.reportSanity({ error: 1, loss: cmd.loss }, L)); return; }
     } else if (cmd.cmd === 'attack') {
-      p.result = Rules.npcAttack(ch, { npc: cmd.npc, bonus: cmd.bonus, difficulty: cmd.difficulty }, L);
+      p.result = ch.system === 'coc' ? Rules.npcAttack(ch, Object.assign(cocAtkSpec(cmd), { reaction }), L) : Rules.npcAttack(ch, { npc: cmd.npc, bonus: cmd.bonus, difficulty: cmd.difficulty }, L);
       applyAttackDamage(p);
     } else {
       const ref = Rules.resolve(ch, p.chosen || cmd.skill, L);
@@ -1854,6 +1952,7 @@
     const before = { before: ch.hp.cur, conditions: ch.conditions.slice() };
     let amount = String(p.cmd.damage);
     if (p.result.crit && ch.system === 'dnd') amount = amount.replace(/(\d+)d(\d+)/i, (m, n, d) => `${n * 2}d${d}`);
+    if (p.result.extreme && ch.system === 'coc') amount = Rules.cocExtremeDamage(amount, p.result.impale);
     const r = Rules.damage(ch, amount, { source: p.cmd.npc, lang: L, armor: ch.system === 'cp', crit: ch.system === 'cp' && p.result.crit });
     if (r.error) return;
     if (ch.armor) before.armor = r.armor ? r.armor.sp : ch.armor.sp;
@@ -1880,8 +1979,8 @@
       if (p.dmgReport) p.report += '\n' + p.dmgReport;
       const r = p.result;
       if (r.gear && r.success && (p.cmd.cmd === 'check' || p.cmd.cmd === 'opposed') && r.gear.damage) {
-        const wd = Rules.weaponDamage(pc(p), r.gear, r.ref);
-        if (wd) p.report += '\n' + (L === 'de' ? `Schaden mit ${r.gear.name}: ${wd.text.replace(/d/g, 'W')} – gegen das Ziel` : `Damage with ${r.gear.name}: ${wd.text} – against the target`);
+        const wd = Rules.weaponDamage(pc(p), r.gear, r.ref, r.opposed && r.winner !== 'player' ? 'fail' : r.level);
+        if (wd && !(r.opposed && r.winner !== 'player')) p.report += '\n' + (L === 'de' ? `Schaden mit ${r.gear.name}${wd.extreme ? (wd.impale ? ' (extrem: durchdringend)' : ' (extrem: Höchstschaden)') : ''}: ${wd.text.replace(/d/g, 'W')} – gegen das Ziel` : `Damage with ${r.gear.name}${wd.extreme ? (wd.impale ? ' (extreme: impale)' : ' (extreme: max damage)') : ''}: ${wd.text} – against the target`);
       }
       if (p.result.pushed) p.report = (p.firstRoll ? p.firstRoll + '\n' : '') + p.report + (p.result.pushHow ? (L === 'de' ? ` – Wie: „${p.result.pushHow}“` : ` – How: "${p.result.pushHow}"`) : '');
     } else if (forcedReport) p.report = forcedReport;
@@ -2169,11 +2268,11 @@
         <div class="stats">${sys.stats.map(k => `<button class="stat" data-free="${k}" title="${esc(sys.statNames[L][k])} – ${esc(t('sheet.clickRoll'))}" ${ed ? 'disabled' : ''}><span class="k">${k}</span>${ed ? `<input type="number" data-stat="${k}" value="${ch.stats[k]}">` : `<span class="v">${ch.stats[k]}${c.system === 'dg' ? `<small>${ch.stats[k] * 5}%</small>` : ''}</span>`}</button>`).join('')}</div>
         <p class="muted small">${c.system === 'coc' ? `${esc(t('sheet.db'))} ${esc(ch.damageBonus)} · ${esc(t('sheet.build'))} ${ch.build} · ${esc(t('sheet.move'))} ${ch.move}` : `${esc(t('sheet.db'))} ${esc(ch.damageBonus)} · Breaking Point ${ch.san.bp}`}</p>
         <h3>${esc(t('sheet.skills'))} <span class="muted small">${esc(t('sheet.clickRoll'))}</span></h3>
-        <div class="skills">${sys.skills.map(([id]) => {
+        <div class="skills">${sys.skills.filter(sk => ed || !sk[4] || !(sk[4].rare || (sk[4].modern && !/heute|gegenwart|present|modern|20[0-9]{2}/i.test(c.settings.era || ''))) || (ch.skills[sk[0]] || 0) > (typeof sk[3] === 'number' ? sk[3] : 0)).map(([id]) => {
           const v = ch.skills[id] || 0;
           return `<button class="skill ${v >= 50 ? 'high' : v === 0 ? 'zero' : ''}" data-free="${id}" ${ed ? 'disabled' : ''}>
             <span class="sk-name">${ch.marks[id] ? '<i class="mark" title="' + esc(t('sheet.marked')) + '"></i>' : ''}${esc(Rules.skillLabel(c.system, id, L))}</span>
-            ${ed ? `<input type="number" data-skill="${id}" value="${v}" min="0" max="99">` : `<span class="sk-v">${v}</span>`}</button>`;
+            ${ed ? `<input type="number" data-skill="${id}" value="${v}" min="0" max="${c.system === 'coc' ? 199 : 99}">` : `<span class="sk-v">${v}</span>`}</button>`;
         }).join('')}</div>
         ${c.system === 'dg' ? `<h3>${esc(t('sheet.bonds'))}</h3><div class="bonds">${(ch.bonds || []).map((b, i) => `<div class="bond">${ed ? `<input data-bondname="${i}" value="${esc(b.name)}"><input type="number" data-bondscore="${i}" value="${b.score}">` : `<span>${esc(b.name)}</span><b>${b.score}</b>`}</div>`).join('') || `<p class="muted small">—</p>`}</div>` : ''}
         ${invHtml(ch)}
@@ -2251,7 +2350,7 @@
     const num = (v, lo, hi) => Math.max(lo, Math.min(hi, parseInt(v, 10) || 0));
     if ($('#edName')) ch.name = $('#edName').value.trim().slice(0, 60);
     $$('[data-stat]').forEach(i => (ch.stats[i.dataset.stat] = num(i.value, 1, ch.system === 'coc' ? 99 : isF(ch.system) ? 25 : 18)));
-    $$('[data-skill]').forEach(i => (ch.skills[i.dataset.skill] = num(i.value, 0, ch.system === 'dsa' ? 25 : ch.system === 'br' ? 12 : ch.system === 'cp' ? 10 : 99)));
+    $$('[data-skill]').forEach(i => (ch.skills[i.dataset.skill] = num(i.value, 0, ch.system === 'dsa' ? 25 : ch.system === 'br' ? 12 : ch.system === 'cp' ? 10 : ch.system === 'coc' ? 199 : 99)));
     $$('[data-prof]').forEach(i => { if (i.checked) ch.prof[i.dataset.prof] = true; else delete ch.prof[i.dataset.prof]; });
     $$('[data-res=level]').forEach(i => (ch.level = num(i.value, 1, 20)));
     $$('[data-res=ac]').forEach(i => { const v = num(i.value, 5, 30); if (v !== ch.ac) ch.acOverride = v; });
@@ -2300,6 +2399,7 @@
     const ups = r.skills.filter(x => x.gain > 0).map(x => x.id === 'level' ? `${L === 'de' ? 'Stufe' : 'Level'} ${x.from}→${x.to} (+${x.hp} HP)` : `${Rules.skillLabel(c.system, x.id, L)} ${x.from}→${x.to}`);
     let line = (MP() ? me.name + ' – ' : '') + (L === 'de' ? 'Sitzungsende – Entwicklung: ' : 'End of session – improvement: ') + (ups.length ? ups.join(', ') : (L === 'de' ? 'keine Steigerung' : 'no improvement'));
     if (r.sanGain) line += L === 'de' ? `; Stabilität +${r.sanGain.amount}` : `; SAN +${r.sanGain.amount}`;
+    if (r.luckGain) line += L === 'de' ? `; Glück ${r.luckGain.gain ? `+${r.luckGain.gain} → ${r.luckGain.after}` : 'unverändert'} (W100 ${r.luckGain.roll})` : `; Luck ${r.luckGain.gain ? `+${r.luckGain.gain} → ${r.luckGain.after}` : 'unchanged'} (d100 ${r.luckGain.roll})`;
     pushMsg('engine', line);
     logRoll(line);
     markDirty();

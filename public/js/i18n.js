@@ -46,8 +46,15 @@
     'sheet.db': 'Schadensbonus', 'sheet.build': 'Statur', 'sheet.move': 'Bewegung', 'sheet.bonds': 'Bindungen', 'sheet.inventory': 'Ausrüstung', 'sheet.addItem': 'Gegenstand hinzufügen',
     'sheet.sessionEnd': 'Sitzung beenden & steigern', 'sheet.sessionEndQ': 'Sitzung beenden? Markierte Fertigkeiten werden gesteigert und der Tagesverlust an Stabilität zurückgesetzt.', 'sheet.sessionEndGo': 'Steigern',
 
-    'cond.permanent_insanity': 'dauerhaft wahnsinnig', 'cond.temporary_insanity': 'zeitweiliger Wahnsinn', 'cond.indefinite_insanity': 'unbestimmter Wahnsinn', 'cond.disorder': 'Störung',
-    'cond.major_wound': 'schwere Verletzung', 'cond.unconscious': 'bewusstlos', 'cond.dying': 'im Sterben', 'cond.dead': 'tot',
+    'cond.permanent_insanity': 'völliger Wahnsinn', 'cond.temporary_insanity': 'geistige Umnachtung', 'cond.indefinite_insanity': 'Geistesgestörtheit', 'cond.disorder': 'Störung',
+    'cond.underlying_insanity': 'unterschwelliger Irrsinn', 'cond.prone': 'am Boden',
+    'alloc.title': 'Fertigkeitspunkte selbst verteilen', 'alloc.age': 'Alter {n}', 'alloc.eduRolls': 'BI-Verbesserung', 'alloc.teenLuck': 'Glück zweimal gewürfelt, höherer Wert zählt',
+    'alloc.edu': 'BI', 'alloc.or': 'oder', 'alloc.base': 'Grund', 'alloc.occ': 'Beruf', 'alloc.hobby': 'Hobby', 'alloc.total': 'Wert', 'alloc.auto': 'Automatisch verteilen', 'alloc.clear': 'Alles zurücksetzen', 'alloc.showRare': 'seltene Fertigkeiten zeigen',
+    'alloc.help': 'Berufspunkte: {pts} – für die Berufsfertigkeiten (★), die Finanzkraft ({credit}), bis zu {social} zwischenmenschliche (Charme, Einschüchtern, Überreden, Überzeugen) und {free} weitere frei wählbare Fertigkeiten (☆ = Vorschlag). Hobbypunkte: IN×2 für beliebige Fertigkeiten außer Cthulhu-Mythos. Nicht verteilte Punkte verfallen.',
+    'alloc.err.occ_over': 'Zu viele Berufspunkte verteilt.', 'alloc.err.hobby_over': 'Zu viele Hobbypunkte verteilt.', 'alloc.err.hobby_mythos': 'Cthulhu-Mythos kann nicht mit Hobbypunkten gesteigert werden.', 'alloc.err.hobby_credit': 'Finanzkraft nur mit Berufspunkten.',
+    'alloc.err.credit_range': 'Die Finanzkraft muss in der Spanne des Berufs liegen.', 'alloc.err.occ_skills': 'Berufspunkte auf zu viele Fertigkeiten außerhalb des Berufs verteilt.', 'alloc.err.over_99': 'Kein Wert darf bei der Erschaffung über 99 liegen.',
+    'roll.reactPick': 'Wie reagierst du?',
+    'cond.major_wound': 'schwere Wunde', 'cond.unconscious': 'bewusstlos', 'cond.dying': 'im Sterben', 'cond.dead': 'tot',
 
     'file.scene': 'Schauplatz', 'file.clues': 'Hinweise', 'file.noClues': 'Noch keine Hinweise.', 'file.addClue': 'Eigene Notiz hinzufügen', 'file.npcs': 'Personen',
     'world.genesis': 'Der Weltenlenker erschafft die Welt …', 'wiki.head': 'Welt-Wiki', 'wiki.busy': 'Weltenlenker schreibt …', 'wiki.toggle': 'Welt-KI (Weltenlenker) aktiv', 'wiki.empty': 'Das Wiki entsteht nach dem nächsten Zug: Der Weltenlenker trägt Orte, Personen und Ereignisse ein.', 'wiki.off': 'Die Welt-KI ist ausgeschaltet.', 'wiki.search': 'Im Wiki suchen …', 'wiki.none': 'Nichts gefunden.', 'wiki.directives': 'Anweisungen des Weltenlenkers', 'wiki.plan': 'Plan der Spielleitung',
@@ -202,6 +209,13 @@
     'sheet.sessionEnd': 'End session & improve', 'sheet.sessionEndQ': 'End the session? Marked skills improve and the daily sanity loss resets.', 'sheet.sessionEndGo': 'Improve',
 
     'cond.permanent_insanity': 'permanently insane', 'cond.temporary_insanity': 'temporary insanity', 'cond.indefinite_insanity': 'indefinite insanity', 'cond.disorder': 'disorder',
+    'cond.underlying_insanity': 'underlying insanity', 'cond.prone': 'prone',
+    'alloc.title': 'Distribute skill points yourself', 'alloc.age': 'Age {n}', 'alloc.eduRolls': 'EDU improvement', 'alloc.teenLuck': 'Luck rolled twice, higher counts',
+    'alloc.edu': 'EDU', 'alloc.or': 'or', 'alloc.base': 'Base', 'alloc.occ': 'Occupation', 'alloc.hobby': 'Personal', 'alloc.total': 'Value', 'alloc.auto': 'Distribute automatically', 'alloc.clear': 'Reset all', 'alloc.showRare': 'show rare skills',
+    'alloc.help': 'Occupation points: {pts} – for the occupation skills (★), Credit Rating ({credit}), up to {social} interpersonal skills (Charm, Fast Talk, Intimidate, Persuade) and {free} further skills of your choice (☆ = suggestion). Personal interest points: INT×2 for any skill except Cthulhu Mythos. Unspent points are lost.',
+    'alloc.err.occ_over': 'Too many occupation points spent.', 'alloc.err.hobby_over': 'Too many personal interest points spent.', 'alloc.err.hobby_mythos': 'Cthulhu Mythos cannot be raised with personal points.', 'alloc.err.hobby_credit': 'Credit Rating only with occupation points.',
+    'alloc.err.credit_range': 'Credit Rating must be within the occupation\'s range.', 'alloc.err.occ_skills': 'Occupation points spent on too many skills outside the occupation.', 'alloc.err.over_99': 'No value may exceed 99 at creation.',
+    'roll.reactPick': 'How do you react?',
     'cond.major_wound': 'major wound', 'cond.unconscious': 'unconscious', 'cond.dying': 'dying', 'cond.dead': 'dead',
 
     'file.scene': 'Location', 'file.clues': 'Clues', 'file.noClues': 'No clues yet.', 'file.addClue': 'Add your own note', 'file.npcs': 'People',

@@ -1,4 +1,6 @@
-- Weiches Scrollen im Verlauf: Der Verlauf springt nicht mehr hart nach unten, sondern gleitet.
-- Wer weiter oben liest, bleibt dort, auch wenn Würfel, Mitspieler oder die KI etwas Neues schreiben. Ein Knopf „↓ Neue Nachrichten“ bringt dich mit einem Klick nach unten.
-- Neue Erzählungen der Spielleitung werden ab ihrem Anfang gezeigt, statt gleich ans Ende zu scrollen.
-- Auch die rechte Seitenleiste scrollt weich.
+- Cthulhu-Regeln nach dem Grundregelwerk: Fertigkeitsliste mit den offiziellen Bezeichnungen und Grundchancen (inkl. Nah-/Fernkampf-Spezialisierungen und seltener Fertigkeiten), 28 Beispielberufe mit Finanzkraft-Spanne und Berufspunkten.
+- Charaktererschaffung: Alterseinflüsse (Abzüge, BI-Verbesserungsproben, Bewegungsweite), Berufs- und Hobbypunkte automatisch verteilt oder selbst verteilen mit Regelprüfung.
+- Entwicklung: kein Haken bei Bonuswürfeln oder verlorenem Kräftemessen, Fertigkeiten können über 99 steigen, Glück erholt sich am Sitzungsende.
+- Kampf: Ausweichen oder Gegenschlag gegen Nahkampfangriffe, In Deckung werfen gegen Feuerwaffen, Gleichstand-Regeln, Gegentreffer, extremer Schaden und durchdringende Waffen.
+- Wunden: Schwere Wunde, Sterben, Tod erst bei Schaden über dem TP-Maximum, wöchentliche Genesungsproben.
+- Geistige Gesundheit: Anfälle von Wahnsinn, unterschwelliger Irrsinn, „Mit dem Grauen leben“, Cthulhu-Mythos durch Verrücktheit, Stabilitätsbelohnungen. Magiepunkte werden verbraucht.
