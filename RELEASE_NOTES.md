@@ -1,1 +1,5 @@
-- Die Kampagnenübersicht ist jetzt nach Regelsystem sortiert: Jede Welt hat eine eigene Überschrift mit Anzahl, darunter die Kampagnen, neueste zuerst.
+- @dm: Schreib @dm (oder tipp auf den neuen @DM-Knopf über dem Eingabefeld), um außerhalb der Geschichte mit der KI-Spielleitung zu sprechen. Zum Beispiel: „@dm Bitte bau bald einen Drachen ein“ oder „@dm Wie funktioniert Vorteil?“.
+- Die Spielleitung antwortet kurz und erkennbar außerhalb der Geschichte, erzählt dabei nicht weiter und würfelt nichts. Die Handlungsvorschläge bleiben stehen, @dm geht auch während einer offenen Probe.
+- Deine Wünsche merkt sich die KI dauerhaft und lenkt die Geschichte in den nächsten Szenen dorthin. Du siehst sie im Journal unter „Wünsche an die Spielleitung“ und kannst sie dort wieder löschen.
+- Im Mehrspieler kann jeder @dm schreiben, die Wünsche stehen mit Namen im Journal.
+- Kleinigkeit: Der Anmelde-Knopf wird beim Drüberfahren nicht mehr rot.

@@ -220,8 +220,16 @@ Skills: ${skillNames(sys, lang)}.`;
     if (npcs.length) parts.push('Known NPCs: ' + npcs.map(n => `${n.name}${n.note ? ' (' + n.note + ')' : ''}`).join('; '));
     if (c.secret) parts.push('HIDDEN TRUTH (secret – never reveal directly, let it surface through clues):\n' + c.secret);
     if (c.notes.length) parts.push('Your private notes: ' + c.notes.slice(-15).join(' | '));
+    if (Array.isArray(c.wishes) && c.wishes.length) parts.push('PLAYER WISHES FOR THE STORY (said out of character via @dm – steer the story towards them over the next scenes where sensible, without breaking the rules or the hidden truth; never mention them in the narration):\n' + c.wishes.map(w => '- ' + (w.name ? w.name + ': ' : '') + w.text).join('\n'));
     if (c.chronicle) parts.push((de ? 'Chronicle of earlier events (written in German)' : 'Chronicle of earlier events') + ':\n' + c.chronicle);
     return parts.join('\n\n');
+  }
+
+  /** @dm: Spieler spricht außerhalb der Geschichte mit der Spielleitung */
+  function oocTask(c, text, who) {
+    const lang = LANG_NAME[c.settings.narrLang || 'de'];
+    return `OUT-OF-CHARACTER MESSAGE TO YOU AS GAME MASTER${who ? ' from the player of ' + who : ''} (not part of the story): «${String(text).slice(0, 1500)}»
+Answer OUT OF CHARACTER, directly to the player, in ${lang}, in 1–5 short sentences: acknowledge suggestions and say briefly how you will weave them into the coming scenes, answer rules or story questions honestly (never reveal the hidden truth), or politely explain if a wish does not fit. Do NOT continue the story, do not narrate, no <engine> block, no options. The game continues with the player's next in-character action.`;
   }
 
   /** Zusatzregeln für Gruppenspiele mit mehreren echten Spielern */
@@ -380,7 +388,7 @@ ${transcript}
     return msgs;
   }
 
-  const api = { pcNames, isPcName, systemPrompt, stateMessage, groupRules, classTask, scenarioTask, chronicleTask, parse, visible, buildMessages, stripThink };
+  const api = { pcNames, isPcName, systemPrompt, stateMessage, groupRules, oocTask, classTask, scenarioTask, chronicleTask, parse, visible, buildMessages, stripThink };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Keeper = api;
 })(typeof window !== 'undefined' ? window : globalThis);

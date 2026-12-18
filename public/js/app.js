@@ -77,8 +77,8 @@
   function renderAtChips() {
     const el = $('#atChips'); if (!el) return;
     const others = MP() ? party().filter(x => x.ch && x.ch.name && !sameId(x.uid, meId())) : [];
-    el.hidden = !others.length;
-    el.innerHTML = others.length ? `<span class="muted small">${esc(t('dlg.hint'))}</span>` + others.map(x => `<button type="button" class="chip" data-at="${esc(x.ch.name.split(/\s+/)[0])}">@${esc(x.ch.name.split(/\s+/)[0])}</button>`).join('') : '';
+    el.hidden = false;
+    el.innerHTML = `<button type="button" class="chip dm-chip" data-at="dm" title="${esc(t('ooc.hint'))}">@DM</button>` + (others.length ? `<span class="muted small">${esc(t('dlg.hint'))}</span>` + others.map(x => `<button type="button" class="chip" data-at="${esc(x.ch.name.split(/\s+/)[0])}">@${esc(x.ch.name.split(/\s+/)[0])}</button>`).join('') : '');
     $$('[data-at]', el).forEach(b => (b.onclick = () => {
       const inp = $('#input'); const ins = '@' + b.dataset.at + ' ';
       const s0 = inp.selectionStart ?? inp.value.length;
@@ -984,7 +984,7 @@
     }));
     const inp = $('#input');
     inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia('(pointer:fine)').matches) { e.preventDefault(); $('#composer').requestSubmit(); } });
-    inp.addEventListener('input', () => { if (MP()) updateComposer(); inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 200) + 'px'; });
+    inp.addEventListener('input', () => { updateComposer(); inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 200) + 'px'; });
     $('#composer').onsubmit = e => { e.preventDefault(); sendPlayer(); };
     $('#stopBtn').onclick = () => { if (S.abort) S.abort.abort(); };
     $('#retryBtn').onclick = retryGM;
@@ -1006,6 +1006,10 @@
       const txt = esc(m.text).replace(/\n/g, '<br>').replace(/@([\p{L}\d][\p{L}\d_-]*)/gu, '<b class="at">@$1</b>');
       return `<div class="msg player ${other ? 'other' : ''} ${dlg ? 'dialog' : ''}"><div class="bubble">${m.name && MP() ? `<span class="who">${esc(m.name)}${dlg ? ` <span class="to">→ ${esc(m.dialog.join(', '))}</span>` : ''}</span>` : ''}${txt}</div></div>`;
     }
+    if (m.role === 'ooc') {
+      const gm = m.from === 'gm';
+      return `<div class="msg ooc ${gm ? 'from-gm' : 'from-player'}"><div class="ooc-box"><span class="ooc-who">${gm ? esc(t('ooc.gm', { gm: Rules.system(S.campaign.system).gm[lang()] })) : `@DM${m.name && MP() ? ' · ' + esc(m.name) : ''}`}</span>${gm ? md(m.text) : esc(m.text).replace(/\n/g, '<br>')}</div></div>`;
+    }
     if (m.role === 'engine') return `<div class="msg engine">${ICON_DIE}<div>${esc(m.text).replace(/\n/g, '<br>')}</div></div>`;
     if (m.role === 'error') return `<div class="msg error">${esc(m.text)}</div>`;
     return `<div class="msg sys">${esc(m.text)}</div>`;
@@ -1020,7 +1024,8 @@
     if (S.seenFor !== S.campaignId) { S.seen = new Set(msgs.map(m => m.id)); S.seenFor = S.campaignId; }
     const quiet = Date.now() < (S.quietUntil || 0);
     html += msgs.slice(start).map(m => { const h = msgHtml(m); const fresh = !S.seen.has(m.id) && !(quiet && m.role === 'gm'); S.seen.add(m.id); return fresh ? h.replace('class="msg ', 'class="msg fresh ') : h; }).join('');
-    if (S.busy) html += `<div class="msg gm streaming" id="streamMsg">${S.streamText ? md(S.streamText) : `<p class="typing"><span></span><span></span><span></span></p>`}</div>`;
+    if (S.busy && S.oocStream) html += `<div class="msg ooc from-gm streaming"><div class="ooc-box" id="streamMsg">${S.streamText ? md(S.streamText) : `<p class="typing"><span></span><span></span><span></span></p>`}</div></div>`;
+    else if (S.busy) html += `<div class="msg gm streaming" id="streamMsg">${S.streamText ? md(S.streamText) : `<p class="typing"><span></span><span></span><span></span></p>`}</div>`;
     else if (S.remoteBusy) html += `<div class="msg gm streaming" id="remoteMsg">${S.remoteText ? md(S.remoteText) : `<p class="typing"><span></span><span></span><span></span></p>`}</div>`;
     el.innerHTML = html;
     renderOptions();
@@ -1153,7 +1158,8 @@
   function updateComposer() {
     const c = S.campaign; if (!c || !$('#sendBtn')) return;
     const open = blocking() || gmPendingOpen();
-    $('#sendBtn').disabled = S.busy || ((S.remoteBusy || open) && !dialogTargets($('#input').value).length);
+    const free = dialogTargets($('#input').value).length || (oocText($('#input').value) !== null && !S.remoteBusy);
+    $('#sendBtn').disabled = S.busy || ((S.remoteBusy || open) && !free);
     $('#input').disabled = S.busy;
     $('#stopBtn').hidden = !S.busy;
     const last = c.messages[c.messages.length - 1];
@@ -1184,6 +1190,13 @@
     const inp = $('#input');
     const text = inp.value.trim();
     if (!text || S.busy) return;
+    const ooc = oocText(text);
+    if (ooc !== null) {
+      if (S.remoteBusy) return toast(t('ooc.wait'), 'bad');
+      if (!ooc) return toast(t('ooc.empty'), 'bad');
+      inp.value = ''; inp.style.height = '';
+      return oocTurn(ooc);
+    }
     const to = dialogTargets(text);
     if (to.length) {
       // Gespräch zwischen Spielern: kein Zug, die Spielleitung wartet
@@ -1199,6 +1212,28 @@
     markDirty();
     renderLog();
     await gmTurn();
+  }
+
+  // ---------------------------------------------------------------- @dm: Nachricht an die Spielleitung außerhalb der Geschichte
+  const OOC_RE = /^\s*@(dm|gm|sl|spielleitung|spielleiter|meister|ki|ai)(?![\p{L}\d])[\s:,]*/iu;
+  function oocText(text) { const m = OOC_RE.exec(text); return m ? text.slice(m[0].length).trim() : null; }
+  async function oocTurn(text) {
+    const c = S.campaign;
+    c.wishes = Array.isArray(c.wishes) ? c.wishes : [];
+    const who = MP() ? myChar().name : '';
+    pushMsg('ooc', text, { from: 'player', by: MP() ? meId() : undefined, name: who });
+    c.wishes.push({ text: text.slice(0, 600), name: who, t: Date.now() });
+    if (c.wishes.length > 12) c.wishes.splice(0, c.wishes.length - 12);
+    markDirty(); renderLog();
+    S.oocStream = true;
+    const raw = await streamGM(Keeper.buildMessages(c, { extra: Keeper.oocTask(c, text, who) }));
+    S.oocStream = false;
+    if (raw !== null) {
+      const reply = Keeper.visible(raw).trim() || Keeper.stripThink(raw).replace(/<engine>[\s\S]*?(<\/engine>|$)/gi, '').trim();
+      if (reply) pushMsg('ooc', reply.slice(0, 2000), { from: 'gm' });
+    }
+    markDirty(); renderLog(); updateComposer();
+    if (MP()) saveNow();
   }
 
   async function gmTurn() {
@@ -1860,6 +1895,8 @@
       <form id="clueForm" class="row"><input id="clueIn" maxlength="300" placeholder="${esc(t('file.addClue'))}"><button class="btn ghost small">+</button></form>
       <h3>${esc(t('file.npcs'))} <span class="count">${c.npcs.length}</span></h3>
       ${c.npcs.length ? `<dl class="npcs">${c.npcs.map(n => `<dt>${esc(n.name)}</dt><dd>${esc(n.note || '')}</dd>`).join('')}</dl>` : `<p class="muted small">—</p>`}
+      <h3>${esc(t('ooc.wishes'))} <span class="count">${(c.wishes || []).length}</span></h3>
+      ${(c.wishes || []).length ? `<ol class="clues wishes">${c.wishes.map((x, i) => `<li><span>${x.name && MP() ? `<b>${esc(x.name)}:</b> ` : ''}${esc(x.text)}</span><button class="icon-btn small" data-unwish="${i}" aria-label="${esc(t('remove'))}">✕</button></li>`).join('')}</ol>` : `<p class="muted small">${esc(t('ooc.noWishes'))}</p>`}
       <h3>${esc(t('file.chronicle'))}</h3>
       <p class="chronicle">${c.chronicle ? esc(c.chronicle) : `<span class="muted small">${esc(t('file.noChronicle'))}</span>`}</p>
       <h3>${esc(t('file.setup'))}</h3>
@@ -1870,6 +1907,7 @@
           : `<button class="btn ghost small" id="showSecret">${esc(t('file.reveal'))}</button><p class="muted small">${esc(t('file.revealHint'))}</p>`}
       </div>
     </div>`;
+    $$('[data-unwish]', el).forEach(b => (b.onclick = () => { c.wishes.splice(+b.dataset.unwish, 1); markDirty(); renderFile(el); }));
     $$('[data-unclue]', el).forEach(b => (b.onclick = () => { c.clues.splice(+b.dataset.unclue, 1); markDirty(); renderFile(el); }));
     $('#clueForm').onsubmit = e => { e.preventDefault(); const v = $('#clueIn').value.trim(); if (v) { c.clues.push({ text: v, t: Date.now() }); markDirty(); renderFile(el); } };
     if ($('#showSecret')) $('#showSecret').onclick = async () => { if (await confirmBox(t('file.revealQ'), t('file.revealGo'), true)) { S.showSecret = true; renderFile(el); } };

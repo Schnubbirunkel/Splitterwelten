@@ -446,3 +446,13 @@ body[data-view=game] .sndbar { left: auto; right: 12px; bottom: 12px; }
 .spell .sp-cast { display: flex; gap: 6px; padding: 0 10px 10px; }
 .spell .sp-cast input { flex: 1; min-width: 0; }
 #restBtn { align-self: flex-start; }
+
+/* @dm: außerhalb der Geschichte */
+.msg.ooc { display: flex; margin: 10px 0; }
+.msg.ooc.from-player { justify-content: flex-end; }
+.msg.ooc .ooc-box { max-width: 80%; padding: 8px 12px; border: 1px dashed var(--ink3); border-radius: 10px; background: rgba(10, 14, 24, .78); color: #dfe6f0; font: 14px/1.45 var(--ui); }
+.msg.ooc .ooc-box p { margin: 0 0 6px; } .msg.ooc .ooc-box p:last-child { margin: 0; }
+.msg.ooc.from-gm .ooc-box { border-color: #7ff0d8; border-style: solid; box-shadow: 0 0 12px rgba(127, 240, 216, .15); }
+.msg.ooc .ooc-who { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #7ff0d8; margin-bottom: 3px; }
+.msg.ooc.from-player .ooc-who { color: #c9b8ff; }
+.at-chips .chip.dm-chip, .chip.dm-chip { background: #0c1220; border-color: #7ff0d8; color: #7ff0d8; font-weight: 600; }

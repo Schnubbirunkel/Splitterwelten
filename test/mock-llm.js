@@ -6,6 +6,7 @@ const PORT = +(process.env.MOCK_PORT || 9911);
 function reply(messages) {
   const last = messages[messages.length - 1].content;
   const sys = messages[0].content;
+  if (/OUT-OF-CHARACTER MESSAGE/.test(last)) return 'Gute Idee! Ich lasse den Drachen in den nächsten Szenen auftauchen, erst als Gerücht, dann als Schatten am Himmel.';
   if (/CLASS TASK/.test(last)) {
     if (/Attribute ids: MU/.test(last)) return '{"name":"Sumpfhexe","description":"Eine Hexe aus den Sümpfen.","features":"Spricht mit Tieren.","attr":{"KL":1,"IN":2,"CH":1},"ap":"asp","bonus":{"spellcasting":8,"plants":7,"animals":6,"healing":5,"perception":4},"equipment":["Dolch","Kräuterbeutel"]}';
     return 'Hier ist deine Klasse:\n```json\n{"name":"Runenschmied","description":"Brennt Runen in Waffen.","features":"Runen verstärken Schläge.","hd":10,"ac":16,"dexAc":false,"cast":"INT","prio":["STR","INT","CON","DEX","WIS","CHA"],"saves":["STR","INT"],"skills":["arcana","athletics","history"],"equipment":["Schmiedehammer","Runensteine"]}\n```';
