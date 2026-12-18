@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "New Splitterwelten look: animated start page with the lighthouse on a floating island surrounded by glowing shards of the five worlds, campaign list as animated world shards, new app icon.",
+  "release_note": "Campaign list is now grouped by rule system, each with its own heading, newest first.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62610734,
-    "arm64": 62255969
+    "amd64": 62611030,
+    "arm64": 62256266
   }
 }

@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updated_at": "2026-12-18T11:13:53Z",
+  "updated_at": "2026-12-18T11:18:45Z",
   "app_count": 1,
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "apps": [
@@ -22,8 +22,8 @@
       "thumbnail": "/apps/io.github.schnubbirunkel.splitterwelten/assets/screenshot-spiel.webp",
       "compose_url": "/apps/io.github.schnubbirunkel.splitterwelten/docker-compose.yml",
       "meta_url": "/apps/io.github.schnubbirunkel.splitterwelten/meta.json",
-      "content_hash": "cebba538",
-      "version": "1.9.0"
+      "content_hash": "989fd3b2",
+      "version": "1.9.1"
     }
   ]
 }
