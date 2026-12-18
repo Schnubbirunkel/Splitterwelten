@@ -1,2 +1,1 @@
-- Nach einem Update lädt der Browser jetzt garantiert die neuen Dateien (CSS/JS mit Versionsnummer). Vorher konnten bis zu fünf Minuten lang alte Themes aus dem Browser-Cache kommen.
-- Enthält alle animierten Dekorationen aus 1.4.0 für Delta Green, DSA und D&D.
+- Delta Green: Die durchlaufende Bildstörung und das Zeilenraster liegen jetzt hinter der Schrift und den Papierblättern.

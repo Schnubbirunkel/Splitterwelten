@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "After an update the browser now always loads the new files (versioned CSS/JS). Includes the animated decorations for Delta Green, The Dark Eye and D&D from 1.4.0."
-    de_DE: "Nach einem Update lädt der Browser jetzt immer die neuen Dateien (CSS/JS mit Versionsnummer). Enthält die animierten Dekorationen für Delta Green, DSA und D&D aus 1.4.0."
+    en_US: "Delta Green: the rolling video distortion and scanlines now stay behind the text and the paper sheets."
+    de_DE: "Delta Green: Die durchlaufende Bildstörung und das Zeilenraster liegen jetzt hinter der Schrift und den Papierblättern."
