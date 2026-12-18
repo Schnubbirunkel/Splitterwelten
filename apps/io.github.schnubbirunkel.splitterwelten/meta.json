@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "After an update the browser now always loads the new files (versioned CSS/JS). Includes the animated decorations for Delta Green, The Dark Eye and D&D from 1.4.0.",
+  "release_note": "Delta Green: the rolling video distortion and scanlines now stay behind the text and the paper sheets.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62587822,
-    "arm64": 62233060
+    "amd64": 62587983,
+    "arm64": 62233221
   }
 }
