@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "All six rule systems now follow their rulebooks: Delta Green, Blade Runner, Cyberpunk 2020 (replaces the RED style, old characters are converted), D&D monsters/encounters/XP and The Dark Eye 5. Plus a music player icon and scrolling to the start of new replies.",
+  "release_note": "D&D now follows the Player's Basic Rules: races and backgrounds, fighter/rogue/cleric/wizard with all class features up to level 20, armor and weapon tables, full cleric and wizard spell lists with preparation and spellbook, spell attacks, save DCs, damage and healing, short and long rests with hit dice, death saves and conditions with advantage/disadvantage.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62727358,
-    "arm64": 62372593
+    "amd64": 62763439,
+    "arm64": 62408674
   }
 }
