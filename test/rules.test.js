@@ -171,3 +171,48 @@ test('Berichte', () => {
   assert.match(R.reportCheck(r, 'de'), /Bibliotheksnutzung/);
   assert.match(R.summary(c, 'de'), /Ada/);
 });
+
+test('DSA-Probe (3W20 gegen drei Eigenschaften)', () => {
+  Dice.setRng(null);
+  const c = R.createCharacter('dsa', { name: 'Alrik' });
+  for (let i = 0; i < 200; i++) {
+    const r = R.check(c, { name: 'Sinnesschärfe', difficulty: 'regular' }, 'de');
+    assert.equal(r.system, 'dsa');
+    assert.equal(r.dice.rolls.length, 3);
+    if (r.success) assert.ok(r.qs >= 1 && r.qs <= 6);
+    assert.equal(typeof r.success, 'boolean');
+  }
+});
+
+test('D&D-Probe (W20 + Modifikator gegen SG)', () => {
+  Dice.setRng(null);
+  const c = R.createCharacter('dnd', { name: 'Mira' });
+  for (let i = 0; i < 200; i++) {
+    const r = R.check(c, { name: 'Wahrnehmung', dc: 15 }, 'de');
+    assert.equal(r.system, 'dnd');
+    assert.ok(r.total >= 1 - 10 && r.total <= 20 + 15);
+    if (r.success) assert.ok(r.total >= 15 || r.level === 'crit');
+  }
+});
+
+test('Neo-Noir-Würfelpool und Pushen', () => {
+  Dice.setRng(null);
+  const c = R.createCharacter('br', { name: 'Deck', occupation: 'inspector' });
+  assert.equal(R.resolve(c, 'Beobachtung', 'de').id, 'observation');
+  assert.equal(R.resolve(c, 'Überreden', 'de').id, 'manipulation');
+  for (let i = 0; i < 200; i++) {
+    const r = R.check(c, { name: 'Beobachten' }, 'de');
+    assert.equal(r.system, 'br');
+    const expected = r.rolls.reduce((a, d) => a + (d.v >= 10 ? 2 : d.v >= 6 ? 1 : 0), 0);
+    assert.equal(r.successes, expected);
+    assert.equal(r.success, expected > 0);
+    if (r.canPush) {
+      const hp = c.hp.cur, res = c.resolve.cur;
+      const p = R.brPush(c, r);
+      assert.equal(p.canPush, false);
+      assert.ok(p.successes >= r.successes);
+      assert.ok(c.hp.cur <= hp && c.resolve.cur <= res);
+      c.hp.cur = c.hp.max; c.resolve.cur = c.resolve.max; c.conditions = [];
+    }
+  }
+});

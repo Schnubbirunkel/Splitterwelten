@@ -326,6 +326,9 @@ route('GET', '/api/settings', {}, (req, res, body, user) => {
     const ss = serverSetting('llm') || {};
     out.server = { baseUrl: srv.baseUrl, model: srv.model, hasKey: srv.hasKey, shared: srv.shared, extraHeaders: srv.extraHeaders, fromEnv: !ss.baseUrl && !!process.env.LLM_BASE_URL };
   }
+  const snd = serverSetting('sound') || {};
+  out.sound = { youtube: !!(snd.youtubeKeyEnc || process.env.YOUTUBE_API_KEY) };
+  if (user.isAdmin) out.sound.youtubeKeyFromEnv = !!process.env.YOUTUBE_API_KEY;
   send(res, 200, out);
 });
 
@@ -370,6 +373,12 @@ route('PUT', '/api/settings', {}, (req, res, body, user) => {
     if (typeof body.server.apiKey === 'string' && body.server.apiKey.trim()) n.apiKeyEnc = D.encrypt(SECRET, body.server.apiKey.trim());
     if (body.server.clearKey) delete n.apiKeyEnc;
     setServerSetting('llm', n);
+  }
+  if (user.isAdmin && body.sound) {
+    const n = Object.assign({}, serverSetting('sound') || {});
+    if (typeof body.sound.youtubeKey === 'string' && body.sound.youtubeKey.trim()) n.youtubeKeyEnc = D.encrypt(SECRET, body.sound.youtubeKey.trim());
+    if (body.sound.clearYoutubeKey) delete n.youtubeKeyEnc;
+    setServerSetting('sound', n);
   }
   send(res, 200, { ok: true });
 });
@@ -502,13 +511,83 @@ route('POST', '/api/llm/chat', {}, async (req, res, body, user) => {
   res.end();
 });
 
+// ---------------------------------------------------------------- Musik & Geräusche
+// Suche im Internet Archive (frei, ohne Schlüssel) und optional bei YouTube (API-Schlüssel des Admins).
+// Der Server ruft nur diese festen Adressen ab; abgespielt wird direkt aus dem Browser.
+const soundCache = new Map();
+async function cachedJson(url, ttl, headers) {
+  const hit = soundCache.get(url);
+  if (hit && Date.now() - hit.t < ttl) return hit.v;
+  const r = await fetch(url, { headers: Object.assign({ 'User-Agent': 'Splitterwelten (self-hosted)' }, headers || {}), signal: AbortSignal.timeout(12000) });
+  if (!r.ok) { const e = new Error('upstream'); e.status = r.status; throw e; }
+  const v = await r.json();
+  soundCache.set(url, { t: Date.now(), v });
+  if (soundCache.size > 300) soundCache.delete(soundCache.keys().next().value);
+  return v;
+}
+function youtubeKey() {
+  const snd = serverSetting('sound') || {};
+  return snd.youtubeKeyEnc ? D.decrypt(SECRET, snd.youtubeKeyEnc) : (process.env.YOUTUBE_API_KEY || '');
+}
+
+route('GET', '/api/sound/search', {}, async (req, res, body, user) => {
+  const u = new URL(req.url, 'http://x');
+  const q = String(u.searchParams.get('q') || '').trim().slice(0, 120);
+  const src = u.searchParams.get('src') === 'youtube' ? 'youtube' : 'archive';
+  if (!q) return fail(res, 400, 'no_query');
+  if (limited('sound:' + user.id, 60, 60e3)) return fail(res, 429, 'rate_limited');
+  noteAttempt('sound:' + user.id);
+  try {
+    if (src === 'youtube') {
+      const key = youtubeKey();
+      if (!key) return fail(res, 400, 'no_youtube_key');
+      const url = 'https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({ part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: '20', safeSearch: 'moderate', q, key });
+      const j = await cachedJson(url, 6 * 3600e3);
+      return send(res, 200, { src, items: (j.items || []).filter(x => x.id && x.id.videoId).map(x => ({ id: x.id.videoId, title: x.snippet.title, creator: x.snippet.channelTitle, thumb: x.snippet.thumbnails && x.snippet.thumbnails.medium && x.snippet.thumbnails.medium.url })) });
+    }
+    const terms = q.replace(/[()"\\:]/g, ' ').trim();
+    const query = `(${terms}) AND mediatype:(audio)`;
+    const url = 'https://archive.org/advancedsearch.php?' + new URLSearchParams({ q: query, 'fl[]': 'identifier', rows: '30', output: 'json', 'sort[]': 'downloads desc' }).toString()
+      + '&fl%5B%5D=title&fl%5B%5D=creator&fl%5B%5D=licenseurl&fl%5B%5D=downloads';
+    const j = await cachedJson(url, 6 * 3600e3);
+    const docs = (j.response && j.response.docs) || [];
+    send(res, 200, { src, items: docs.map(d => ({ id: d.identifier, title: Array.isArray(d.title) ? d.title[0] : d.title || d.identifier, creator: Array.isArray(d.creator) ? d.creator[0] : d.creator || '', license: d.licenseurl || '' })) });
+  } catch (e) {
+    fail(res, 502, 'upstream', { status: e.status || 0, detail: String(e.message || e).slice(0, 200) });
+  }
+});
+
+route('GET', '/api/sound/files', {}, async (req, res, body, user) => {
+  const u = new URL(req.url, 'http://x');
+  const id = String(u.searchParams.get('id') || '');
+  if (!/^[A-Za-z0-9._-]{1,100}$/.test(id)) return fail(res, 400, 'bad_id');
+  try {
+    const j = await cachedJson('https://archive.org/metadata/' + encodeURIComponent(id), 24 * 3600e3);
+    const files = (j.files || []).filter(f => /\.(mp3|ogg)$/i.test(f.name) && !/_64kb\.mp3$|sample/i.test(f.name));
+    // MP3 bevorzugen, je Titel nur eine Datei
+    const seen = new Set(); const out = [];
+    for (const f of files.sort((a, b) => (/\.mp3$/i.test(b.name) ? 1 : 0) - (/\.mp3$/i.test(a.name) ? 1 : 0))) {
+      const base = f.name.replace(/\.(mp3|ogg)$/i, '');
+      if (seen.has(base)) continue; seen.add(base);
+      out.push({ name: f.name, title: f.title || base.split('/').pop(), length: f.length ? Math.round(parseFloat(f.length) || 0) : 0, url: `https://archive.org/download/${encodeURIComponent(id)}/${f.name.split('/').map(encodeURIComponent).join('/')}` });
+      if (out.length >= 60) break;
+    }
+    out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const meta = j.metadata || {};
+    send(res, 200, { id, title: meta.title || id, license: meta.licenseurl || '', files: out });
+  } catch (e) {
+    fail(res, 502, 'upstream', { status: e.status || 0, detail: String(e.message || e).slice(0, 200) });
+  }
+});
+
 // ---------------------------------------------------------------- Statische Dateien
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'same-origin',
   'X-Frame-Options': 'DENY',
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+// Musik: Audio direkt vom Internet Archive, YouTube nur als datensparsames Embed (youtube-nocookie)
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://i.ytimg.com https://archive.org; media-src 'self' blob: https://archive.org https://*.archive.org; frame-src https://www.youtube-nocookie.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
 };
 
 function serveStatic(req, res, pathname) {

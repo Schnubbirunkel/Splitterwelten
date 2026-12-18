@@ -6,6 +6,36 @@ const PORT = +(process.env.MOCK_PORT || 9911);
 function reply(messages) {
   const last = messages[messages.length - 1].content;
   const sys = messages[0].content;
+  if (/neo-noir science fiction/.test(sys)) {
+    if (/SZENARIO-AUFGABE|SCENARIO TASK/.test(last)) {
+      return `<title>Tränen im Regen</title>
+<secret>Ein Nexus-Modell versteckt sich als Barkeeperin im Sektor 4. Ihr Erinnerungsimplantat stammt von der Tochter des Polizeichefs.</secret>
+Säureregen läuft in Schlieren über die Frontscheibe deines Spinners. Unter dir flackert der Sektor 4 in Pink und Cyan. Dein Funkgerät knackt: „Inspektor, Leiche im Nudelmarkt. Augen entfernt. Sieht nach Replikantenarbeit aus.“
+<engine>[{"cmd":"scene","title":"Nudelmarkt, Sektor 4","time":"Nacht, Regen","mood":"rain"},{"cmd":"npc","name":"Sgt. Okafor","note":"Streifenpolizist am Tatort"},{"cmd":"options","choices":[{"text":"Ich befrage Sergeant Okafor."},{"text":"Ich untersuche die Leiche genauer.","skill":"Beobachtung","difficulty":"hard"},{"text":"Ich zapfe die Überwachungskameras an.","skill":"Technik","difficulty":"regular"}]}]</engine>`;
+    }
+    if (/\[ENGINE\]/.test(last) && !/greift an|attacks/.test(last)) {
+      return `In den Kameradaten flackert ein Gesicht. Hinter dir löst sich ein Schatten aus dem Neonlicht und hebt eine Waffe.
+<engine>[{"cmd":"clue","text":"Die Täterin trägt eine Barkeeper-Uniform."},{"cmd":"attack","npc":"Unbekannte","bonus":2,"damage":"2","reason":"Ein Schuss aus dem Dunkel."}]</engine>`;
+    }
+    return `Okafor zündet sich eine Zigarette an. „Die Kleine aus der Bar war's. Hab sie rennen sehen.“
+<engine>[{"cmd":"options","choices":[{"text":"Ich fahre zur Bar."},{"text":"Ich setze Okafor unter Druck.","skill":"Manipulation"},{"text":"Ich rufe die Zentrale an."}]}]</engine>`;
+  }
+  if (/fantasy roleplaying/.test(sys)) {
+    const dsa = /Schwarze Auge/.test(sys);
+    const sneak = dsa ? 'Verbergen' : 'Heimlichkeit', climb = dsa ? 'Klettern' : 'Athletik';
+    if (/SZENARIO-AUFGABE|SCENARIO TASK/.test(last)) {
+      return `<title>Der Schatten über Eichenfurt</title>
+<secret>Ein verbannter Magier hat im alten Wachturm einen Pakt mit einem Waldgeist geschlossen. Die verschwundenen Holzfäller sind in seinem Bann.</secret>
+Regen trommelt auf das Schindeldach der Taverne „Zum Krummen Kessel“. Am Kamin sitzt eine Frau in nassem Reisemantel und mustert dich. „Du siehst aus, als könntest du ein Schwert halten“, sagt sie. „Drei Holzfäller sind im Grauwald verschwunden. Der Vogt zahlt gut.“
+<engine>[{"cmd":"scene","title":"Taverne Zum Krummen Kessel","time":"Abend","mood":"tavern"},{"cmd":"npc","name":"Merle","note":"Botin des Vogts"},{"cmd":"options","choices":[{"text":"Ich frage Merle nach den Holzfällern."},{"text":"Ich schleiche mich hinter den Tresen und belausche den Wirt.","skill":"${sneak}","difficulty":"hard"},{"text":"Ich klettere aufs Dach, um den Grauwald zu sehen.","skill":"${climb}","difficulty":"regular"}]}]</engine>`;
+    }
+    if (/\[ENGINE\]/.test(last) && !/greift an|attacks/.test(last)) {
+      return `Der Wirt flüstert mit einem Fremden über „den Turm“. Plötzlich springt der Fremde auf und zieht ein Messer.
+<engine>[{"cmd":"clue","text":"Im Grauwald steht ein alter Wachturm."},{"cmd":"attack","npc":"Fremder","bonus":4,"damage":"1d4+2","reason":"Der Fremde sticht zu."}]</engine>`;
+    }
+    return `Merle senkt die Stimme. „Man sagt, im Turm brennt nachts Licht.“
+<engine>[{"cmd":"options","choices":[{"text":"Ich breche sofort zum Turm auf."},{"text":"Ich bitte Merle, mich zu begleiten.","skill":"${dsa ? 'Überreden' : 'Überzeugen'}"},{"text":"Ich bestelle noch ein Bier."}]}]</engine>`;
+  }
   if (/<chronicle>|CHRONIK-AUFGABE|CHRONICLE TASK/.test(last)) return 'Die Ermittlerin kam in Kingsport an und befragte den Wirt der „Grauen Möwe“. Sie fand Hinweise auf den verschwundenen Fischer.';
   if (/SZENARIO-AUFGABE|SCENARIO TASK/.test(last)) {
     return `<title>Das Schweigen von Kingsport</title>

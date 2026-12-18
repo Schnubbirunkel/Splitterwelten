@@ -1,6 +1,6 @@
 # Splitterwelten
 
-**Solo-Horrorrollenspiel im Stil von *Call of Cthulhu* und *Delta Green*: eine KI erzählt, eine echte d100-Regel-Engine entscheidet.** Mit Konten, damit du auf jedem Gerät weiterspielst, und deiner eigenen KI über jede OpenAI-kompatible Schnittstelle (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude, Mistral …).
+**Solo-Rollenspiel mit KI-Spielleitung und echter Regel-Engine: Horror im Stil von *Call of Cthulhu* und *Delta Green*, Fantasy im Stil von *Das Schwarze Auge* und *D&D*, Neo-Noir im Stil von *Blade Runner*. Die KI erzählt, die Engine würfelt.** Mit Konten, damit du auf jedem Gerät weiterspielst, und deiner eigenen KI über jede OpenAI-kompatible Schnittstelle (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude, Mistral …).
 
 *English version below.*
 
@@ -12,9 +12,14 @@
 
 ## Was es kann
 
-- **Zwei Regelsysteme**
+- **Fünf Regelsysteme, jedes mit eigenem Theme**
   - **Cthulhu-Stil (1920er):** acht Eigenschaften, Erfolgsgrade (normal/schwierig/extrem, kritisch, Patzer), Bonus- und Maluswürfel, Proben pushen, Glück einsetzen, Stabilität mit zeitweiligem und unbestimmtem Wahnsinn, schwere Verletzungen, Steigerung am Sitzungsende.
   - **Delta-Green-Stil (Gegenwart):** sechs Eigenschaften (×5 als Probe), ±20/±40-Modifikatoren, Pasch-Kritische und -Patzer, Willenskraft, Breaking Point mit Störungen, Bindungen, Steigerung fehlgeschlagener Fertigkeiten.
+  - **DSA-Stil (Aventurien-Fantasy):** 3W20-Proben gegen drei Eigenschaften, Fertigkeitswert als Puffer, Qualitätsstufen, Schicksalspunkte zum Neuwürfeln, LeP mit Schmerzstufen, AsP/KaP.
+  - **D&D-Stil (5e-Fantasy):** W20 + Modifikator gegen Schwierigkeitsgrad, Vorteil/Nachteil, Übungsbonus, Rettungswürfe, Inspiration, Rüstungsklasse, Stufenaufstieg.
+  - **Neo-Noir im Stil von Blade Runner:** Würfelpool aus Eigenschafts- und Fertigkeitswürfel (W6 bis W12), 6+ ist ein Erfolg, 10+ zwei. Proben pushen kostet bei jeder 1 Gesundheit oder Willenskraft. Neon-Theme in Orange und Cyan.
+- **Drei Handlungsoptionen pro Zug** oder eigener Text. Optionen, die eine Probe brauchen, sind farbig markiert und zeigen den Wert, auf den gewürfelt wird.
+- **Musik & Geräusche:** Player mit Suche nach Genre und Ambience im Internet Archive (frei, ohne Schlüssel) und YouTube (Link einfügen oder mit API-Schlüssel direkt suchen). Die Musik passt sich auf Wunsch der Stimmung der Szene an.
 - **Die KI würfelt nie selbst.** Sie verlangt Proben, Stabilitätswürfe, Schaden, Hinweise oder Gegenstände über einen `<engine>`-Block. Die Engine würfelt und meldet das Ergebnis zurück, erst dann erzählt die KI weiter.
 - **Konten & Geräte-Sync:** Kampagnen liegen auf dem Server. Bei gleichzeitigem Spiel auf zwei Geräten erkennt die App Konflikte und fragt nach. Nach dem Zurückwechseln lädt sie den neuen Stand automatisch.
 - **Eigene oder gemeinsame KI:** Jeder Nutzer kann eine eigene KI eintragen. Der Admin kann eine Server-KI für alle freigeben. API-Keys liegen AES-verschlüsselt auf dem Server und erreichen nie den Browser.
@@ -76,6 +81,8 @@ Im Container erreichst du den Host über `http://host.docker.internal:11434/v1`.
 | `COOKIE_SECURE` | automatisch | `true`/`false` erzwingen |
 | `TRUST_PROXY` | `true` | `X-Forwarded-For`/`CF-Connecting-IP` für Ratenlimits nutzen |
 | `ALLOW_PRIVATE_HOSTS` | `false` | Normale Nutzer dürfen interne KI-Adressen nutzen |
+| `YOUTUBE_API_KEY` | – | YouTube-Suche im Musik-Player (alternativ in Einstellungen → Server) |
+| `UPDATE_CHECK` | `true` | Auf neue Versionen auf GitHub prüfen (Hinweis in den Einstellungen) |
 
 ## Sicherheit
 
@@ -97,15 +104,17 @@ Aufbau: `public/js/dice.js` (Würfel), `rules.js` (Regel-Engine), `keeper.js` (P
 
 ## Rechtliches
 
-Splitterwelten ist ein Fanprojekt und steht in keiner Verbindung zu Chaosium Inc. (*Call of Cthulhu*) oder Arc Dream Publishing (*Delta Green*). Die Namen sind Marken ihrer Inhaber. Das Projekt enthält keine Regeltexte aus deren Büchern. Die Mechaniken sind eigenständig nachgebaut, alle Beschreibungen sind eigene Texte. Code unter MIT-Lizenz, Schriften unter SIL Open Font License.
+Splitterwelten ist ein Fanprojekt und steht in keiner Verbindung zu Chaosium Inc. (*Call of Cthulhu*), Arc Dream Publishing (*Delta Green*), Ulisses Spiele (*Das Schwarze Auge*), Wizards of the Coast (*Dungeons & Dragons*), Fria Ligan oder Alcon Entertainment (*Blade Runner*). Die Namen sind Marken ihrer Inhaber. Das Projekt enthält keine Regeltexte aus deren Büchern. Die Mechaniken sind eigenständig nachgebaut, alle Beschreibungen sind eigene Texte. Code unter MIT-Lizenz, Schriften unter SIL Open Font License.
 
 ---
 
 ## English
 
-**Solo horror roleplaying in the style of *Call of Cthulhu* and *Delta Green*: an AI narrates, a real d100 rules engine decides.** Accounts let you continue on any device. Bring your own AI via any OpenAI-compatible API (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude, Mistral …).
+**Solo roleplaying with an AI game master and a real rules engine: horror in the style of *Call of Cthulhu* and *Delta Green*, fantasy in the style of *The Dark Eye* and *D&D*, neo-noir in the style of *Blade Runner*.** Accounts let you continue on any device. Bring your own AI via any OpenAI-compatible API (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude, Mistral …).
 
-- Two rules systems: Cthulhu style (success levels, bonus/penalty dice, pushed rolls, Luck, sanity with temporary/indefinite insanity) and Delta Green style (±20/±40 modifiers, matching-digit criticals, Willpower, breaking points, bonds).
+- Five rules systems, each with its own theme: Cthulhu style, Delta Green style, The Dark Eye style (3d20 checks, quality levels, fate points), D&D 5e style (d20 + modifier vs DC, advantage, proficiency, levels) and Blade Runner style neo-noir (d6–d12 dice pools, pushing).
+- Three suggested actions every turn, or type your own; actions that need a roll are highlighted with the target value.
+- Music and sound player: search the Internet Archive by genre or ambience, or play YouTube (paste a link, or search with an API key).
 - The AI never rolls: it requests checks, sanity rolls, damage, clues and items through an `<engine>` block; the engine rolls and reports back.
 - Accounts with server-side campaigns, conflict detection between devices, auto-refresh when you switch back.
 - Per-user AI or a shared server AI set by the admin; API keys are encrypted at rest and never sent to the browser.
@@ -116,4 +125,4 @@ Splitterwelten ist ein Fanprojekt und steht in keiner Verbindung zu Chaosium Inc
 
 **Quick start:** `docker compose up -d`, open port 8080, register. The first account becomes administrator. Configure an AI under *Settings → Server* or *Settings → AI*. Without Docker: Node ≥ 22.13, `npm start`. See the configuration table above.
 
-Fan project, not affiliated with Chaosium Inc. or Arc Dream Publishing; no rules text from their books is included. MIT licensed.
+Fan project, not affiliated with Chaosium Inc., Arc Dream Publishing, Ulisses Spiele, Wizards of the Coast, Fria Ligan or Alcon Entertainment; no rules text from their books is included. MIT licensed.

@@ -1,2 +1,5 @@
-- Die Versionsnummer steht jetzt unten im Einstellungsfenster. Gibt es eine neuere Version, erscheint dort ein Hinweis.
-- Store-Updates kommen sofort bei ZimaOS an: Der Workflow leert jetzt den jsDelivr-Cache für alle Store-Dateien, auch für das Metadaten-Archiv und die Compose-Dateien.
+- Drei Handlungsoptionen in jedem Zug, oder eigener Text. Optionen mit Probe sind farbig markiert und zeigen den Wert, auf den gewürfelt wird.
+- Neue Regelwerke mit eigenem Theme: DSA-Stil (3W20, Qualitätsstufen, Schicksalspunkte), D&D-Stil (W20 gegen SG, Vorteil, Stufen) und Neo-Noir im Stil von Blade Runner (Würfelpool W6 bis W12, Proben pushen, Neon-Theme).
+- Gegner greifen jetzt über eigene Angriffskarten an, mit Abwehrwurf und Schaden.
+- Musik & Geräusche: Player mit Suche nach Genre und Ambience im Internet Archive und YouTube. Die Musik passt sich auf Wunsch der Szene an.
+- Der Admin kann unter Einstellungen → Server einen YouTube-API-Schlüssel für die Suche hinterlegen (oder YOUTUBE_API_KEY setzen).
