@@ -1,3 +1,3 @@
-# 1.19.1
+# 1.19.2
 
-- Delta Green: Zustände im Charakterbogen (z. B. „beobachtet“) sind jetzt gut lesbare Aktenstempel in dunkelroter Schreibmaschinenschrift statt hellrosa Pillen auf hellgelbem Papier.
+- Der schwebende Musikplayer sitzt jetzt überall oben links – genau dort, wo auch das ♪-Symbol zum Zurückholen ist (Desktop und Handy, in allen Ansichten).
