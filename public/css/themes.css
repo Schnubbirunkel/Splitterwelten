@@ -147,6 +147,11 @@ body[data-theme=dg] .side .stat { background: #f1ead2; border-color: #a7915f; bo
 body[data-theme=dg] .side input, body[data-theme=dg] .side select, body[data-theme=dg] .side textarea { background: #f1ead2; color: #1f1b12; border-color: #a7915f; }
 body[data-theme=dg] .side .btn.ghost { border-color: #7a6c46; color: #1f1b12; }
 body[data-theme=dg] .side .chip { background: #e8dcb8; }
+/* Zustände als Aktenstempel: dunkelrote Schreibmaschinenschrift, eckiger Rahmen, leicht schief */
+body[data-theme=dg] .side .chip.bad { background: rgba(160, 40, 31, .07); color: #7e1a12; border: 2px solid #8e2218; border-radius: 2px; font-family: var(--type); font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; padding: 4px 10px; transform: rotate(-1.2deg); box-shadow: none; }
+body[data-theme=dg] .side .chip.bad:nth-child(even) { transform: rotate(.9deg); }
+body[data-theme=dg] .side .chip.bad button { color: #7e1a12; font-size: 13px; opacity: .75; }
+body[data-theme=dg] .side .chip.bad button:hover { opacity: 1; }
 body[data-theme=dg] .sheet-head h2 { text-transform: uppercase; letter-spacing: .06em; }
 body[data-theme=dg] .sheet-head h2::after { content: 'SUBJECT'; display: block; font-size: 11px; color: var(--accent); letter-spacing: .2em; }
 body[data-theme=dg] .secret h3 { background: #111; color: #111; display: inline-block; padding: 0 8px; }

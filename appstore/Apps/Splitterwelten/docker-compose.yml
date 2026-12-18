@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "Distribute values yourself at character creation in all systems, following the rulebooks: D&D point buy/standard array, Delta Green 72 points, Blade Runner increases by years, Cyberpunk 2020 character/career/pickup points, DSA 1100 AP."
-    de_DE: "Werte selbst verteilen bei der Erschaffung in allen Systemen nach Regelwerk: D&D Punktekauf/Standardwerte, Delta Green 72 Punkte, Blade Runner Steigerungen nach Dienstjahren, Cyberpunk 2020 Charakter-/Karriere-/Freizeitpunkte, DSA 1100 AP."
+    en_US: "Delta Green: conditions on the character sheet are now readable dark red file stamps instead of light pink pills on pale paper."
+    de_DE: "Delta Green: Zustände im Charakterbogen sind jetzt gut lesbare dunkelrote Aktenstempel statt hellrosa Pillen auf hellem Papier."
