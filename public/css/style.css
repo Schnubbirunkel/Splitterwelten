@@ -572,3 +572,14 @@ details.alloc > summary { cursor: pointer; font-weight: 600; padding: .2rem 0; }
 .alloc-t tr.rare { display: none; }
 details.alloc.show-rare .alloc-t tr.rare { display: table-row; }
 .alloc-err { color: var(--bad, #d55); min-height: 1em; }
+/* Symbol zum Zurückholen des weggeschobenen Musikplayers */
+.snd-peek { position: fixed; left: 10px; top: 64px; z-index: 300; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg2); color: var(--ink2); font-size: 15px; line-height: 1; cursor: pointer; opacity: .55; box-shadow: 0 4px 14px rgba(0,0,0,.35); transition: opacity .3s ease, transform .3s ease; }
+.snd-peek:hover, .snd-peek:focus-visible { opacity: 1; transform: scale(1.1); color: var(--ink); }
+.snd-peek[hidden] { display: none; }
+
+.br-make { align-items: end; margin-top: 10px; }
+.br-make .check { display: flex; gap: 8px; align-items: center; }
+.br-points { display: flex; gap: 18px; flex-wrap: wrap; margin: 8px 0; font-size: 14px; }
+.br-points input { width: 64px; }
+.br-buy { gap: 8px; margin: 6px 0 2px; }
+.br-buy select { flex: 1; min-width: 0; }

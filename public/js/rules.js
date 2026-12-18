@@ -778,6 +778,7 @@
     }
     if (ch.system === 'cp') return cpNpcAttack(ch, spec, lang);
     if (ch.system === 'coc') return cocNpcAttack(ch, spec, lang);
+    if (ch.system === 'br') return brNpcAttack(ch, spec, lang);
     const prefer = ch.system === 'dsa' ? ['parry', 'dodge'] : ch.system === 'br' ? ['mobility', 'closecombat'] : ['dodge'];
     let ref = null;
     for (const id of prefer) { const r = resolve(ch, id, lang); if (r && (!ref || r.value > ref.value)) ref = r; }
@@ -987,13 +988,69 @@
     ['manipulation', 'Manipulation', 'Manipulation', 'EMP'],
   ];
   const DIE_STEPS = [0, 6, 8, 10, 12];
+  // Archetypen nach dem Grundregelwerk: Schlüsselattribut (mind. B = W10), Schlüsselfertigkeiten (mind. C = W8),
+  // human/replicant = nur für Menschen bzw. Replikanten. 'replicant' = Altlast (frühere Version, Vollstrecker als Replikant).
   const BR_OCCUPATIONS = [
-    { id: 'inspector', en: 'Inspector', de: 'Ermittler/in', attr: { INT: 12, EMP: 10, AGI: 8, STR: 6 }, skills: { observation: 12, insight: 10, firearms: 8, connections: 8, tech: 6, driving: 6 } },
-    { id: 'enforcer', en: 'Enforcer', de: 'Vollstrecker/in', attr: { STR: 12, AGI: 10, INT: 8, EMP: 6 }, skills: { closecombat: 12, firearms: 10, stamina: 8, force: 8, mobility: 6, observation: 6 } },
-    { id: 'analyst', en: 'Analyst', de: 'Analyst/in', attr: { INT: 12, AGI: 8, EMP: 10, STR: 6 }, skills: { tech: 12, medicalaid: 10, observation: 8, insight: 6, connections: 6, firearms: 6 } },
-    { id: 'fixer', en: 'Fixer', de: 'Vermittler/in', attr: { EMP: 12, AGI: 10, INT: 8, STR: 6 }, skills: { manipulation: 12, connections: 10, stealth: 8, insight: 8, firearms: 6, driving: 6 } },
-    { id: 'replicant', en: 'Replicant (Nexus model)', de: 'Replikant/in (Nexus-Modell)', replicant: true, attr: { STR: 12, AGI: 12, INT: 8, EMP: 6 }, skills: { closecombat: 10, firearms: 10, mobility: 10, stamina: 8, force: 8, observation: 6 } },
+    { id: 'analyst', en: 'Analyst', de: 'Analyst/in', key: 'INT', keySkills: ['observation', 'medicalaid', 'tech'], extra: ['insight', 'firearms'], chinyen: 8 },
+    { id: 'cityspeaker', en: 'Cityspeaker', de: 'Stadtflüsterer/in', key: 'EMP', keySkills: ['mobility', 'connections', 'insight'], extra: ['stealth', 'observation'], human: true, chinyen: 8 },
+    { id: 'doxie', en: 'Doxie', de: 'Doxie', key: 'AGI', keySkills: ['closecombat', 'mobility', 'manipulation'], extra: ['insight', 'stealth'], replicantOnly: true, chinyen: 8 },
+    { id: 'enforcer', en: 'Enforcer', de: 'Vollstrecker/in', key: 'STR', keySkills: ['closecombat', 'stamina', 'firearms'], extra: ['force', 'mobility'], chinyen: 6 },
+    { id: 'fixer', en: 'Fixer', de: 'Vermittler/in', key: 'EMP', keySkills: ['connections', 'manipulation', 'insight'], extra: ['stealth', 'observation'], chinyen: 10 },
+    { id: 'inspector', en: 'Inspector', de: 'Ermittler/in', key: 'AGI', keySkills: ['firearms', 'observation', 'connections'], extra: ['insight', 'driving'], chinyen: 6 },
+    { id: 'skimmer', en: 'Skimmer', de: 'Abgreifer/in', key: 'EMP', keySkills: ['firearms', 'connections', 'manipulation'], extra: ['insight', 'observation'], human: true, chinyen: 12 },
+    { id: 'replicant', en: 'Replicant (Nexus model)', de: 'Replikant/in (Nexus-Modell)', key: 'STR', keySkills: ['closecombat', 'firearms', 'mobility'], extra: ['stamina', 'force'], replicantOnly: true, legacy: true, chinyen: 6 },
   ];
+  // Dienstjahre: [id, de, en, Attributsteigerungen, Fertigkeitssteigerungen, Spezialisierungen]
+  const BR_YEARS = [
+    // [id, de, en, Attributsteigerungen, Fertigkeitssteigerungen, Spezialisierungen, Würfel für Start-Beförderungspunkte]
+    ['rookie', 'Frischling (0–1 Jahre)', 'Rookie (0–1 years)', 4, 8, 0, 3],
+    ['seasoned', 'Erfahren (2–7 Jahre)', 'Seasoned (2–7 years)', 3, 10, 1, 6],
+    ['veteran', 'Veteran/in (8–15 Jahre)', 'Veteran (8–15 years)', 2, 12, 2, 8],
+    ['oldtimer', 'Alter Hase (16+ Jahre)', 'Old-Timer (16+ years)', 1, 14, 3, 10],
+  ];
+  // Kritische Verletzungen (eigene Kurzfassung): [de, en, tödlich, Frist für Todesrettungswurf ('round'|'shift'|'instant'|null), Heilung, Nachteil auf Fertigkeiten, Sonderfolge]
+  const BR_CRIT = {
+    crushing: [
+      ['Zähne ausgeschlagen', 'Teeth knocked out', false, null, 'week', ['manipulation']],
+      ['Nase gebrochen', 'Broken nose', false, null, 'week', ['observation']],
+      ['Finger gebrochen', 'Broken fingers', false, null, 'week', ['firearms', 'closecombat']],
+      ['Auge ausgedrückt', 'Gouged eye', false, null, 'month', ['firearms', 'observation']],
+      ['Rippen angebrochen', 'Cracked ribs', false, null, 'week', ['mobility']],
+      ['Gehirnerschütterung', 'Concussion', false, null, 'week', ['observation', 'tech']],
+      ['Bein gebrochen', 'Broken leg', false, null, 'month', [], 'crawl'],
+      ['Arm gebrochen', 'Broken arm', false, null, 'month', [], 'onearm'],
+      ['Innere Blutung', 'Internal bleeding', true, 'shift', 'week', ['stamina', 'mobility']],
+      ['Genick gebrochen', 'Broken neck', true, 'shift', 'permanent', [], 'immobile'],
+      ['Becken zertrümmert', 'Shattered pelvis', true, 'round', 'month', [], 'crawl'],
+      ['Schädel zertrümmert', 'Crushed skull', true, 'instant', null, []],
+    ],
+    piercing: [
+      ['Ohr abgerissen', 'Ear torn off', false, null, 'week', ['observation']],
+      ['Hand durchbohrt', 'Hand impaled', false, null, 'week', ['firearms', 'closecombat']],
+      ['Auge durchbohrt', 'Pierced eye', false, null, 'month', ['firearms', 'observation']],
+      ['Schulter getroffen', 'Shoulder hit', false, null, 'week', ['mobility', 'firearms']],
+      ['Bauchwunde, blutet', 'Bleeding gut', true, 'shift', 'week', [], 'reopen'],
+      ['Schädel angebrochen', 'Cracked skull', true, 'shift', 'week', ['observation', 'tech']],
+      ['Lunge durchstoßen', 'Punctured lung', true, 'shift', 'month', ['stamina', 'mobility']],
+      ['Kopfschuss', 'Shot through the head', true, 'instant', null, []],
+      ['Schwere Organverletzung', 'Massive organ damage', true, 'round', 'month', [], 'crawl'],
+      ['Herz durchbohrt', 'Pierced heart', true, 'instant', null, []],
+      ['Bein abgetrennt', 'Severed leg', true, 'shift', 'permanent', [], 'crawl'],
+      ['Kopf zerschmettert', 'Shattered head', true, 'instant', null, []],
+    ],
+  };
+  // Kritische Stresseffekte (eigene Kurzfassung), Wurf mit dem Empathie-Würfel; 6+ = letzter Eintrag
+  const BR_STRESS = {
+    human: {
+      de: ['Lähmende Angst: völlig handlungsunfähig', 'Verzweiflung: nur noch in Sicherheit bringen, keine Proben', 'Aufgeben: ergibt sich dem Gegner oder dem Problem', 'Ausrasten gegen eine befreundete oder neutrale Person in der Nähe', 'Abhauen: verlässt die Szene, arbeitet nicht mehr am Fall', 'Zittern: Nachteil auf alle Proben, kein Pushen'],
+      en: ['Paralysed by fear: unable to act at all', 'Despair: only move to safety, no skill rolls', 'Give up: surrenders to the opponent or the problem', 'Lashes out at a friendly or neutral person nearby', 'Walks out: leaves the scene, stops working the case', 'The shakes: disadvantage on all rolls, no pushing'],
+    },
+    replicant: {
+      de: ['Raserei: greift die nächste Person an, bis einer gebrochen ist', 'Lebenswille erlischt: bricht zusammen, völlig handlungsunfähig', 'Verzweiflung: nur noch in Sicherheit bringen, keine Proben', 'Selbstverletzung: 1 Schaden', 'Drang nach Nähe: muss mit jemandem reden, keine Proben', 'Über sich hinaus: sofort eine Bonusaktion mit Vorteil, danach Zusammenbruch'],
+      en: ['Frenzy: attacks the nearest person until someone is broken', 'Loses the will to live: collapses, unable to act', 'Despair: only move to safety, no skill rolls', 'Self-harm: 1 damage', 'Urge to connect: must talk to someone, no skill rolls', 'Beyond limits: an immediate bonus action with advantage, then collapse'],
+    },
+  };
+  const BR_COST = { 6: 5, 8: 10, 10: 15 }; // Menschlichkeitspunkte für die nächste Stufe (D→C, C→B, B→A)
   const BR_MODS = { veryeasy: 2, easy: 1, regular: 0, hard: -1, veryhard: -2 };
 
   function brCount(d) { return d >= 10 ? 2 : d >= 6 ? 1 : 0; }
@@ -1001,21 +1058,48 @@
 
   function brDerive(ch) {
     const s = ch.stats;
-    ch.hp.max = Math.max(1, Math.floor((s.STR + s.AGI) / 4));
+    // Alle Fertigkeiten beginnen bei D (W6)
+    for (const [id] of BR_SKILLS) if (!ch.skills[id]) ch.skills[id] = 6;
+    const rep = ch.replicant ? 2 : 0;
+    ch.hp.max = Math.max(1, Math.ceil((s.STR + s.AGI) / 4) + rep);
     ch.resolve = ch.resolve || { cur: 0, max: 0 };
-    ch.resolve.max = Math.max(1, Math.floor((s.INT + s.EMP) / 4));
+    ch.resolve.max = Math.max(1, Math.ceil((s.INT + s.EMP) / 4) - rep - (ch.resolveLoss | 0));
+    ch.crits = ch.crits || [];
+    if (ch.humanityPts === undefined) ch.humanityPts = 0;
+    if (ch.promotion === undefined) ch.promotion = 0;
     ch.resolve.cur = Math.min(ch.resolve.cur, ch.resolve.max);
     ch.fate = ch.fate || { cur: 0, max: 0 }; // kein Wiederholungsmechanismus – Pushen übernimmt das
     ch.hp.cur = Math.min(ch.hp.cur, ch.hp.max);
     return ch;
   }
 
+  const brUp = d => DIE_STEPS[Math.min(DIE_STEPS.length - 1, DIE_STEPS.indexOf(d) + 1)];
+  /** Startwerte nach Dienstjahren: Attribute ab C, Fertigkeiten ab D, Schlüsselwerte zuerst */
+  function brBuild(occ, years, replicant) {
+    const y = BR_YEARS.find(x => x[0] === years) || BR_YEARS[1];
+    const stats = { STR: 8, AGI: 8, INT: 8, EMP: 8 };
+    let inc = y[3] + (replicant ? 1 : 0);
+    stats[occ.key] = 10; inc--;
+    if (replicant) { const k = occ.key === 'AGI' ? 'STR' : occ.key === 'STR' ? 'AGI' : 'STR'; stats[k] = brUp(stats[k]); inc--; }
+    const order = [occ.key].concat(['STR', 'AGI', 'INT', 'EMP'].filter(k => k !== occ.key).sort((a, b) => stats[b] - stats[a]));
+    for (let i = 0; inc > 0 && i < 20; i++) { const k = order[i % order.length]; if (stats[k] < 12) { stats[k] = brUp(stats[k]); inc--; } }
+    const skills = {}; for (const [id] of BR_SKILLS) skills[id] = 6;
+    let sk = y[4];
+    for (const id of occ.keySkills) { skills[id] = 8; sk--; }
+    const pri = occ.keySkills.concat(occ.extra || []);
+    for (let i = 0; sk > 0 && i < 60; i++) { const id = pri[i % pri.length]; if (skills[id] < 12 && (i < pri.length * 2 || occ.keySkills.includes(id))) { skills[id] = brUp(skills[id]); sk--; } else if (i >= pri.length * 3) break; }
+    // übrige Steigerungen auf sonst ungenutzte Fertigkeiten
+    for (const [id] of BR_SKILLS) { if (sk <= 0) break; if (skills[id] === 6) { skills[id] = 8; sk--; } }
+    return { stats, skills, years: y[0], specialties: y[5], promoDie: y[6] };
+  }
+
   function brCreate(opts) {
     const occ = BR_OCCUPATIONS.find(o => o.id === opts.occupation) || BR_OCCUPATIONS[0];
-    const stats = opts.stats ? Object.assign({}, opts.stats) : Object.assign({}, occ.attr);
-    const skills = {}; for (const [id] of BR_SKILLS) skills[id] = 0;
-    Object.assign(skills, occ.skills);
-    const ch = { system: 'br', name: opts.name || '', occupation: occ.id, age: opts.age || 32, replicant: !!occ.replicant, stats, skills, hp: { cur: 0, max: 0 }, resolve: { cur: 0, max: 0 }, marks: {}, conditions: [], inventory: [], notes: '' };
+    const replicant = occ.replicantOnly ? true : occ.human ? false : !!opts.replicant;
+    const b = brBuild(occ, opts.years, replicant);
+    const stats = opts.stats ? Object.assign({}, opts.stats) : b.stats;
+    const skills = opts.skills ? Object.assign({}, opts.skills) : b.skills;
+    const ch = { system: 'br', name: opts.name || '', occupation: occ.id, age: opts.age || 32, replicant, years: b.years, stats, skills, hp: { cur: 0, max: 0 }, resolve: { cur: 0, max: 0 }, marks: {}, conditions: [], inventory: [], notes: '', humanityPts: 0, promotion: Math.max(0, Dice.die(b.promoDie) - (replicant ? 1 : 0)), crits: [] };
     brDerive(ch);
     ch.hp.cur = ch.hp.max; ch.resolve.cur = ch.resolve.max;
     return ch;
@@ -1024,20 +1108,20 @@
   function brPool(ch, ref, spec) {
     const def = ref.kind === 'skill' ? BR_SKILLS.find(x => x[0] === ref.id) : null;
     const attr = def ? def[3] : ref.id;
-    let dice = [ch.stats[attr] || 6];
-    if (def && ch.skills[ref.id]) dice.push(ch.skills[ref.id]);
+    // Fahren nutzt die Manövrierfähigkeit des Fahrzeugs als Attributwürfel (Standard: C)
+    let dice = [ref.id === 'driving' ? (ch.vehicleMan || 8) : (ch.stats[attr] || 6)];
+    if (def) dice.push(ch.skills[ref.id] || 6);
     const diff = spec.difficulty in BR_MODS ? spec.difficulty : 'regular';
-    let mod = BR_MODS[diff] + ((spec.bonus | 0) > 0 ? 1 : 0) - ((spec.penalty | 0) > 0 ? 1 : 0);
-    // Vorteil: zusätzlicher W8 je Stufe; Nachteil: kleinsten Würfel eine Stufe senken (W6 entfällt)
-    while (mod > 0) { dice.push(8); mod--; }
-    while (mod < 0) {
-      dice.sort((a, b) => a - b);
-      const i = DIE_STEPS.indexOf(dice[0]);
-      if (i <= 1) dice.shift(); else dice[0] = DIE_STEPS[i - 1];
-      mod++;
-    }
-    if (!dice.length) dice = [6];
-    return { attr, dice, diff };
+    // Vor- und Nachteile heben sich auf; am Ende zählt höchstens einer
+    let mod = Math.sign(BR_MODS[diff]) + ((spec.bonus | 0) > 0 ? 1 : 0) - ((spec.penalty | 0) > 0 ? 1 : 0);
+    if (def && (ch.crits || []).some(c => (c.dis || []).includes(ref.id))) mod -= 1;   // kritische Verletzung
+    if (hasCondition(ch, 'shakes')) mod -= 1;
+    mod = Math.max(-1, Math.min(1, mod));
+    dice.sort((a, b) => b - a);
+    // Vorteil: dritter Würfel wie der niedrigere; Nachteil: niedrigeren Würfel weglassen
+    if (mod > 0) dice.push(dice[dice.length - 1]);
+    if (mod < 0 && dice.length > 1) dice.pop();
+    return { attr, dice, diff, mod };
   }
 
   function brCheck(ch, ref, spec) {
@@ -1053,9 +1137,10 @@
     const res = {
       system: 'br', ref, base: ref.value, attr: pool.attr, pool, difficulty: pool.diff, rolls, successes, level, success,
       roll: rolls.map(r => r.v).join(' · '), target: pool.dice.map(dieLabel).join(' + '),
-      // Pushen ist auch nach einem Erfolg erlaubt (mehr Erfolge), solange ein Würfel ohne Erfolg liegt
-      canPush: !pushed && rolls.some(r => brCount(r.v) === 0),
-      canLuck: false, luckCost: 0, pushed: !!pushed,
+      // Pushen ist auch nach einem Erfolg erlaubt (mehr Erfolge), solange ein Würfel ohne Erfolg und ohne 1 liegt.
+      // Menschen pushen einmal, Replikanten zweimal; nicht bei gebrochener Figur oder "Zittern".
+      canPush: (pushed | 0) < (ch.replicant ? 2 : 1) && rolls.some(r => brCount(r.v) === 0 && r.v !== 1) && !hasCondition(ch, 'shakes') && !hasCondition(ch, 'broken'),
+      canLuck: false, luckCost: 0, pushed: !!pushed, pushes: pushed | 0,
     };
     if (success && ref.kind === 'skill') ch.marks[ref.id] = true;
     return res;
@@ -1063,18 +1148,161 @@
 
   /** Pushen: alle Würfel ohne Erfolg neu werfen. Jede 1 danach kostet 1 Gesundheit (STR/AGI) bzw. 1 Willenskraft (INT/EMP). */
   function brPush(ch, res) {
-    const rolls = res.rolls.map(r => (brCount(r.v) ? r : { n: r.n, v: Dice.die(r.n) }));
-    const out = brResult(ch, res.ref, res.pool, rolls, true);
+    // Würfel mit 1 bleiben liegen; alle anderen ohne Erfolg werden neu geworfen
+    const rolls = res.rolls.map(r => (brCount(r.v) || r.v === 1 ? r : { n: r.n, v: Dice.die(r.n) }));
+    const out = brResult(ch, res.ref, res.pool, rolls, (res.pushes | 0) + 1);
+    out.pushed = true; if (res.gear) out.gear = res.gear;
     const ones = rolls.filter(r => r.v === 1).length;
     out.firstRoll = res.roll;
     if (ones) {
-      const physical = res.attr === 'STR' || res.attr === 'AGI';
-      if (physical) { ch.hp.cur = Math.max(0, ch.hp.cur - ones); if (ch.hp.cur === 0) addCondition(ch, 'broken'); }
-      else { ch.resolve.cur = Math.max(0, ch.resolve.cur - ones); if (ch.resolve.cur === 0) addCondition(ch, 'broken_mind'); }
-      out.pushCost = { kind: physical ? 'hp' : 'resolve', amount: ones };
+      // Stärke/Geschick → Schaden, Intelligenz/Empathie/Fahren → Stress; Replikanten immer Stress
+      const physical = (res.attr === 'STR' || res.attr === 'AGI') && res.ref.id !== 'driving' && !ch.replicant;
+      const eff = physical ? brHarm(ch, ones, 'damage') : brHarm(ch, ones, 'stress');
+      out.pushCost = { kind: physical ? 'hp' : 'resolve', amount: ones, effects: eff.effects, stress: eff.stressEffect };
     }
-    out.canPush = false;
     return out;
+  }
+  /** Schaden oder Stress anwenden (ohne Rüstung). Gebrochen bei 0; Stress → kritischer Stresseffekt */
+  function brHarm(ch, n, kind, opts) {
+    opts = opts || {};
+    const effects = []; let stressEffect = null; let crit = null;
+    if (kind === 'stress') {
+      if (hasCondition(ch, 'broken_mind')) return { effects: ['no_effect'], before: ch.resolve.cur, after: ch.resolve.cur };
+      const before = ch.resolve.cur; ch.resolve.cur = Math.max(0, before - n);
+      if (ch.resolve.cur === 0) { addCondition(ch, 'broken_mind'); effects.push('broken_mind'); stressEffect = brStressEffect(ch); }
+      return { effects, before, after: ch.resolve.cur, stressEffect };
+    }
+    const before = ch.hp.cur;
+    if (before === 0 && n > 0) crit = brCritInjury(ch, opts.critDie || 6, opts.type || 'crushing', 0); // weiterer Schaden an Gebrochenen → automatisch kritisch
+    ch.hp.cur = Math.max(0, before - n);
+    if (ch.hp.cur === 0 && before > 0) { addCondition(ch, 'broken'); effects.push('broken'); }
+    return { effects, before, after: ch.hp.cur, crit };
+  }
+  /** Kritischer Stresseffekt: Empathie-Würfel; bei einer 1 sinkt die maximale Willenskraft dauerhaft */
+  function brStressEffect(ch) {
+    const die = ch.stats.EMP || 6; const r = Dice.die(die);
+    const list = BR_STRESS[ch.replicant ? 'replicant' : 'human'];
+    const i = Math.min(6, r) - 1;
+    let permanent = false;
+    if (r === 1) { ch.resolveLoss = (ch.resolveLoss | 0) + 1; permanent = true; brDerive(ch); }
+    if (!ch.replicant && i === 5) addCondition(ch, 'shakes');
+    if (ch.replicant && i === 3) { ch.hp.cur = Math.max(0, ch.hp.cur - 1); if (ch.hp.cur === 0) addCondition(ch, 'broken'); }
+    return { roll: r, die, n: i, de: list.de[i], en: list.en[i], permanent, retired: ch.resolve.max <= 0 };
+  }
+  /** Kritische Verletzung: Krit-Würfel der Waffe, zusätzliche Würfel bei mehr Erfolgen – bestes (schwerstes) Ergebnis */
+  function brCritInjury(ch, die, type, extra) {
+    die = DIE_STEPS.includes(die | 0) && die ? die | 0 : 8;
+    const table = BR_CRIT[type === 'crushing' ? 'crushing' : 'piercing'];
+    const rolls = []; for (let i = 0; i <= (extra | 0); i++) rolls.push(Dice.die(die));
+    const r = Math.max(...rolls);
+    const row = table[r - 1];
+    const c = { id: 'c' + Date.now().toString(36) + r, type, roll: r, rolls, de: row[0], en: row[1], lethal: row[2], save: row[3], heal: row[4], dis: row[5], special: row[6] || '' };
+    ch.crits = ch.crits || []; ch.crits.push(c);
+    if (c.save === 'instant') { addCondition(ch, 'dead'); ch.hp.cur = 0; }
+    else if (c.lethal) addCondition(ch, 'dying');
+    return c;
+  }
+  /** Stress aus einer belastenden Situation: Einsicht-Probe, jeder Erfolg verhindert 1 Punkt */
+  function brStress(ch, factor, lang) {
+    factor = Math.max(1, Math.min(5, factor | 0 || 1));
+    const ref = resolve(ch, 'insight', lang);
+    const r = check(ch, { ref }, lang);
+    const n = Math.max(0, factor - r.successes);
+    const h = n ? brHarm(ch, n, 'stress') : { effects: [], before: ch.resolve.cur, after: ch.resolve.cur };
+    return Object.assign(r, { kind: 'stress', factor, stress: n, harm: h, success: n === 0 });
+  }
+  /** Ruhephase (Downtime, eine Schicht): Menschen +1 Gesundheit, Replikanten +2, +1 bei ärztlicher Versorgung; +1 Willenskraft */
+  function brDowntime(ch, opts) {
+    opts = opts || {};
+    const shifts = Math.max(1, Math.min(10, opts.shifts | 0 || 1));
+    const h0 = ch.hp.cur, r0 = ch.resolve.cur;
+    const hp = shifts * ((ch.replicant ? 2 : 1) + (opts.medical ? 1 : 0));
+    ch.hp.cur = Math.min(ch.hp.max, h0 + hp);
+    ch.resolve.cur = Math.min(ch.resolve.max, r0 + shifts);
+    if (ch.hp.cur > 0) removeCondition(ch, 'broken');
+    if (ch.resolve.cur > 0) { removeCondition(ch, 'broken_mind'); removeCondition(ch, 'shakes'); }
+    return { shifts, hp: { before: h0, after: ch.hp.cur }, resolve: { before: r0, after: ch.resolve.cur } };
+  }
+  /** Fertigkeit mit Menschlichkeitspunkten steigern (D→C 5, C→B 10, B→A 15) */
+  function brBuySkill(ch, id) {
+    const cur = ch.skills[id] || 6; const cost = BR_COST[cur];
+    if (!cost || (ch.humanityPts | 0) < cost) return null;
+    ch.humanityPts -= cost; ch.skills[id] = brUp(cur);
+    return { id, from: cur, to: ch.skills[id], cost };
+  }
+  /** Rüstung: zwei Würfel der Rüstungsstufe, jeder Erfolg −1 Schaden */
+  function brArmorRoll(ch) {
+    const def = defenseBonus(ch);
+    if (!def) return null;
+    const die = DIE_STEPS[Math.max(1, Math.min(4, def))];
+    const rolls = [Dice.die(die), Dice.die(die)];
+    return { die, rolls, saved: rolls.reduce((a, v) => a + brCount(v), 0) };
+  }
+
+  /**
+   * Gegnerangriff (Blade Runner): Nahkampf = vergleichende Probe (Sieger trifft, auch der Verteidiger; Gleichstand: niemand),
+   * Fernkampf = einfache Probe der Gegnerseite. Schaden = Grundschaden + je weiterem Erfolg 1; ab 2 Erfolgen (bzw. 2 mehr) kritisch.
+   */
+  function brNpcAttack(ch, spec, lang) {
+    const de = lang !== 'en';
+    const die = v => (DIE_STEPS.includes(v | 0) && v ? v | 0 : 8);
+    const npcDice = [die(spec.npcAttr), die(spec.npcValue)];
+    if (spec.bonus | 0) npcDice.push(Math.min(...npcDice));
+    const nr = npcDice.map(n => ({ n, v: Dice.die(n) }));
+    const ns = nr.reduce((a, r) => a + brCount(r.v), 0);
+    const ranged = !!spec.ranged;
+    const base = Math.max(0, Math.min(6, parseInt(spec.damage, 10) || 1));
+    const type = spec.dmgType === 'crushing' || (!ranged && spec.dmgType !== 'piercing') ? 'crushing' : 'piercing';
+    const critDie = die(spec.critDie || (type === 'crushing' ? spec.npcAttr : 8));
+    let r; let net;
+    if (ranged) {
+      net = ns;
+      r = { system: 'br', ref: { kind: 'none', id: 'none', label: spec.npc || '?' }, base: 0, rolls: nr, successes: ns, level: ns >= 2 ? 'crit' : ns ? 'regular' : 'fail', roll: nr.map(x => x.v).join(' · '), target: npcDice.map(dieLabel).join(' + '), difficulty: 'regular' };
+    } else {
+      let ref = null;
+      const eq = (Array.isArray(ch.inventory) ? ch.inventory : []).find(x => x && x.equipped && x.type === 'weapon' && x.qty > 0 && x.skill === 'closecombat');
+      ref = resolve(ch, 'closecombat', lang);
+      r = check(ch, { ref, noGear: !eq }, lang);
+      delete ch.marks.closecombat; // Haken nur bei eigenem Angriff
+      net = ns - r.successes;
+      if (net < 0 && r.successes) {
+        r.counter = true;
+        r.counterDmg = (eq && parseInt(eq.damage, 10) || 1) + (-net - 1);
+        r.counterCrit = -net >= 2;
+      }
+    }
+    const hit = net >= 1;
+    Object.assign(r, {
+      kind: 'defense', npc: spec.npc || (de ? 'Gegner' : 'Enemy'), ranged, hit, success: !hit, canPush: false, canLuck: false, pushed: false,
+      npcRoll: nr.map(x => x.v).join(' · '), npcDice: nr, npcSuccesses: ns,
+      brDmg: hit ? { base, amount: base + net - 1, crit: net >= 2, extra: Math.max(0, net - 2), critDie, type } : null,
+    });
+    return r;
+  }
+  /** Treffer anwenden: Rüstungswurf, Schaden, ggf. kritische Verletzung */
+  function brApplyHit(ch, d) {
+    const armor = brArmorRoll(ch);
+    const amount = Math.max(0, d.amount - (armor ? armor.saved : 0));
+    const out = { amount, raw: d.amount, armor, crit: null, effects: [] };
+    if (amount <= 0) return out; // Rüstung hält alles ab – auch die kritische Verletzung
+    const h = brHarm(ch, amount, 'damage', { critDie: d.critDie, type: d.type });
+    out.effects = h.effects; out.before = h.before; out.after = h.after; out.crit = h.crit;
+    if (d.crit) out.crit = brCritInjury(ch, d.critDie, d.type, d.extra);
+    return out;
+  }
+  function brHitReport(o, lang) {
+    const de = lang !== 'en';
+    let s = de ? `Treffer: ${o.raw} Schaden` : `Hit: ${o.raw} damage`;
+    if (o.armor) s += de ? ` – Rüstung (2×W${o.armor.die}: ${o.armor.rolls.join(', ')}) hält ${o.armor.saved} ab` : ` – armor (2×D${o.armor.die}: ${o.armor.rolls.join(', ')}) stops ${o.armor.saved}`;
+    s += de ? ` ⇒ −${o.amount} Gesundheit` : ` ⇒ −${o.amount} Health`;
+    if (o.effects.includes('broken')) s += de ? ', GEBROCHEN' : ', BROKEN';
+    if (o.crit) s += (de ? ' | Kritische Verletzung: ' : ' | Critical injury: ') + o.crit[de ? 'de' : 'en'] + (o.crit.lethal ? (de ? ' (TÖDLICH ohne Behandlung)' : ' (LETHAL unless treated)') : '');
+    return s;
+  }
+  function brCritText(c, lang) {
+    const de = lang !== 'en';
+    const save = { round: de ? 'Runde' : 'Round', shift: de ? 'Schicht' : 'Shift', instant: de ? 'sofort' : 'instant' }[c.save];
+    return `${c[de ? 'de' : 'en']}${c.lethal ? (de ? ` – tödlich, Frist: ${save}` : ` – lethal, time limit: ${save}`) : ''}${c.heal ? (de ? `, Heilung ${c.heal} Tage` : `, heals in ${c.heal} days`) : ''}${c.special ? ` – ${c.special}` : ''}`;
   }
 
   function brValueText(ch, ref, difficulty, extra) {
@@ -1090,7 +1318,13 @@
       s = (de ? 'GEPUSHT – ' : 'PUSHED – ') + s;
       if (res.pushCost) s += de ? ` (Preis: −${res.pushCost.amount} ${res.pushCost.kind === 'hp' ? 'Gesundheit' : 'Willenskraft'})` : ` (cost: −${res.pushCost.amount} ${res.pushCost.kind === 'hp' ? 'health' : 'resolve'})`;
     }
-    if (res.kind === 'defense') s = (de ? `${res.npc} greift an – Abwehr: ` : `${res.npc} attacks – defense: `) + s + (de ? ` ⇒ ${res.hit ? 'GETROFFEN' : 'abgewehrt'}` : ` ⇒ ${res.hit ? 'HIT' : 'defended'}`);
+    if (res.kind === 'defense' && res.ranged) {
+      const n = res.npcSuccesses;
+      s = de ? `${res.npc} schießt (${res.target}): gewürfelt ${res.npcRoll} → ${n} ${n === 1 ? 'Erfolg' : 'Erfolge'} ⇒ ${res.hit ? 'GETROFFEN' : 'verfehlt'}` : `${res.npc} shoots (${res.target}): rolled ${res.npcRoll} → ${n} success${n === 1 ? '' : 'es'} ⇒ ${res.hit ? 'HIT' : 'missed'}`;
+    } else if (res.kind === 'defense' && res.npcDice) {
+      const n = res.npcSuccesses;
+      s = (de ? `Nahkampf gegen ${res.npc}: ` : `Close combat vs ${res.npc}: `) + s + (de ? ` | ${res.npc}: ${res.npcRoll} (${n}) ⇒ ${res.hit ? 'GETROFFEN' : res.counter ? 'Gegner getroffen' : 'niemand getroffen'}` : ` | ${res.npc}: ${res.npcRoll} (${n}) ⇒ ${res.hit ? 'HIT' : res.counter ? 'enemy hit' : 'nobody hit'}`);
+    } else if (res.kind === 'defense') s = (de ? `${res.npc} greift an – Abwehr: ` : `${res.npc} attacks – defense: `) + s + (de ? ` ⇒ ${res.hit ? 'GETROFFEN' : 'abgewehrt'}` : ` ⇒ ${res.hit ? 'HIT' : 'defended'}`);
     if (res.opposed) {
       s += de ? ` | gegen ${res.npc.name} ${res.npc.skill}: ${res.npc.roll} (${res.npc.successes})` : ` | vs ${res.npc.name} ${res.npc.skill}: ${res.npc.roll} (${res.npc.successes})`;
       s += ' ⇒ ' + ({ player: de ? 'Spielfigur gewinnt' : 'character wins', npc: de ? 'NSC gewinnt' : 'NPC wins', none: de ? 'niemand gewinnt' : 'nobody wins' }[res.winner]);
@@ -1110,32 +1344,49 @@
       .concat(ch.inventory.length ? [`${de ? 'Ausrüstung' : 'Inventory'}: ${inventoryText(ch, lang)}`] : []).join('\n');
   }
 
+  /** Sitzungsende: Blade Runner steigert nicht über Haken, sondern über Menschlichkeitspunkte (siehe brBuySkill) */
   function brImprove(ch) {
-    const results = [];
-    for (const id of Object.keys(ch.marks)) {
-      if (!ch.marks[id]) continue;
-      const cur = ch.skills[id] || 0;
-      const r = Dice.die(12);
-      const i = DIE_STEPS.indexOf(cur);
-      if (r > cur && i < DIE_STEPS.length - 1) { ch.skills[id] = DIE_STEPS[i + 1]; results.push({ id, roll: r, gain: 1, from: dieLabel(cur), to: dieLabel(ch.skills[id]) }); }
-      else results.push({ id, roll: r, gain: 0, from: dieLabel(cur), to: dieLabel(cur) });
-    }
     ch.marks = {};
-    ch.resolve.cur = ch.resolve.max;
-    removeCondition(ch, 'broken_mind');
-    return { skills: results, sanGain: null };
+    return { skills: [], sanGain: null, br: { humanity: ch.humanityPts | 0, promotion: ch.promotion | 0 } };
+  }
+  /** Punkte vergeben/abziehen: Beförderung (nie unter 0) und Menschlichkeit */
+  function brAward(ch, cmd) {
+    const p = Math.max(-5, Math.min(10, parseInt(cmd.promotion, 10) || 0));
+    const h = Math.max(-5, Math.min(10, parseInt(cmd.humanity, 10) || 0));
+    const p0 = ch.promotion | 0, h0 = ch.humanityPts | 0;
+    ch.promotion = Math.max(0, p0 + p); ch.humanityPts = Math.max(0, h0 + h);
+    return { promotion: [p0, ch.promotion], humanity: [h0, ch.humanityPts], baseline: ch.replicant && p < 0 && ch.promotion === 0 };
+  }
+  /** Eigener Treffer gegen ein Ziel: Grundschaden + je weiterem Erfolg 1; ab 2 Erfolgen kritische Verletzung (Krit-Würfel) */
+  function brPlayerHit(ch, res, gear, lang) {
+    const de = lang !== 'en';
+    const net = res.opposed ? res.net : res.successes;
+    if (!(net > 0) || !res.ref || !['closecombat', 'firearms'].includes(res.ref.id)) return null;
+    const base = (gear && parseInt(gear.damage, 10)) || 1;
+    const amount = base + (gear ? gear.dmgBonus | 0 : 0) + net - 1;
+    const crushing = res.ref.id === 'closecombat' && !(gear && /messer|klinge|schwert|knife|blade|sword|katana|dolch|dagger/i.test(gear.name || ''));
+    let line = de ? `Schaden gegen das Ziel${gear ? ' mit ' + gear.name : ''}: ${amount}` : `Damage to the target${gear ? ' with ' + gear.name : ''}: ${amount}`;
+    if (net >= 2) {
+      const die = (gear && DIE_STEPS.includes(gear.critDie | 0) && gear.critDie | 0) || (crushing ? ch.stats.STR : 8);
+      const rolls = []; for (let i = 0; i <= net - 2; i++) rolls.push(Dice.die(die));
+      const row = BR_CRIT[crushing ? 'crushing' : 'piercing'][Math.max(...rolls) - 1];
+      line += de ? ` + kritische Verletzung (W${die}: ${rolls.join('/')}): ${row[0]}${row[2] ? ' – tödlich ohne Behandlung' : ''}` : ` + critical injury (D${die}: ${rolls.join('/')}): ${row[1]}${row[2] ? ' – lethal unless treated' : ''}`;
+    }
+    return line;
   }
 
   function brOpposed(ch, spec, lang) {
     const mine = check(ch, { name: spec.name, ref: spec.ref, bonus: spec.bonus, penalty: spec.penalty, difficulty: 'regular' }, lang);
     if (mine.error) return mine;
-    const sk = DIE_STEPS.includes(spec.npcValue | 0) ? spec.npcValue | 0 : 8;
-    const rolls = [8, sk].filter(Boolean).map(n => Dice.die(n));
+    const sk = DIE_STEPS.includes(spec.npcValue | 0) && spec.npcValue ? spec.npcValue | 0 : 8;
+    const at = DIE_STEPS.includes(spec.npcAttr | 0) && spec.npcAttr ? spec.npcAttr | 0 : 8;
+    const rolls = [at, sk].map(n => Dice.die(n));
     const ns = rolls.reduce((a, v) => a + brCount(v), 0);
     const npc = { name: spec.npcName || 'NSC', skill: spec.vs || '', value: sk, roll: rolls.join(' · '), successes: ns, level: ns >= 2 ? 'crit' : ns ? 'regular' : 'fail' };
-    const winner = mine.successes > ns ? 'player' : ns > mine.successes ? 'npc' : mine.successes === 0 ? 'none' : 'player';
-    mine.canPush = false;
-    return Object.assign(mine, { opposed: true, npc, winner, success: winner === 'player' });
+    // Jeder Erfolg des Gegenübers hebt einen eigenen auf; Gleichstand = die aktive Partei scheitert
+    const net = mine.successes - ns;
+    const winner = net > 0 ? 'player' : 'none';
+    return Object.assign(mine, { opposed: true, npc, winner, net, success: winner === 'player', level: net >= 2 ? 'crit' : net > 0 ? 'regular' : 'fail' });
   }
 
 
@@ -1979,6 +2230,12 @@
     if (!Dice.isValid(expr)) return { error: 'bad_damage', amount };
     const r = Dice.roll(expr);
     const amt = Math.max(0, r.total);
+    if (ch.system === 'br') {
+      const kind = opts.type === 'stress' ? 'stress' : 'damage';
+      const h = brHarm(ch, amt, kind, { critDie: opts.critDie, type: opts.dmgType });
+      const effects = h.effects.filter(e => e !== 'no_effect');
+      return { roll: r, amount: amt, before: h.before, after: kind === 'stress' ? ch.resolve.cur : ch.hp.cur, effects, crit: h.crit, stressEffect: h.stressEffect, source: opts.source || '', label: kind === 'stress' ? 'Stress' : '', hpLabel: kind === 'stress' ? (opts.lang === 'en' ? 'Resolve' : 'Willenskraft') : (opts.lang === 'en' ? 'Health' : 'Gesundheit') };
+    }
     if (opts.type === 'stress' && ch.resolve) {
       const b = ch.resolve.cur; ch.resolve.cur = Math.max(0, b - amt);
       const effects = ch.resolve.cur === 0 ? ['broken_mind'] : [];
@@ -2147,12 +2404,12 @@
   };
   const EFFECT_TEXT = {
     de: {
-      pain1: 'Schmerz I', pain2: 'Schmerz II', pain3: 'Schmerz III', broken: 'gebrochen (kampfunfähig)', broken_mind: 'seelisch gebrochen',
+      pain1: 'Schmerz I', pain2: 'Schmerz II', pain3: 'Schmerz III', broken: 'gebrochen (kampfunfähig)', broken_mind: 'seelisch gebrochen', shakes: 'Zittern',
       temporary: 'geistige Umnachtung', indefinite: 'Geistesgestörtheit', permanent: 'völliger Wahnsinn (Stabilität 0)', repressed: 'verdrängt (bleibt bei klarem Verstand)',
       breaking_point: 'Breaking Point erreicht – neue Störung', major_wound: 'schwere Wunde', prone: 'geht zu Boden', bout: 'neuer Anfall von Wahnsinn', unconscious: 'bewusstlos', dying: 'im Sterben', dead: 'tot', seriously_wounded: 'schwer verwundet (−2)', emp_down: 'Empathie sinkt', cyberpsychosis: 'Cyberpsychose',
     },
     en: {
-      pain1: 'pain I', pain2: 'pain II', pain3: 'pain III', broken: 'broken', broken_mind: 'mentally broken',
+      pain1: 'pain I', pain2: 'pain II', pain3: 'pain III', broken: 'broken', broken_mind: 'mentally broken', shakes: 'the shakes',
       temporary: 'temporary insanity', indefinite: 'indefinite insanity', permanent: 'permanent insanity (SAN 0)', repressed: 'repressed (no episode)',
       breaking_point: 'breaking point reached – new disorder', major_wound: 'major wound', prone: 'falls prone', bout: 'new bout of madness', unconscious: 'unconscious', dying: 'dying', dead: 'dead', seriously_wounded: 'seriously wounded (−2)', emp_down: 'empathy drops', cyberpsychosis: 'cyberpsychosis',
     },
@@ -2218,8 +2475,10 @@
   function reportDamage(r, lang) {
     const de = lang !== 'en';
     if (r.error) return (de ? 'Ungültiger Schaden: ' : 'Invalid damage: ') + r.amount;
-    let s = `${de ? 'Schaden' : 'Damage'}${r.source ? ' (' + r.source + ')' : ''}: ${Dice.describe(r.roll)}${r.armor ? (de ? ` − Rüstung SP ${r.armor.sp} = ${r.amount}${r.armor.after < r.armor.sp ? ` (Rüstung jetzt SP ${r.armor.after})` : ''}` : ` − armor SP ${r.armor.sp} = ${r.amount}${r.armor.after < r.armor.sp ? ` (armor now SP ${r.armor.after})` : ''}`) : ''} → ${r.hpLabel || 'TP'} ${r.before} → ${r.after}`;
+    let s = `${r.label || (de ? 'Schaden' : 'Damage')}${r.source ? ' (' + r.source + ')' : ''}: ${Dice.describe(r.roll)}${r.armor ? (de ? ` − Rüstung SP ${r.armor.sp} = ${r.amount}${r.armor.after < r.armor.sp ? ` (Rüstung jetzt SP ${r.armor.after})` : ''}` : ` − armor SP ${r.armor.sp} = ${r.amount}${r.armor.after < r.armor.sp ? ` (armor now SP ${r.armor.after})` : ''}`) : ''} → ${r.hpLabel || 'TP'} ${r.before} → ${r.after}`;
     if (r.effects.length) s += ' ⇒ ' + r.effects.map(e => effectText(e, lang).toUpperCase()).join(', ');
+    if (r.crit) s += (de ? ' | Kritische Verletzung: ' : ' | Critical injury: ') + brCritText(r.crit, lang);
+    if (r.stressEffect) s += (de ? ' | Kritischer Stresseffekt (W' : ' | Critical stress effect (D') + r.stressEffect.die + ': ' + r.stressEffect.roll + '): ' + r.stressEffect[de ? 'de' : 'en'] + (r.stressEffect.permanent ? (de ? ' – maximale Willenskraft dauerhaft −1' : ' – max Resolve permanently −1') : '');
     return s;
   }
 
@@ -2374,11 +2633,13 @@
   const gearScale = sys => (sys === 'coc' || sys === 'dg' ? 5 : 1);
   /** Waffenbonus auf die Probe anwenden. Gibt { ref, spec, gear } zurück. */
   function applyGear(ch, ref, spec) {
-    if (spec.noGear || !ref || ch.system === 'br') return { ref, spec, gear: null };
+    if (spec.noGear || !ref) return { ref, spec, gear: null };
+    if (ch.system === 'br' && !['closecombat', 'firearms'].includes(ref.id)) return { ref, spec, gear: null };
     const it = weaponFor(ch, ref, spec.item || spec.weapon);
     if (!it) return { ref, spec, gear: null };
     const gear = { id: it.id, name: it.name, bonus: it.bonus, damage: it.damage, dmgBonus: it.dmgBonus };
     const label = `${ref.label} (${it.name}${it.bonus ? ' ' + signed(it.bonus * gearScale(ch.system)) : ''})`;
+    if (ch.system === 'br') return { ref: Object.assign({}, ref, { label: `${ref.label} (${it.name})` }), spec, gear }; // Waffen geben Schaden, keinen Würfelbonus
     if (ch.system === 'cp' || !it.bonus) return { ref: Object.assign({}, ref, { label, gearBonus: 0 }), spec: it.bonus ? Object.assign({}, spec, { modifier: (spec.modifier | 0) + it.bonus }) : spec, gear };
     return { ref: Object.assign({}, ref, { value: ref.value + it.bonus * gearScale(ch.system), gearBonus: it.bonus, label }), spec, gear };
   }
@@ -2455,6 +2716,7 @@
     reportCheck, reportSanity, reportDamage, summary, levelText, diffText, effectText,
     cocLevel, dgLevel,
     isFantasy, targetText, spendReroll, npcAttack, abilityMod, profBonus, signed, brPush, dieLabel,
+    brHarm, brApplyHit, brHitReport, brCritText, brDowntime, brBuySkill, brAward, brPlayerHit, BR_YEARS, BR_COST,
     cpHumanity, occOf, customOccupation,
     cocAgeStats, cocAgeMove, cocAutoAlloc, cocAllocCheck, occPoints, occSkillList, occFreeSlots, cocOcc, cocReactions, cocExtremeDamage, recovery, reportRecovery, SOCIAL, COC_LEGACY_OCC,
     ITEM_TYPES, normItem, migrateInventory, findItem, addItem, removeItem, updateItem, weaponFor, defenseBonus, weaponDamage, itemText, inventoryText, isCaster, spellsOf, spellName, slotState, castSpell, learnSpell, restSpells,

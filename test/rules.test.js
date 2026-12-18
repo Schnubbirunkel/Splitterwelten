@@ -378,3 +378,51 @@ test('Inventar: Prozentsystem skaliert ×5, Cyberpunk als Modifikator', () => {
   const cp = R.createCharacter('cp', { name: 'Z', occupation: 'solo' }); cp.inventory = []; R.addItem(cp, { name: 'Katana', type: 'weapon', skill: 'melee', bonus: 2 });
   const rc = R.check(cp, { name: 'melee' }, 'de'); assert.equal(rc.modifier, 2);
 });
+
+test('Blade Runner nach Regelbuch: Erschaffung, Angriff, Stress, Ruhe, Punkte', () => {
+  Dice.setRng(null);
+  const ch = R.createCharacter('br', { occupation: 'enforcer', years: 'rookie', replicant: false });
+  assert.equal(ch.stats.STR >= 10, true);                                   // Schlüsselattribut mindestens B
+  assert.ok(Object.values(ch.skills).every(v => v >= 6));                    // Fertigkeiten ab D
+  assert.equal(ch.hp.max, Math.ceil((ch.stats.STR + ch.stats.AGI) / 4));
+  assert.ok(ch.promotion >= 1 && ch.promotion <= 3);                        // Frischling: W3
+  const rep = R.createCharacter('br', { occupation: 'doxie', years: 'seasoned' });
+  assert.equal(rep.replicant, true);
+  assert.equal(rep.hp.max, Math.ceil((rep.stats.STR + rep.stats.AGI) / 4) + 2);
+  const city = R.createCharacter('br', { occupation: 'cityspeaker', replicant: true });
+  assert.equal(city.replicant, false);
+  // Fernkampf-Angriff: Gegner würfelt allein; 12 + 12 = 4 Erfolge → Schaden 2 + 3, kritisch
+  Dice.setRng(() => 0.99);
+  const a = R.npcAttack(ch, { npc: 'Schütze', ranged: true, npcAttr: 12, npcValue: 12, damage: 2 }, 'de');
+  assert.equal(a.hit, true); assert.equal(a.brDmg.amount, 5); assert.equal(a.brDmg.crit, true); assert.equal(a.brDmg.extra, 2);
+  const before = ch.hp.cur;
+  const h = R.brApplyHit(ch, a.brDmg);
+  assert.equal(h.amount, 5); assert.ok(ch.hp.cur <= Math.max(0, before - 5)); assert.ok(h.crit); assert.ok(R.hasCondition(ch, "dead")); // W8 mit 0.99 → 8: Kopfschuss
+  assert.match(R.brHitReport(h, 'de'), /Kritische Verletzung/);
+  // Nahkampf: Gleichstand → niemand getroffen
+  Dice.setRng(() => 0.0);
+  const m = R.npcAttack(ch, { npc: 'Schläger', npcAttr: 8, npcValue: 8, damage: 1 }, 'de');
+  assert.equal(m.hit, false); assert.ok(!m.counter);
+  // Schaden bei 0 Gesundheit: gebrochen, weiterer Schaden → automatisch kritische Verletzung
+  Dice.setRng(null);
+  const c2 = R.createCharacter('br', { occupation: 'analyst' });
+  R.damage(c2, c2.hp.max, { lang: 'de' });
+  assert.ok(R.hasCondition(c2, 'broken'));
+  const n0 = c2.crits.length; const d2 = R.damage(c2, 1, { lang: 'de' });
+  assert.equal(c2.crits.length, n0 + 1); assert.ok(d2.crit);
+  // Stress bis 0 → seelisch gebrochen + kritischer Stresseffekt
+  const s = R.damage(c2, c2.resolve.max, { type: 'stress', lang: 'de' });
+  assert.ok(R.hasCondition(c2, 'broken_mind')); assert.ok(s.stressEffect);
+  // Ruhephase
+  const dt = R.brDowntime(c2, { shifts: 1, medical: true });
+  assert.equal(dt.hp.after, Math.min(c2.hp.max, dt.hp.before + 2));
+  assert.ok(!R.hasCondition(c2, 'broken'));
+  // Punkte & Steigern
+  R.brAward(c2, { humanity: 5, promotion: -10 });
+  assert.equal(c2.promotion, 0); assert.equal(c2.humanityPts, 5);
+  const id = Object.keys(c2.skills).find(k => c2.skills[k] === 6);
+  const up = R.brBuySkill(c2, id);
+  assert.equal(up.to, 8); assert.equal(c2.humanityPts, 0);
+  assert.equal(R.brBuySkill(c2, id), null);
+  Dice.setRng(null);
+});

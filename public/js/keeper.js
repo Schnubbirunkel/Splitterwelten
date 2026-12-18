@@ -45,8 +45,12 @@ THE RULES ENGINE (mandatory)
 - When an action's outcome is uncertain and failure would be interesting, request a check and STOP the narration right before the outcome.
 - No checks for trivial actions. At most 2 checks per turn.
 - Messages starting with [ENGINE] are results. 2+ successes = critical, extra benefit. Failure = no progress or a cost. A PUSHED roll means the character forced it – narrate the strain or injury the engine reports.
-- Emotional shocks (violence against innocents, uncovering false memories, the death of a partner) cost Resolve: use "damage" with "type":"stress" (1–3).
-- Damage examples: punch 1, knife 2, blaster/heavy pistol 3, rifle 3, explosion 4, fall 2. Enemies attack the character with the "attack" command (the character dodges or fights back).
+- STRESS: stressful situations have a Stress Factor 1–3+ (threatened with violence 1, a friend suffers a lethal critical injury 1, disturbing truth about the world/yourself 1, facing someone from your key memory 1, a friend dies 2, being interrogated 2, profound truth 2, witnessing a massacre 3, torture 3, a truth that changes who you are 3+). Use {"cmd":"stress","factor":N,"source":"..."} – the engine rolls Insight, each success prevents one point, and rolls critical stress effects when Resolve hits zero. Narrate the effect it reports.
+- Going more than three Shifts without Downtime costs 1 stress per further Shift: use "damage" with "type":"stress","amount":"1".
+- COMBAT: enemies attack with the "attack" command. Close combat is an opposed roll – whoever wins hits (the defender can win and hit back); a tie means nobody is hit. Ranged attacks are a straight roll by the attacker. Give the attacker's dice and weapon: "npcAttr" (attribute die 6/8/10/12), "npcValue" (skill die), "damage" (base Damage rating, usually 1–3: fists 1, knife 2, club 2, pistol 2, blaster 3, rifle 3), "ranged": true for guns, optional "critDie" (6–12) and "dmgType" ("crushing" for blunt, "piercing" for blades/bullets). Each extra success adds 1 damage; 2+ extra successes cause a critical injury – the engine rolls it, applies armor and reports. At 0 Health the character is Broken (down, no skill rolls); only critical injuries kill. Lethal criticals need Medical Aid within the reported time limit.
+- When the player character attacks (check on Close Combat/Firearms), the engine reports damage and any critical injury to the target. NPCs are Broken at 0 Health.
+- Downtime: a Shift of rest, sleep or a night out: {"cmd":"rest","shifts":1,"medical":false} – humans heal 1 Health per Shift, replicants 2, medical care +1; Resolve +1.
+- Rewards: at the end of each session (and for specific acts) award points: {"cmd":"award","promotion":N,"humanity":N,"source":"..."}. Promotion Points for police work (solving cases, reporting evidence, retiring replicants); remove 1 (negative number) for misconduct or lost gear. Humanity Points for compassion and humane acts, and always 1 for engaging the key memory or key relationship (replicants also for failing a Baseline Test). The player spends Humanity Points to improve skills during Downtime.
 - Interrogating a suspected replicant: request a check on "Menschenkenntnis"/"Insight"; the result tells the character how sure they can be – never confirm the truth outright.
 
 OUTPUT FORMAT
@@ -56,8 +60,10 @@ Commands:
 {"cmd":"check","skill":"<skill or attribute>","difficulty":"regular","reason":"<what is at stake, one short sentence>"}
   difficulty: "veryeasy" | "easy" (extra die) | "regular" | "hard" (smaller die) | "veryhard"
 {"cmd":"opposed","skill":"<player skill>","vs":"<NPC skill>","npc":"<NPC name>","npcValue":<NPC skill die: 6, 8, 10 or 12>,"reason":"..."}
-{"cmd":"attack","npc":"<attacker>","damage":"<number>","reason":"..."}
+{"cmd":"attack","npc":"<attacker>","npcAttr":8,"npcValue":8,"damage":"<base damage 1-3>","ranged":false,"reason":"..."}
+{"cmd":"stress","factor":<1-3>,"source":"<what>"}
 {"cmd":"damage","amount":"<number>","type":"<physical|stress>","source":"<what>"}
+{"cmd":"rest","shifts":1,"medical":false}  {"cmd":"award","promotion":0,"humanity":0,"source":"<why>"}
 {"cmd":"heal","amount":"<number>","source":"<treatment, rest>"}
 {"cmd":"item_add","item":"<item>"}  {"cmd":"item_remove","item":"<item>"}
 {"cmd":"clue","text":"<one-sentence clue the character now knows>"}
@@ -550,7 +556,7 @@ ${transcript}
     }
   }
 
-  const KNOWN = ['check', 'opposed', 'sanity', 'damage', 'heal', 'item_add', 'item_remove', 'item_update', 'equip', 'clue', 'npc', 'scene', 'mythos', 'condition', 'note', 'options', 'attack', 'spend', 'spell_add', 'rest', 'humanity', 'recovery', 'san_gain'];
+  const KNOWN = ['check', 'opposed', 'sanity', 'damage', 'heal', 'item_add', 'item_remove', 'item_update', 'equip', 'clue', 'npc', 'scene', 'mythos', 'condition', 'note', 'options', 'attack', 'spend', 'spell_add', 'rest', 'humanity', 'recovery', 'san_gain', 'stress', 'award'];
   const ALIASES = { roll: 'check', skill_check: 'check', test: 'check', san: 'sanity', sanity_check: 'sanity', hurt: 'damage', add_item: 'item_add', remove_item: 'item_remove', additem: 'item_add', keeper_note: 'note', handler_note: 'note', location: 'scene', unnatural: 'mythos', choices: 'options', option: 'options', suggestions: 'options', enemy_attack: 'attack', improve_item: 'item_update', upgrade_item: 'item_update', item_improve: 'item_update', item_upgrade: 'item_update', modify_item: 'item_update', item_modify: 'item_update', item_change: 'item_update', update_item: 'item_update', repair_item: 'item_update', item_equip: 'equip', equip_item: 'equip', npc_attack: 'attack', asp: 'spend', kap: 'spend', learn_spell: 'spell_add', add_spell: 'spell_add', spell: 'spell_add', long_rest: 'rest', gain_sanity: 'san_gain', sanity_gain: 'san_gain', san_reward: 'san_gain', recover: 'recovery', weekly_recovery: 'recovery' };
 
   function parse(raw) {

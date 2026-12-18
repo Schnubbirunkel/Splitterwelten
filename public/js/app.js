@@ -460,7 +460,7 @@
       d.character = Rules.createCharacter('coc', { occupation: occ.id, stats: d.aged.stats, age: d.age, luck: d.aged.luck, alloc: d.alloc });
       return;
     }
-    d.character = isF(d.system) ? Rules.createCharacter(d.system, { occupation: d.occupation, rawStats: d.baseStats, customOcc: d.occupation === 'custom' ? d.customOcc : null })
+    d.character = isF(d.system) ? Rules.createCharacter(d.system, { occupation: d.occupation, rawStats: d.baseStats, customOcc: d.occupation === 'custom' ? d.customOcc : null, years: d.brYears || 'seasoned', replicant: !!d.brRep })
       : Rules.createCharacter(d.system, { occupation: d.occupation, stats: d.baseStats });
   }
 
@@ -525,7 +525,7 @@
     const res = derivedList(ch);
     const occ = (d.occupation === 'custom' && d.customOcc) || sys.occupations.find(o => o.id === d.occupation) || sys.occupations[0];
     const ownClass = d.system === 'dsa' || d.system === 'dnd';
-    const topIds = occ.bonus ? Object.keys(occ.bonus) : occ.skills ? (Array.isArray(occ.skills) ? occ.skills : Object.keys(occ.skills)) : occ.prof.filter(id => !id.startsWith('save_'));
+    const topIds = occ.keySkills ? occ.keySkills.concat(occ.extra || []) : occ.bonus ? Object.keys(occ.bonus) : occ.skills ? (Array.isArray(occ.skills) ? occ.skills : Object.keys(occ.skills)) : occ.prof.filter(id => !id.startsWith('save_'));
     const top = topIds.map(k => [Rules.skillLabel(d.system, k, L), ch.skills[k] || 0, k]).sort((a, b) => b[1] - a[1]).slice(0, 8);
     const heroLabel = d.system === 'br' || d.system === 'cp' ? 'new.character' : isF(d.system) ? 'new.hero' : d.system === 'dg' ? 'new.agent' : 'new.investigator';
     app.innerHTML = `${topBar(`<span>${esc(d.join ? t('mp.joinTitle', { title: S.campaign.title }) : t('new.title'))}</span>`)}
@@ -564,6 +564,10 @@
             <button type="button" class="btn ghost small" id="reroll" ${d.system === 'br' ? 'hidden' : ''}>${ICON_DIE} ${esc(t('new.reroll'))}</button>
           </div>
           ${d.system === 'coc' ? cocCreateHtml(d) : ''}
+          ${d.system === 'br' ? `<div class="grid2 br-make">
+            <label>${esc(t('br.years'))}<select id="brYears">${Rules.BR_YEARS.map(y => `<option value="${y[0]}" ${y[0] === (d.brYears || 'seasoned') ? 'selected' : ''}>${esc(L === 'de' ? y[1] : y[2])}</option>`).join('')}</select></label>
+            <label class="inline check"><input type="checkbox" id="brRep" ${ch.replicant ? 'checked' : ''} ${occ.human || occ.replicantOnly ? 'disabled' : ''}> ${esc(t('br.replicant'))}${occ.human ? ` <span class="muted small">(${esc(t('br.humanOnly'))})</span>` : occ.replicantOnly ? ` <span class="muted small">(${esc(t('br.repOnly'))})</span>` : ''}</label>
+          </div><p class="muted small">${esc(t('br.makeHint', { k: sys.statNames[L][occ.key], p: ch.promotion }))}</p>` : ''}
           <p class="muted small" id="topSkills">${esc(t('new.topSkills'))}: ${top.map(([k, v, id]) => `${esc(k)} ${esc(skillValueText(ch, id))}`).join(' · ')}</p>
           ${d.system === 'dg' ? `<div class="grid2">${d.bonds.map((b, i) => `<label>${esc(t('new.bond'))} ${i + 1}<input data-bond="${i}" value="${esc(b)}" maxlength="80" placeholder="${esc(t('new.bondPh'))}"></label>`).join('')}</div>` : ''}
         </section>
@@ -595,6 +599,10 @@
       renderNew();
     };
     $('#reroll').onclick = () => { keep(); draftChar(d, true); renderNew(); };
+    if (d.system === 'br') {
+      $('#brYears').onchange = () => { keep(); d.brYears = $('#brYears').value; draftChar(d, false); renderNew(); };
+      $('#brRep').onchange = () => { keep(); d.brRep = $('#brRep').checked; draftChar(d, false); renderNew(); };
+    }
     if (d.system === 'coc') {
       $('#age').onchange = () => { keep(); draftChar(d, false); renderNew(); };
       bindCocCreate(d);
@@ -1661,7 +1669,15 @@
       const tag = line => (MP() ? `${ch.name}: ${line}` : line);
       try {
         switch (cmd.cmd) {
+          case 'stress':
           case 'sanity':
+            if (c.system === 'br') {
+              // Blade Runner: belastende Situation mit Stressfaktor → Menschenkenntnis-Probe, jeder Erfolg verhindert 1 Stress
+              const factor = Math.max(1, Math.min(5, parseInt(cmd.factor || cmd.stress || cmd.amount || cmd.loss, 10) || 1));
+              c.pending.push({ id: uid(), cmd: { cmd: 'check', skill: 'insight', difficulty: 'regular', stress: factor, reason: cmd.source || cmd.reason || '' }, state: 'open', who });
+              break;
+            }
+            if (cmd.cmd === 'stress') break;
             if (fantasy) {
               // Fantasy kennt keine Stabilität: Willensprobe statt Stabilitätswurf
               c.pending.push({ id: uid(), cmd: { cmd: 'check', skill: c.system === 'dsa' ? 'selfcontrol' : c.system === 'cp' ? 'concentration' : c.system === 'br' ? 'insight' : 'save_wis', difficulty: 'regular', reason: cmd.source || '' }, state: 'open', who });
@@ -1727,7 +1743,23 @@
             if (sp) { pushMsg('sys', t('sys.spell', { x: sp.name }) + (MP() ? ` (${ch.name})` : '')); if (!had && ch === myChar()) needTabs = true; }
             break;
           }
+          case 'award': {
+            if (ch.system !== 'br') break;
+            const r = Rules.brAward(ch, cmd);
+            const bits = [];
+            if (r.promotion[0] !== r.promotion[1]) bits.push(`${L === 'de' ? 'Beförderungspunkte' : 'Promotion Points'} ${r.promotion[0]} → ${r.promotion[1]}`);
+            if (r.humanity[0] !== r.humanity[1]) bits.push(`${L === 'de' ? 'Menschlichkeitspunkte' : 'Humanity Points'} ${r.humanity[0]} → ${r.humanity[1]}`);
+            if (r.baseline) bits.push(L === 'de' ? 'BASELINE-TEST fällig' : 'BASELINE TEST due');
+            if (bits.length) { const line = tag(bits.join(', ') + (cmd.source || cmd.reason ? ` (${cmd.source || cmd.reason})` : '')); engineLines.push(line); logRoll(line); }
+            break;
+          }
           case 'rest': {
+            if (ch.system === 'br') {
+              const r = Rules.brDowntime(ch, { shifts: cmd.shifts, medical: cmd.medical === true || cmd.medical === 'true' });
+              const line = tag(L === 'de' ? `Ruhephase (${r.shifts} Schicht${r.shifts > 1 ? 'en' : ''}): Gesundheit ${r.hp.before} → ${r.hp.after}, Willenskraft ${r.resolve.before} → ${r.resolve.after}` : `Downtime (${r.shifts} shift${r.shifts > 1 ? 's' : ''}): Health ${r.hp.before} → ${r.hp.after}, Resolve ${r.resolve.before} → ${r.resolve.after}`);
+              engineLines.push(line); logRoll(line);
+              break;
+            }
             const r = Rules.restSpells(ch);
             if (r.slots || r.ap !== undefined) { const line = tag(restLine(ch, r, L)); engineLines.push(line); logRoll(line); }
             break;
@@ -1843,7 +1875,7 @@
         f += `<span class="big-roll">${r.total}</span><span>${L === 'de' ? 'W10' : 'd10'} ${dtxt} + ${r.base}${r.modifier ? ' ' + Rules.signed(r.modifier) : ''}${r.kind === 'defense' ? ` · ${esc(r.npc)}: ${r.npcRoll}` : r.opposed ? '' : ` · ${L === 'de' ? 'SW' : 'DV'} ${r.dv}`} · ${esc(Rules.levelText(r.level, L))}${r.luckSpent ? ` <span class="muted small">(+${r.luckSpent} ${esc(t('sheet.luckpool'))})</span>` : ''}</span>`;
       } else if (r.system === 'br') {
         f += `<span class="dice3">${r.rolls.map(d => `<span class="dpool ${d.v >= 10 ? 'two' : d.v >= 6 ? 'one' : d.v === 1 ? 'bane' : ''}" title="W${d.n}"><small>W${d.n}</small>${d.v}</span>`).join('')}</span>`;
-        f += `<span>${esc(Rules.levelText(r.level, L))} · <b>${r.successes} ${esc(t(r.successes === 1 ? 'roll.success1' : 'roll.successes'))}</b>${r.pushed && r.firstRoll ? ` <span class="muted small">(${esc(t('roll.before'))} ${esc(r.firstRoll)})</span>` : ''}</span>`;
+        f += `<span>${r.kind === 'defense' && r.ranged ? esc(r.npc) + ': ' : esc(Rules.levelText(r.level, L)) + ' · '}<b>${r.successes} ${esc(t(r.successes === 1 ? 'roll.success1' : 'roll.successes'))}</b>${r.kind === 'defense' && !r.ranged && r.npcDice ? ` <span class="muted small">· ${esc(r.npc)}: ${r.npcRoll} (${r.npcSuccesses})</span>` : ''}${r.pushed && r.firstRoll ? ` <span class="muted small">(${esc(t('roll.before'))} ${esc(r.firstRoll)})</span>` : ''}</span>`;
         if (r.pushCost) f += `<span class="small bad-text">${esc(t(r.pushCost.kind === 'hp' ? 'roll.pushHp' : 'roll.pushRes', { n: r.pushCost.amount }))}</span>`;
       } else if (r.system === 'dsa') {
         f += `<span class="dice3">${r.dice.rolls.map((d, i) => `<span class="d20 ${d > r.dice.targets[i] ? 'over' : ''}" title="≤ ${r.dice.targets[i]}">${d}</span>`).join('')}</span>`;
@@ -1851,7 +1883,7 @@
       } else {
         f += `<span class="big-roll">${r.total}</span><span>W20 ${r.dice.rolls.join(' / ')} ${Rules.signed(r.base)}${r.opposed ? '' : ` · SG ${r.dc}`} · ${esc(Rules.levelText(r.level, L))}</span>`;
       }
-      if (r.kind === 'defense') f += `<span class="small">${esc(r.npc)}: <b>${esc(r.hit ? t('roll.hit') : t('roll.defended'))}</b></span>`;
+      if (r.kind === 'defense') f += `<span class="small">${esc(r.npc)}: <b>${esc(r.hit ? t('roll.hit') : r.system === 'br' && !r.ranged && !r.counter ? t('roll.tie') : r.counter ? t('roll.counter') : t('roll.defended'))}</b></span>`;
       if (r.opposed) f += `<span class="small">${esc(r.npc.name)}: ${r.npc.roll} ⇒ <b>${esc(t('roll.win.' + r.winner))}</b></span>`;
       if (p.dmgReport) f += `<span class="small">${esc(p.dmgReport)}</span>`;
       return f + '</div>';
@@ -1931,7 +1963,9 @@
       p.report = Rules.reportSanity(p.result, L);
       if (p.result.error) { p.result = null; p.report = ''; toast(t('roll.badLoss'), 'bad'); accept(id, Rules.reportSanity({ error: 1, loss: cmd.loss }, L)); return; }
     } else if (cmd.cmd === 'attack') {
-      p.result = ch.system === 'coc' ? Rules.npcAttack(ch, Object.assign(cocAtkSpec(cmd), { reaction }), L) : Rules.npcAttack(ch, { npc: cmd.npc, bonus: cmd.bonus, difficulty: cmd.difficulty }, L);
+      p.result = ch.system === 'coc' ? Rules.npcAttack(ch, Object.assign(cocAtkSpec(cmd), { reaction }), L)
+        : ch.system === 'br' ? Rules.npcAttack(ch, { npc: cmd.npc, ranged: cocAtkSpec(cmd).ranged || /blaster|schie|shoot/i.test(String(cmd.weapon || '')), npcAttr: cmd.npcAttr || cmd.attr, npcValue: cmd.npcValue || cmd.skill, damage: cmd.damage, critDie: cmd.critDie || cmd.crit_die, dmgType: cmd.dmgType || cmd.damage_type, bonus: cmd.bonus }, L)
+        : Rules.npcAttack(ch, { npc: cmd.npc, bonus: cmd.bonus, difficulty: cmd.difficulty }, L);
       applyAttackDamage(p);
     } else {
       const ref = Rules.resolve(ch, p.chosen || cmd.skill, L);
@@ -1947,7 +1981,13 @@
   function applyAttackDamage(p) {
     const ch = pc(p); const L = narrLang();
     if (p.cmd.cmd !== 'attack' || !p.result) return;
-    if (p.dmgApplied) { ch.hp.cur = p.dmgApplied.before; ch.conditions = p.dmgApplied.conditions; if (ch.armor && p.dmgApplied.armor !== undefined) ch.armor.sp = p.dmgApplied.armor; p.dmgApplied = null; p.dmgReport = ''; }
+    if (p.dmgApplied) { ch.hp.cur = p.dmgApplied.before; ch.conditions = p.dmgApplied.conditions; if (p.dmgApplied.crits) ch.crits = p.dmgApplied.crits; if (ch.armor && p.dmgApplied.armor !== undefined) ch.armor.sp = p.dmgApplied.armor; p.dmgApplied = null; p.dmgReport = ''; }
+    if (ch.system === 'br') {
+      if (!p.result.hit || !p.result.brDmg) return;
+      p.dmgApplied = { before: ch.hp.cur, conditions: ch.conditions.slice(), crits: (ch.crits || []).slice() };
+      p.dmgReport = Rules.brHitReport(Rules.brApplyHit(ch, p.result.brDmg), L);
+      return;
+    }
     if (!p.result.hit || !p.cmd.damage) return;
     const before = { before: ch.hp.cur, conditions: ch.conditions.slice() };
     let amount = String(p.cmd.damage);
@@ -1978,7 +2018,17 @@
       p.report = p.cmd.cmd === 'sanity' ? Rules.reportSanity(p.result, L) : Rules.reportCheck(p.result, L);
       if (p.dmgReport) p.report += '\n' + p.dmgReport;
       const r = p.result;
-      if (r.gear && r.success && (p.cmd.cmd === 'check' || p.cmd.cmd === 'opposed') && r.gear.damage) {
+      if (r.system === 'br' && p.cmd.stress) {
+        const ch = pc(p); const n = Math.max(0, p.cmd.stress - r.successes);
+        p.report += '\n' + (L === 'de' ? `Stressfaktor ${p.cmd.stress} − ${r.successes} = ${n} Stress` : `Stress factor ${p.cmd.stress} − ${r.successes} = ${n} stress`);
+        if (n) p.report += ' → ' + Rules.reportDamage(Rules.damage(ch, n, { type: 'stress', lang: L }), L);
+      }
+      if (r.system === 'br' && (p.cmd.cmd === 'check' || p.cmd.cmd === 'opposed') && r.kind !== 'defense') {
+        const line = Rules.brPlayerHit(pc(p), r, r.gear, L);
+        if (line) p.report += '\n' + line;
+      }
+      if (r.kind === 'defense' && r.counter && r.system === 'br') p.report += '\n' + (L === 'de' ? `Gegenschlag trifft ${r.npc}: ${r.counterDmg} Schaden${r.counterCrit ? ' + kritische Verletzung' : ''}` : `Counter hits ${r.npc}: ${r.counterDmg} damage${r.counterCrit ? ' + critical injury' : ''}`);
+      if (r.system !== 'br' && r.gear && r.success && (p.cmd.cmd === 'check' || p.cmd.cmd === 'opposed') && r.gear.damage) {
         const wd = Rules.weaponDamage(pc(p), r.gear, r.ref, r.opposed && r.winner !== 'player' ? 'fail' : r.level);
         if (wd && !(r.opposed && r.winner !== 'player')) p.report += '\n' + (L === 'de' ? `Schaden mit ${r.gear.name}${wd.extreme ? (wd.impale ? ' (extrem: durchdringend)' : ' (extrem: Höchstschaden)') : ''}: ${wd.text.replace(/d/g, 'W')} – gegen das Ziel` : `Damage with ${r.gear.name}${wd.extreme ? (wd.impale ? ' (extreme: impale)' : ' (extreme: max damage)') : ''}: ${wd.text} – against the target`);
       }
@@ -2287,6 +2337,7 @@
     $$('[data-free]', el).forEach(b => (b.onclick = () => freeRoll(b.dataset.free)));
     $$('[data-uncond]', el).forEach(b => (b.onclick = e => { e.stopPropagation(); Rules.removeCondition(ch, b.dataset.uncond); markDirty(); renderSheet(el); }));
     bindInv(el, ch);
+    if (ch.system === 'br') bindBrSheet(el, ch);
     $('#sessEnd').onclick = sessionEnd;
   }
 
@@ -2324,6 +2375,7 @@
           ${dsa || br || cp ? '' : `<label>${esc(t('sheet.level'))}<input type="number" data-res="level" value="${ch.level}" min="1" max="20"></label><label>${esc(t('sheet.ac'))}<input type="number" data-res="ac" value="${ch.ac}" min="5" max="30"></label>`}
         </div>` : ''}
         ${br && ch.replicant ? `<p class="muted small">${esc(t('sheet.replicant'))}</p>` : ''}
+        ${br ? brSheetHtml(ch, ed) : ''}
         ${cp && occ && occ.ability ? `<p class="muted small role-ability"><b>${esc(t('sheet.roleAbility'))}:</b> ${esc(occ.ability[L])}</p>` : ''}
         ${dsa || br || cp ? '' : `<p class="muted small">${esc(t('sheet.ac'))} <b>${ch.ac}</b> · ${esc(t('sheet.prof'))} +${Rules.profBonus(ch.level)} · Init ${Rules.signed(Rules.abilityMod(ch.stats.DEX))}</p>`}
         ${ch.conditions.length ? `<div class="chips">${ch.conditions.map(x => `<span class="chip bad">${esc(I18N.has(L, 'cond.' + x) ? t('cond.' + x) : x)}<button data-uncond="${esc(x)}" aria-label="${esc(t('remove'))}">✕</button></span>`).join('')}</div>` : ''}
@@ -2342,7 +2394,30 @@
     $$('[data-free]', el).forEach(b => (b.onclick = () => freeRoll(b.dataset.free)));
     $$('[data-uncond]', el).forEach(b => (b.onclick = e => { e.stopPropagation(); Rules.removeCondition(ch, b.dataset.uncond); markDirty(); renderSheet(el); }));
     bindInv(el, ch);
+    if (ch.system === 'br') bindBrSheet(el, ch);
     $('#sessEnd').onclick = sessionEnd;
+  }
+
+  /** Blade Runner: Beförderungs-/Menschlichkeitspunkte, Steigern mit Menschlichkeitspunkten, kritische Verletzungen */
+  function brSheetHtml(ch, ed) {
+    const L = lang();
+    const buyable = Rules.system('br').skills.map(x => x[0]).filter(id => Rules.BR_COST[ch.skills[id] || 6]);
+    return `<div class="br-points">
+      <span><b>${esc(t('br.promotion'))}</b> ${ed ? `<input type="number" data-brp="promotion" value="${ch.promotion | 0}" min="0" max="99">` : ch.promotion | 0}</span>
+      <span><b>${esc(t('br.humanityPts'))}</b> ${ed ? `<input type="number" data-brp="humanityPts" value="${ch.humanityPts | 0}" min="0" max="99">` : ch.humanityPts | 0}</span>
+    </div>
+    ${!ed && buyable.length ? `<div class="row wrap br-buy"><select id="brBuySel">${buyable.map(id => { const v = ch.skills[id] || 6; return `<option value="${id}">${esc(Rules.skillLabel('br', id, L))}: ${Rules.dieLabel(v)} → ${Rules.dieLabel(v + 2)} (${Rules.BR_COST[v]})</option>`; }).join('')}</select><button class="btn ghost small" id="brBuy">${esc(t('br.buy'))}</button></div><p class="muted small">${esc(t('br.buyHint'))}</p>` : ''}
+    ${(ch.crits || []).length ? `<h3>${esc(t('br.crits'))}</h3><div class="chips">${ch.crits.map(c => `<span class="chip bad" title="${esc(Rules.brCritText(c, L))}">${esc(c[L === 'de' ? 'de' : 'en'])}${c.lethal ? ' ☠' : ''}<button data-uncrit="${esc(c.id)}" aria-label="${esc(t('remove'))}">✕</button></span>`).join('')}</div>` : ''}`;
+  }
+  function bindBrSheet(el, ch) {
+    const b = $('#brBuy', el);
+    if (b) b.onclick = () => {
+      const r = Rules.brBuySkill(ch, $('#brBuySel', el).value);
+      if (!r) { toast(t('br.noPts'), 'bad'); return; }
+      logRoll(`${Rules.skillLabel('br', r.id, narrLang())}: ${Rules.dieLabel(r.from)} → ${Rules.dieLabel(r.to)} (−${r.cost} ${t('br.humanityPts')})`);
+      markDirty(); renderSheet(el);
+    };
+    $$('[data-uncrit]', el).forEach(x => (x.onclick = e => { e.stopPropagation(); ch.crits = ch.crits.filter(c => c.id !== x.dataset.uncrit); if (!ch.crits.some(c => c.lethal)) Rules.removeCondition(ch, 'dying'); markDirty(); renderSheet(el); }));
   }
 
   function saveSheetEdits() {
@@ -2356,6 +2431,7 @@
     $$('[data-res=ac]').forEach(i => { const v = num(i.value, 5, 30); if (v !== ch.ac) ch.acOverride = v; });
     $$('[data-bondname]').forEach(i => (ch.bonds[+i.dataset.bondname].name = i.value.trim()));
     $$('[data-bondscore]').forEach(i => (ch.bonds[+i.dataset.bondscore].score = num(i.value, 0, 99)));
+    $$('[data-brp]').forEach(i => (ch[i.dataset.brp] = num(i.value, 0, 99)));
     Rules.derive(ch);
     $$('[data-res]').forEach(i => {
       const k = i.dataset.res;

@@ -32,7 +32,7 @@
 
   const TXT = {
     de: {
-      title: 'Musik & Geräusche', now: 'Läuft gerade', nothing: 'Nichts ausgewählt', play: 'Abspielen', pause: 'Pause', stop: 'Stopp', next: 'Nächster Titel',
+      title: 'Musik & Geräusche', show: 'Musikplayer zeigen', now: 'Läuft gerade', nothing: 'Nichts ausgewählt', play: 'Abspielen', pause: 'Pause', stop: 'Stopp', next: 'Nächster Titel',
       vol: 'Lautstärke', sfxVol: 'Geräusche', loop: 'Wiederholen', auto: 'Stimmung automatisch an die Szene anpassen',
       autoHint: 'Wechselt die Musik, wenn die KI einen neuen Schauplatz mit Stimmung meldet. Funktioniert, nachdem du einmal selbst etwas abgespielt hast.',
       archive: 'Internet Archive', youtube: 'YouTube', search: 'Suchen …', go: 'Suchen', genres: 'Musik nach Genre', sfx: 'Geräusche', results: 'Ergebnisse',
@@ -48,7 +48,7 @@
       's.sword': 'Schwertklirren', 's.wolf': 'Wolfsgeheul', 's.fire': 'Lagerfeuer', 's.magic': 'Zauber', 's.horse': 'Pferdegalopp', 's.crowd': 'Menschenmenge',
     },
     en: {
-      title: 'Music & sounds', now: 'Now playing', nothing: 'Nothing selected', play: 'Play', pause: 'Pause', stop: 'Stop', next: 'Next track',
+      show: 'Show music player', title: 'Music & sounds', now: 'Now playing', nothing: 'Nothing selected', play: 'Play', pause: 'Pause', stop: 'Stop', next: 'Next track',
       vol: 'Volume', sfxVol: 'Sounds', loop: 'Repeat', auto: 'Match the mood to the scene automatically',
       autoHint: 'Changes the music when the AI reports a new location with a mood. Works after you have started playback once yourself.',
       archive: 'Internet Archive', youtube: 'YouTube', search: 'Search …', go: 'Search', genres: 'Music by genre', sfx: 'Sound effects', results: 'Results',
@@ -99,14 +99,29 @@
       document.body.appendChild(b);
       $('#sbToggle', b).onclick = () => toggle();
       $('#sbStop', b).onclick = () => stop();
+      // Solange die Maus auf dem Player liegt, bleibt er sichtbar
+      b.addEventListener('mouseenter', () => clearTimeout(tuckTimer));
+      b.addEventListener('mouseleave', () => tuckLater());
+      // Kleines Symbol oben links: holt den weggeschobenen Player zurück (Maus darüber oder antippen)
+      const pk = document.createElement('button');
+      pk.id = 'sndPeek'; pk.className = 'snd-peek'; pk.type = 'button'; pk.hidden = true; pk.textContent = '♪';
+      pk.setAttribute('aria-label', T('show'));
+      const peek = e => { if (e) e.preventDefault(); showBar(); };
+      pk.addEventListener('mouseenter', () => showBar());
+      pk.addEventListener('click', peek);
+      pk.addEventListener('touchstart', peek, { passive: false });
+      document.body.appendChild(pk);
     }
     return b;
   }
+  function tuckLater() { clearTimeout(tuckTimer); tuckTimer = setTimeout(() => { const b = $('#sndbar'); if (b && !b.matches(':hover')) { b.classList.add('tucked'); peekState(); } }, 5000); }
+  function showBar() { const b = $('#sndbar'); if (!b || !current) return; b.classList.remove('tucked'); peekState(); tuckLater(); }
+  function peekState() { const b = $('#sndbar'); const pk = $('#sndPeek'); if (pk) pk.hidden = !(b && current && !b.hidden && b.classList.contains('tucked')); }
   let shownKey = '', tuckTimer = null;
   function updateBar() {
     const b = bar();
     b.hidden = !current;
-    if (!current) { shownKey = ''; clearTimeout(tuckTimer); b.classList.remove('tucked'); return; }
+    if (!current) { shownKey = ''; clearTimeout(tuckTimer); b.classList.remove('tucked'); peekState(); return; }
     const playing = current.kind === 'youtube' ? true : !music.paused;
     $('#sbToggle', b).textContent = playing ? '❚❚' : '▶';
     $('#sbToggle', b).setAttribute('aria-label', playing ? T('pause') : T('play'));
@@ -117,8 +132,9 @@
     const key = current.kind + '|' + (current.url || current.ytId || current.ytList || '') + '|' + (current.title || '');
     if (key !== shownKey) {
       shownKey = key; b.classList.remove('tucked');
-      clearTimeout(tuckTimer); tuckTimer = setTimeout(() => b.classList.add('tucked'), 5000);
+      tuckLater();
     }
+    peekState();
     if (view.el && view.el.isConnected) renderNow();
   }
   music.addEventListener('play', updateBar);
