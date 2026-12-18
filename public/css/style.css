@@ -303,62 +303,7 @@ table.users td.actions { display: flex; gap: 6px; justify-content: flex-end; fle
 .toast.out { opacity: 0; transform: translateY(10px); }
 .version-line { text-align: center; margin: 18px 0 0; } .version-line b { color: var(--ink2); font-weight: 500; }
 
-/* ---------- Themes je Regelwerk (body[data-theme]) */
-body[data-theme] { transition: background-color .4s ease; }
-body[data-theme=dg] {
-  --bg: #111416; --bg2: #171c1f; --bg3: #212a2e; --line: #2e3a3f;
-  --ink: #e1e5e3; --ink2: #a9b3b0; --ink3: #77817e;
-  --paper: #dfe3d8; --paper2: #c9cfc0; --paper-ink: #1b1f1c; --paper-ink2: #4e564f;
-  --accent: #5f7f5a; --accent-ink: #f2f6ef; --brass: #b9b27a;
-}
-body[data-theme=dsa] {
-  --bg: #17130d; --bg2: #1f1912; --bg3: #2a2218; --line: #3d3223;
-  --ink: #f0e6d0; --ink2: #c8b896; --ink3: #8f8064;
-  --paper: #efe2bf; --paper2: #ddcb9b; --paper-ink: #2a1f10; --paper-ink2: #6b5636;
-  --accent: #2f6b45; --accent-ink: #f6f1e2; --brass: #d4a947; --ok: #7fb07a; --bad: #c9573f;
-  --type: 'Crimson Pro', Georgia, serif;
-}
-body[data-theme=dnd] {
-  --bg: #120f17; --bg2: #19151f; --bg3: #241e2c; --line: #352c40;
-  --ink: #ece4f2; --ink2: #b9aec6; --ink3: #82778f;
-  --paper: #e9dfcb; --paper2: #d4c5a6; --paper-ink: #231a14; --paper-ink2: #65523f;
-  --accent: #a3242b; --accent-ink: #fff3ea; --brass: #d8ad4e; --ok: #74b08a; --bad: #d65a52;
-  --type: 'Crimson Pro', Georgia, serif;
-}
-body[data-theme=dsa] .logo, body[data-theme=dnd] .logo, body[data-theme=dsa] .game-title, body[data-theme=dnd] .game-title,
-body[data-theme=dsa] .sheet-head h2, body[data-theme=dnd] .sheet-head h2, body[data-theme=dsa] .scene-line, body[data-theme=dnd] .scene-line { font-weight: 600; letter-spacing: .03em; font-variant: small-caps; }
-body[data-theme=dsa] .msg.gm:first-of-type p:first-child::first-letter { color: var(--brass); font-weight: 600; }
-body[data-theme=dnd] .msg.gm:first-of-type p:first-child::first-letter { color: var(--brass); font-weight: 600; }
-body[data-theme=dsa] .btn.primary:hover:not(:disabled) { background: #387d51; }
-body[data-theme=dnd] .btn.primary:hover:not(:disabled) { background: #b72e35; }
-body[data-theme=dg] .btn.primary:hover:not(:disabled) { background: #6c9066; }
-body[data-theme=dsa] .roll-card, body[data-theme=dnd] .roll-card { border-left-color: var(--brass); }
-body[data-theme] .mobtabs { background: var(--bg2); }
-body[data-theme=dsa] .game { background: radial-gradient(1200px 600px at 20% -10%, rgba(212, 169, 71, .07), transparent 60%); }
-body[data-theme=dnd] .game { background: radial-gradient(1200px 600px at 80% -10%, rgba(163, 36, 43, .10), transparent 60%); }
-.sys-card.dsa.on { border-color: #2f6b45; background: #141a12; }
-.sys-card.dnd.on { border-color: #a3242b; background: #1b1219; }
-.sys-card.dsa .sys-name, .sys-card.dnd .sys-name { font-family: 'Crimson Pro', Georgia, serif; font-weight: 600; font-size: 20px; font-variant: small-caps; }
-.case.dsa { background: #efe2bf; } .case.dsa::before { background: #ddcb9b; }
-.case.dnd { background: #e6dccd; } .case.dnd::before { background: #cdb99a; }
 
-/* Neo-Noir (Blade-Runner-Stil): Regen, Neon, Orange und Cyan */
-body[data-theme=br] {
-  --bg: #0b0e14; --bg2: #10151e; --bg3: #18202c; --line: #243042;
-  --ink: #e4ecf3; --ink2: #9fb0c2; --ink3: #6a7a8d;
-  --paper: #d9e2ea; --paper2: #b9c7d4; --paper-ink: #0e141c; --paper-ink2: #44546a;
-  --accent: #ff7a1a; --accent-ink: #120a03; --brass: #3fd6e6; --ok: #5fd3a0; --bad: #ff4d6d;
-}
-body[data-theme=br] .game { background: radial-gradient(1000px 500px at 85% -10%, rgba(255, 122, 26, .10), transparent 60%), radial-gradient(900px 500px at 0% 110%, rgba(63, 214, 230, .07), transparent 60%); }
-body[data-theme=br] .logo, body[data-theme=br] .game-title, body[data-theme=br] .sheet-head h2 { letter-spacing: .12em; text-transform: uppercase; text-shadow: 0 0 12px rgba(255, 122, 26, .45); }
-body[data-theme=br] .scene-line { color: var(--brass); letter-spacing: .08em; text-transform: uppercase; text-shadow: 0 0 8px rgba(63, 214, 230, .4); }
-body[data-theme=br] .btn.primary { box-shadow: 0 0 14px rgba(255, 122, 26, .35); }
-body[data-theme=br] .btn.primary:hover:not(:disabled) { background: #ff8f3d; }
-body[data-theme=br] .roll-card { border-left-color: var(--brass); box-shadow: 0 0 0 1px rgba(63, 214, 230, .15), 0 0 18px rgba(63, 214, 230, .08); }
-body[data-theme=br] .opt:hover { border-color: var(--brass); box-shadow: 0 0 10px rgba(63, 214, 230, .2); }
-.sys-card.br.on { border-color: #ff7a1a; background: #121822; box-shadow: 0 0 16px rgba(255, 122, 26, .25); }
-.sys-card.br .sys-name { letter-spacing: .12em; text-transform: uppercase; color: #ffb27a; }
-.case.br { background: #d9e2ea; } .case.br::before { background: #b9c7d4; }
 /* Würfelpool */
 .dpool { display: inline-grid; place-items: center; min-width: 38px; height: 38px; padding: 0 4px; margin: 2px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg3); color: var(--ink2); font-weight: 600; font-size: 17px; line-height: 1; position: relative; }
 .dpool small { position: absolute; top: 2px; left: 4px; font-size: 9px; font-weight: 400; color: var(--ink3); }

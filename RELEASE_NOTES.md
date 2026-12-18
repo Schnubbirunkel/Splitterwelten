@@ -1,5 +1,5 @@
-- Drei Handlungsoptionen in jedem Zug, oder eigener Text. Optionen mit Probe sind farbig markiert und zeigen den Wert, auf den gewürfelt wird.
-- Neue Regelwerke mit eigenem Theme: DSA-Stil (3W20, Qualitätsstufen, Schicksalspunkte), D&D-Stil (W20 gegen SG, Vorteil, Stufen) und Neo-Noir im Stil von Blade Runner (Würfelpool W6 bis W12, Proben pushen, Neon-Theme).
-- Gegner greifen jetzt über eigene Angriffskarten an, mit Abwehrwurf und Schaden.
-- Musik & Geräusche: Player mit Suche nach Genre und Ambience im Internet Archive und YouTube. Die Musik passt sich auf Wunsch der Szene an.
-- Der Admin kann unter Einstellungen → Server einen YouTube-API-Schlüssel für die Suche hinterlegen (oder YOUTUBE_API_KEY setzen).
+- Mehrspieler: Lade Freunde per Link in deine Kampagne ein. Jeder spielt eine eigene Figur und würfelt seine eigenen Proben, die Geschichte läuft live bei allen mit. Die KI erzählt weiter, sobald alle gehandelt haben. Eingeladene nutzen die KI des Kampagnen-Erstellers.
+- 3D-Würfel: Proben werden mit animierten 3D-Würfeln (W4 bis W20) im Farbschema des Regelwerks geworfen. Abschaltbar unter Einstellungen → Oberfläche.
+- Eigene Klassen für DSA und D&D: Beschreibe deine Klasse oder Profession in eigenen Worten, die KI erstellt daraus Werte, Fertigkeiten und Ausrüstung.
+- Komplett neue Themes mit eigenen Schriften: Cthulhu mit Nebel, Siegel und kriechendem Tentakel, Delta Green als schmutzige Ermittlungsakte mit Schreibmaschinenschrift, Neo-Noir mit Regen, Skyline und Neon, DSA mit Pergament, Landkarte, Leder und Siegel, D&D mit Buchseite, Eisen und rotem Leder. Auch Menüs, Karten und Dialoge passen sich an.
+

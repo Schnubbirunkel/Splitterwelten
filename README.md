@@ -18,6 +18,10 @@
   - **DSA-Stil (Aventurien-Fantasy):** 3W20-Proben gegen drei Eigenschaften, Fertigkeitswert als Puffer, Qualitätsstufen, Schicksalspunkte zum Neuwürfeln, LeP mit Schmerzstufen, AsP/KaP.
   - **D&D-Stil (5e-Fantasy):** W20 + Modifikator gegen Schwierigkeitsgrad, Vorteil/Nachteil, Übungsbonus, Rettungswürfe, Inspiration, Rüstungsklasse, Stufenaufstieg.
   - **Neo-Noir im Stil von Blade Runner:** Würfelpool aus Eigenschafts- und Fertigkeitswürfel (W6 bis W12), 6+ ist ein Erfolg, 10+ zwei. Proben pushen kostet bei jeder 1 Gesundheit oder Willenskraft. Neon-Theme in Orange und Cyan.
+- **Mehrspieler:** Über „Einladen“ in der Kampagne entsteht ein Link. Freunde registrieren sich damit (auch wenn die Registrierung sonst nur mit Einladungscode geht), erstellen eine eigene Figur und spielen mit, bis zu acht Spieler. Die Geschichte erscheint live bei allen, jeder würfelt seine eigenen Proben, und die KI erzählt weiter, wenn alle gehandelt haben. Eingeladene nutzen die KI des Kampagnen-Erstellers. Der Link lässt sich jederzeit zurückziehen, Mitspieler können entfernt werden.
+- **3D-Würfel** mit Wurfanimation (W4 bis W20) im Farbschema des Regelwerks, abschaltbar.
+- **Eigene Klassen (DSA, D&D):** Klasse oder Profession frei beschreiben, die KI erstellt daraus Werte, Fertigkeiten und Ausrüstung innerhalb der Regeln.
+- **Themes:** Jedes Regelwerk hat ein eigenes Aussehen mit eigenen Schriften, bis in Menüs und Dialoge: Cthulhu mit Nebel und Tentakel, Delta Green als Ermittlungsakte mit Schreibmaschinenschrift, Neo-Noir mit Regen und Neon, DSA mit Pergament und Landkarte, D&D mit Buchseite, Eisen und Leder.
 - **Drei Handlungsoptionen pro Zug** oder eigener Text. Optionen, die eine Probe brauchen, sind farbig markiert und zeigen den Wert, auf den gewürfelt wird.
 - **Musik & Geräusche:** Player mit Suche nach Genre und Ambience im Internet Archive (frei, ohne Schlüssel) und YouTube (Link einfügen oder mit API-Schlüssel direkt suchen). Die Musik passt sich auf Wunsch der Stimmung der Szene an.
 - **Die KI würfelt nie selbst.** Sie verlangt Proben, Stabilitätswürfe, Schaden, Hinweise oder Gegenstände über einen `<engine>`-Block. Die Engine würfelt und meldet das Ergebnis zurück, erst dann erzählt die KI weiter.
@@ -113,6 +117,8 @@ Splitterwelten ist ein Fanprojekt und steht in keiner Verbindung zu Chaosium Inc
 **Solo roleplaying with an AI game master and a real rules engine: horror in the style of *Call of Cthulhu* and *Delta Green*, fantasy in the style of *The Dark Eye* and *D&D*, neo-noir in the style of *Blade Runner*.** Accounts let you continue on any device. Bring your own AI via any OpenAI-compatible API (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude, Mistral …).
 
 - Five rules systems, each with its own theme: Cthulhu style, Delta Green style, The Dark Eye style (3d20 checks, quality levels, fate points), D&D 5e style (d20 + modifier vs DC, advantage, proficiency, levels) and Blade Runner style neo-noir (d6–d12 dice pools, pushing).
+- Multiplayer: invite friends with a link; everyone plays their own character, rolls their own checks and sees the story live. The AI continues once everyone has acted.
+- Animated 3D dice, custom classes for The Dark Eye and D&D created by the AI, and a distinct themed look with its own fonts for every rules system.
 - Three suggested actions every turn, or type your own; actions that need a roll are highlighted with the target value.
 - Music and sound player: search the Internet Archive by genre or ambience, or play YouTube (paste a link, or search with an API key).
 - The AI never rolls: it requests checks, sanity rolls, damage, clues and items through an `<engine>` block; the engine rolls and reports back.
