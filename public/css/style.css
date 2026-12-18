@@ -353,6 +353,8 @@ table.users td.actions { display: flex; gap: 6px; justify-content: flex-end; fle
 .chip.sfx { border-style: dashed; }
 .snd-hint { margin-top: 16px; }
 .sndbar { position: fixed; left: 12px; bottom: 12px; z-index: 40; width: min(300px, calc(100vw - 24px)); background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); overflow: hidden; }
+.sndbar { transition: opacity .6s ease, transform .6s ease; }
+.sndbar.tucked { opacity: 0; transform: translateY(24px); pointer-events: none; }
 .sb-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; }
 .sb-title { flex: 1; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink2); }
 .sb-btn { width: 34px; height: 34px; border-radius: 8px; border: 0; background: var(--bg3); color: var(--ink); cursor: pointer; }

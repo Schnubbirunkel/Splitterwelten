@@ -102,16 +102,23 @@
     }
     return b;
   }
+  let shownKey = '', tuckTimer = null;
   function updateBar() {
     const b = bar();
     b.hidden = !current;
-    if (!current) return;
+    if (!current) { shownKey = ''; clearTimeout(tuckTimer); b.classList.remove('tucked'); return; }
     const playing = current.kind === 'youtube' ? true : !music.paused;
     $('#sbToggle', b).textContent = playing ? '❚❚' : '▶';
     $('#sbToggle', b).setAttribute('aria-label', playing ? T('pause') : T('play'));
     $('#sbToggle', b).hidden = current.kind === 'youtube';
     $('#sbTitle', b).textContent = current.title || '';
     b.classList.toggle('yt', current.kind === 'youtube');
+    // nur kurz einblenden, wenn etwas Neues startet, dann wegschieben (Steuerung bleibt im Klang-Tab)
+    const key = current.kind + '|' + (current.url || current.ytId || current.ytList || '') + '|' + (current.title || '');
+    if (key !== shownKey) {
+      shownKey = key; b.classList.remove('tucked');
+      clearTimeout(tuckTimer); tuckTimer = setTimeout(() => b.classList.add('tucked'), 5000);
+    }
     if (view.el && view.el.isConnected) renderNow();
   }
   music.addEventListener('play', updateBar);

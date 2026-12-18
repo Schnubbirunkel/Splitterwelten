@@ -197,7 +197,14 @@
     if (window.Dice3D) window.Dice3D.setEnabled(S.settings.ui.dice3d !== false);
   }
 
-  function setTheme(sys) { if (sys) document.body.dataset.theme = sys; else delete document.body.dataset.theme; }
+  function setTheme(sys) {
+    if (sys) document.body.dataset.theme = sys; else delete document.body.dataset.theme;
+    if (!document.getElementById('fx')) {
+      const fx = document.createElement('div'); fx.id = 'fx'; fx.setAttribute('aria-hidden', 'true');
+      fx.innerHTML = '<i class="fx1"></i><i class="fx2"></i><i class="fx3"></i><i class="fx4"></i><i class="fx5"></i><i class="fx6"></i><i class="fx7"></i><i class="fx8"></i>';
+      document.body.appendChild(fx);
+    }
+  }
 
   function render() {
     document.body.dataset.view = S.view;
