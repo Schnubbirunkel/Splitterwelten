@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "Distribute values yourself at character creation in all systems, following the rulebooks: D&D point buy/standard array, Delta Green 72 points, Blade Runner increases by years, Cyberpunk 2020 character/career/pickup points, DSA 1100 AP.",
+  "release_note": "Delta Green: conditions on the character sheet are now readable dark red file stamps instead of light pink pills on pale paper.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.19.0",
+  "version": "1.19.1",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62784072,
-    "arm64": 62429308
+    "amd64": 62784190,
+    "arm64": 62429427
   }
 }
