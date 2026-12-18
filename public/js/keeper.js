@@ -230,6 +230,13 @@ Characteristics: ${statNames(sys, lang)}${sys === 'coc' ? ', Luck' : ''}.
 Skills: ${skillNames(sys, lang)}.`;
   }
 
+  const dndEncounterRules = () => `
+- MONSTERS AND ENCOUNTERS (D&D rules): when a fight starts, send {"cmd":"encounter","monsters":[{"name":"Goblin","count":3}]} with monsters from the monster list below (use other creatures only with "cr", "ac", "hp", "bonus" and "damage" given). The engine registers every foe with its armor class and hit points, rates the encounter (easy / medium / hard / deadly for this party) and reports it. Build encounters by the party's level: mostly medium or hard, deadly only when the story calls for it and the characters can flee. A creature whose challenge rating is far above the party's level can kill a character with one blow.
+- During an encounter the engine tracks the foes' hit points: when the character hits with a weapon, the engine rolls the damage against the named target ("target" in the check or option, otherwise the first foe still standing). Narrate wounds by the reported hit points; a foe at 0 is down. Do not invent other numbers.
+- Enemy attacks: use {"cmd":"attack","npc":"Goblin 2","monster":"Goblin"} – the engine takes the attack bonus and damage from the stat block. A monster with several attacks per turn gets one "attack" command per attack (max. 3 per turn).
+- Experience: when all foes are down the engine awards their XP automatically and levels characters up by the XP table. If the party wins otherwise (flight, surrender, a clever trick), send "encounter_end". Non-combat milestones give XP via "xp" (roughly the XP of an encounter of similar difficulty).
+- Monster list (name, challenge rating): ` + Rules.DND_MONSTERS.map(m => `${m[1]} ${m[3]}`).join(', ') + '.';
+
   function fantasyPrompt(c) {
     const lang = c.settings.narrLang || 'de';
     const sys = c.system;
@@ -253,7 +260,7 @@ THE RULES ENGINE (mandatory)
 - When an action's outcome is uncertain and failure would be interesting, request a check and STOP the narration right before the outcome. Do not narrate success or failure until the engine reports it.
 - No checks for trivial actions. At most 2 checks per turn.
 - Messages starting with [ENGINE] are results from the rules engine. Narrate their consequences faithfully: critical = extra benefit, fumble = something goes badly wrong, failure = no progress or a cost.${dsa ? ' Higher QS (quality level 1–6) means a better, faster or more impressive success.' : ''}
-- Fights: the character attacks with a check on ${dsa ? '"Nahkampf (Attacke)" or "Fernkampf"' : '"attack_melee", "attack_ranged" or "spell_attack" with "dc" = the enemy\'s armor class'}; on a hit apply nothing to the player – just narrate the wound or kill the weak enemy. Enemies attack the character with the "attack" command (${dsa ? 'the character parries or dodges' : 'the engine rolls against the character\'s armor class'}).
+- Fights: the character attacks with a check on ${dsa ? '"Nahkampf (Attacke)" or "Fernkampf"' : '"attack_melee", "attack_ranged" or "spell_attack" with "dc" = the enemy\'s armor class'}; on a hit apply nothing to the player – just narrate the wound or kill the weak enemy. Enemies attack the character with the "attack" command (${dsa ? 'the character parries or dodges' : 'the engine rolls against the character\'s armor class'}).${dsa ? '' : dndEncounterRules()}
 - Damage examples: ${dsa ? 'fist 1d6, dagger 1d6+1, sword 1d6+4, two-handed sword 2d6+4, bow 1d6+4, wolf bite 1d6+3, troll club 2d6+6, fall per 3 m 1d6' : 'fist 1, dagger 1d4+2, longsword 1d8+3, greataxe 1d12+3, shortbow 1d6+2, goblin scimitar 1d6+2, orc greataxe 1d12+3, wolf bite 2d4+2, fall per 3 m 1d6'}.
 - ${dsa ? 'Magic: a spell is a check on "Zaubern" (priests: "Liturgie"); describe the effect only after the result. Mages spend AsP – mention costs only through the "spend" command.' : 'Magic: spells that need to hit use "spell_attack" with dc = target armor class; spells the target resists use a saving throw check like "save_dex" with "dc". Spell slots are tracked by the engine.'}
 - The character's known spells are listed in the character state. When an [ENGINE] line says a spell was cast from the spell list, its cost is ALREADY paid${dsa ? ' – do NOT send "spend" for it again' : ''}. Only allow spells the character knows; a teacher, tome or deity may teach a new one with "spell_add" (rarely, as a reward). After a long rest (a night of sleep in safety) send "rest" so spell ${dsa ? 'points' : 'slots'} recover.
@@ -265,7 +272,10 @@ Commands:
 {"cmd":"check","skill":"<skill or attribute>","difficulty":"regular"${dsa ? '' : ',"dc":15'},"reason":"<what is at stake, one short sentence>"}
   difficulty: ${DIFF_HELP[sys]}
 {"cmd":"opposed","skill":"<player skill>","vs":"<NPC skill>","npc":"<NPC name>","npcValue":<${dsa ? 'NPC skill value 0-20' : 'NPC bonus -5..15'}>,"reason":"..."}
-{"cmd":"attack","npc":"<attacker>",${dsa ? '' : '"bonus":<attack bonus, e.g. 4>,'}"damage":"<dice>","reason":"..."}
+{"cmd":"attack","npc":"<attacker>",${dsa ? '"damage":"<dice>"' : '"monster":"<monster from the list>" (bonus and damage come from its stat block) or "bonus":<attack bonus>,"damage":"<dice>"'},"reason":"..."}${dsa ? '' : `
+{"cmd":"encounter","monsters":[{"name":"<monster>","count":<n>}]}  (start of every fight: registers the foes with their stat blocks)
+{"cmd":"encounter_end","outcome":"won|fled|negotiated"}  (when a fight ends without every foe being slain; foes overcome give XP)
+{"cmd":"xp","amount":<XP>,"source":"<reason>"}  (XP for non-combat challenges, e.g. a solved puzzle or a successful negotiation)`}
 {"cmd":"damage","amount":"<dice>","source":"<what>"}  (only for traps, falls, poison – not for attacks)
 {"cmd":"heal","amount":"<dice>","source":"<treatment, potion, rest>"}
 ${dsa ? '{"cmd":"spend","amount":<AsP/KaP>,"source":"<spell>"}\n{"cmd":"spell_add","name":"<spell or liturgy>","cost":<AsP/KaP 1–32>,"description":"<one sentence>"}\n' : '{"cmd":"spell_add","name":"<spell>","level":<0 = cantrip, 1–9>,"description":"<one sentence>"}\n'}{"cmd":"rest"}  (long rest: restores spell ${dsa ? 'points partially' : 'slots'})
@@ -305,6 +315,7 @@ Skills: ${skillNames(sys, lang)}.`;
       others.forEach(p => parts.push(`[PC, played by ${p.name || 'another player'}] ` + Rules.summary(p.character, lang)));
     } else parts.push(Rules.summary(c.character, lang));
     if (c.scene && (c.scene.title || c.scene.time)) parts.push(`Scene: ${c.scene.title || ''}${c.scene.time ? ' – ' + c.scene.time : ''}`);
+    if (c.system === 'dnd' && c.encounter && Array.isArray(c.encounter.foes)) parts.push(`CURRENT ENCOUNTER (${c.encounter.difficulty}, ${c.encounter.xp} XP): ` + c.encounter.foes.map(f => `${f.name} ${f.hp}/${f.max} HP, AC ${f.ac}, +${f.atk} to hit, ${f.dmg}${f.multi > 1 ? ' ×' + f.multi + ' attacks' : ''}${f.hp === 0 ? ' (down)' : ''}`).join(' | '));
     if (c.clues.length) parts.push('Clues found: ' + c.clues.map(x => x.text).join(' | '));
     const npcs = others.length ? c.npcs.filter(n => !isPcName(c, n.name)) : c.npcs;
     if (npcs.length) parts.push('Known NPCs: ' + npcs.map(n => `${n.name}${n.note ? ' (' + n.note + ')' : ''}`).join('; '));
@@ -571,7 +582,7 @@ ${transcript}
     }
   }
 
-  const KNOWN = ['wp', 'exhaust', 'check', 'opposed', 'sanity', 'damage', 'heal', 'item_add', 'item_remove', 'item_update', 'equip', 'clue', 'npc', 'scene', 'mythos', 'condition', 'note', 'options', 'attack', 'spend', 'spell_add', 'rest', 'humanity', 'recovery', 'san_gain', 'stress', 'award', 'ip', 'death_save', 'stabilize'];
+  const KNOWN = ['wp', 'exhaust', 'check', 'opposed', 'sanity', 'damage', 'heal', 'item_add', 'item_remove', 'item_update', 'equip', 'clue', 'npc', 'scene', 'mythos', 'condition', 'note', 'options', 'attack', 'spend', 'spell_add', 'rest', 'humanity', 'recovery', 'san_gain', 'stress', 'award', 'ip', 'death_save', 'stabilize', 'encounter', 'encounter_end', 'xp'];
   const ALIASES = { roll: 'check', skill_check: 'check', test: 'check', san: 'sanity', sanity_check: 'sanity', hurt: 'damage', add_item: 'item_add', remove_item: 'item_remove', additem: 'item_add', keeper_note: 'note', handler_note: 'note', location: 'scene', unnatural: 'mythos', choices: 'options', option: 'options', suggestions: 'options', enemy_attack: 'attack', improve_item: 'item_update', upgrade_item: 'item_update', item_improve: 'item_update', item_upgrade: 'item_update', modify_item: 'item_update', item_modify: 'item_update', item_change: 'item_update', update_item: 'item_update', repair_item: 'item_update', item_equip: 'equip', equip_item: 'equip', npc_attack: 'attack', asp: 'spend', kap: 'spend', learn_spell: 'spell_add', add_spell: 'spell_add', spell: 'spell_add', long_rest: 'rest', gain_sanity: 'san_gain', sanity_gain: 'san_gain', san_reward: 'san_gain', recover: 'recovery', weekly_recovery: 'recovery' };
 
   function parse(raw) {

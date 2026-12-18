@@ -492,3 +492,26 @@ test('Delta Green nach Agent\'s Handbook: Beruf, WP, Stabilität, Kampf', () => 
   assert.equal(c2.hp.cur, before - 2); assert.equal(dm.armor.absorbed, 3);
   Dice.setRng(null);
 });
+
+test('D&D nach DM-Grundregeln: Monster, Begegnung, EP und Stufenaufstieg', () => {
+  const g = R.dndMonster('Goblin'); assert.equal(g.ac, 15); assert.equal(g.hp, 7); assert.equal(g.xp, 50); assert.equal(g.atk, 4);
+  assert.equal(R.dndMonster('Oger').cr, '2'); assert.equal(R.dndMonster('Goblin 3').id, 'goblin');
+  const a = R.createCharacter('dnd', { name: 'A', occupation: 'fighter' }); a.level = 3; R.derive(a);
+  const b = R.createCharacter('dnd', { name: 'B', occupation: 'wizard' }); b.level = 3; R.derive(b);
+  const c = R.createCharacter('dnd', { name: 'C', occupation: 'rogue' }); c.level = 3; R.derive(c);
+  const d = R.createCharacter('dnd', { name: 'D', occupation: 'cleric' }); d.level = 2; R.derive(d);
+  assert.equal(a.xp, 900); assert.equal(d.xp, 300);
+  // Beispiel der Grundregeln: ein Grottenschrat und drei Hobgoblins = 1000 angepasste EP → schwer
+  const enc = R.dndEncounter([a, b, c, d], [{ name: 'Bugbear' }, { name: 'Hobgoblin', count: 3 }], 'de');
+  assert.equal(enc.xp, 500); assert.equal(enc.mult, 2); assert.equal(enc.adjusted, 1000); assert.equal(enc.difficulty, 'hard');
+  assert.deepEqual(enc.thresholds, [275, 550, 825, 1400]);
+  assert.match(R.dndEncounterText(enc, 'de'), /3× Hobgoblin/);
+  // Solo: ein Monster zählt wie zwei (×1,5)
+  assert.equal(R.dndEncounter([a], [{ name: 'Ogre' }], 'de').mult, 1.5);
+  const h = R.dndHitFoe(enc, 'Hobgoblin 2', 20); assert.equal(h.foe, 'Hobgoblin 2'); assert.equal(h.after, 0); assert.equal(h.down, true);
+  const up = R.dndAwardXp([a, b, c, d], 4000);
+  assert.equal(up[0].each, 1000); assert.equal(a.xp, 1900); assert.equal(a.level, 3); assert.equal(d.xp, 1300); assert.equal(d.level, 3);
+  const hp0 = a.hp.max; R.dndAwardXp([a], 1000); assert.equal(a.level, 4); assert.ok(a.hp.max > hp0);
+  const atk = R.npcAttack(a, { npc: 'Oger', monster: 'Ogre' }, 'de'); assert.equal(atk.roll - atk.d20, 6); assert.equal(atk.monsterDmg, '2d8+4');
+  const lvl = a.level; R.improve(a); assert.equal(a.level, lvl);
+});

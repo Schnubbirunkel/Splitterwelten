@@ -530,6 +530,165 @@
   /** Nicht-Prozent-Systeme (eigene Würfelmechanik): DSA, D&D, Neo-Noir */
   function isFantasy(sysId) { return sysId === 'dsa' || sysId === 'dnd' || sysId === 'br' || sysId === 'cp'; }
 
+  // ---------------------------------------------------------------- D&D: Monster, Herausforderungsgrad, Begegnungen (DM-Grundregeln)
+  // [id, en, de, Herausforderungsgrad, RK, TP, Angriffsbonus, Schaden, Angriffe pro Zug, Fernkampf]
+  const DND_MONSTERS = [
+    ['adult_red_dragon', 'Adult Red Dragon', 'Ausgewachsener roter Drache', '17', 19, 256, 14, '2d10+8', 3],
+    ['air_elemental', 'Air Elemental', 'Luftelementar', '5', 15, 90, 8, '2d8+5', 2], ['allosaurus', 'Allosaurus', 'Allosaurus', '2', 13, 51, 6, '2d10+4', 1],
+    ['animated_armor', 'Animated Armor', 'Belebte Rüstung', '1', 18, 33, 4, '1d6+2', 2], ['ankylosaurus', 'Ankylosaurus', 'Ankylosaurus', '3', 15, 68, 7, '4d6+4', 1],
+    ['ape', 'Ape', 'Affe', '1/2', 12, 19, 5, '1d6+3', 2], ['awakened_shrub', 'Awakened Shrub', 'Erweckter Strauch', '0', 9, 10, 1, '1d4-1', 1],
+    ['awakened_tree', 'Awakened Tree', 'Erweckter Baum', '2', 13, 59, 6, '3d6+4', 1], ['axe_beak', 'Axe Beak', 'Axtschnabel', '1/4', 11, 19, 4, '1d8+2', 1],
+    ['baboon', 'Baboon', 'Pavian', '0', 12, 3, 1, '1d4-1', 1], ['badger', 'Badger', 'Dachs', '0', 10, 3, 2, '1', 1], ['banshee', 'Banshee', 'Banshee', '4', 12, 58, 4, '3d6+2', 1],
+    ['bat', 'Bat', 'Fledermaus', '0', 12, 1, 0, '1', 1], ['basilisk', 'Basilisk', 'Basilisk', '3', 15, 52, 5, '2d6+3', 1],
+    ['black_bear', 'Black Bear', 'Schwarzbär', '1/2', 11, 19, 3, '1d6+2', 2], ['blink_dog', 'Blink Dog', 'Blinkhund', '1/4', 13, 22, 3, '1d6+1', 1],
+    ['blood_hawk', 'Blood Hawk', 'Blutfalke', '1/8', 12, 7, 4, '1d4+2', 1], ['boar', 'Boar', 'Keiler', '1/4', 11, 11, 3, '1d6+1', 1],
+    ['brown_bear', 'Brown Bear', 'Braunbär', '1', 11, 34, 5, '1d8+4', 2], ['bugbear', 'Bugbear', 'Grottenschrat', '1', 16, 27, 4, '2d8+2', 1],
+    ['camel', 'Camel', 'Kamel', '1/8', 9, 15, 5, '1d4', 1], ['cat', 'Cat', 'Katze', '0', 12, 2, 0, '1', 1], ['centaur', 'Centaur', 'Zentaur', '2', 12, 45, 6, '1d10+4', 2],
+    ['chimera', 'Chimera', 'Chimäre', '6', 14, 114, 7, '2d6+4', 3], ['cockatrice', 'Cockatrice', 'Kokatrix', '1/2', 11, 27, 3, '1d4+1', 1],
+    ['constrictor_snake', 'Constrictor Snake', 'Würgeschlange', '1/4', 12, 13, 4, '1d6+2', 1], ['crab', 'Crab', 'Krabbe', '0', 11, 2, 0, '1', 1],
+    ['crocodile', 'Crocodile', 'Krokodil', '1/2', 12, 19, 4, '1d10+2', 1], ['cyclops', 'Cyclops', 'Zyklop', '6', 14, 138, 9, '3d8+6', 2],
+    ['death_dog', 'Death Dog', 'Todeshund', '1', 12, 39, 4, '1d6+2', 2], ['deer', 'Deer', 'Hirsch', '0', 13, 4, 2, '1d4', 1],
+    ['dire_wolf', 'Dire Wolf', 'Schreckenswolf', '1', 14, 37, 5, '2d6+3', 1], ['doppelganger', 'Doppelganger', 'Doppelgänger', '3', 14, 52, 6, '1d6+4', 2],
+    ['draft_horse', 'Draft Horse', 'Zugpferd', '1/4', 10, 19, 6, '2d4+4', 1], ['eagle', 'Eagle', 'Adler', '0', 12, 3, 4, '1d4+2', 1],
+    ['earth_elemental', 'Earth Elemental', 'Erdelementar', '5', 17, 126, 8, '2d8+5', 2], ['elephant', 'Elephant', 'Elefant', '4', 12, 76, 8, '3d8+5', 1],
+    ['elk', 'Elk', 'Elch', '1/4', 10, 13, 5, '1d6+3', 1], ['fire_elemental', 'Fire Elemental', 'Feuerelementar', '5', 13, 102, 6, '2d6+3', 2],
+    ['fire_giant', 'Fire Giant', 'Feuerriese', '9', 18, 162, 11, '6d6+7', 2], ['flameskull', 'Flameskull', 'Flammenschädel', '4', 13, 40, 5, '3d6', 2, 1],
+    ['flesh_golem', 'Flesh Golem', 'Fleischgolem', '5', 9, 93, 7, '2d8+4', 2], ['flying_snake', 'Flying Snake', 'Fliegende Schlange', '1/8', 14, 5, 6, '1', 1],
+    ['flying_sword', 'Flying Sword', 'Fliegendes Schwert', '1/4', 17, 17, 3, '1d8+1', 1], ['frog', 'Frog', 'Frosch', '0', 11, 1, 0, '', 1],
+    ['frost_giant', 'Frost Giant', 'Frostriese', '8', 15, 138, 9, '3d12+6', 2], ['gargoyle', 'Gargoyle', 'Gargyl', '2', 15, 52, 4, '1d6+2', 2],
+    ['ghost', 'Ghost', 'Geist', '4', 11, 45, 5, '4d6+3', 1], ['ghoul', 'Ghoul', 'Ghul', '1', 12, 22, 2, '2d6+2', 1],
+    ['giant_ape', 'Giant Ape', 'Riesenaffe', '7', 12, 157, 9, '3d10+6', 2], ['giant_badger', 'Giant Badger', 'Riesendachs', '1/4', 10, 13, 3, '1d6+1', 2],
+    ['giant_bat', 'Giant Bat', 'Riesenfledermaus', '1/4', 13, 22, 4, '1d6+2', 1], ['giant_boar', 'Giant Boar', 'Riesenkeiler', '2', 12, 42, 5, '2d6+3', 1],
+    ['giant_centipede', 'Giant Centipede', 'Riesenhundertfüßer', '1/4', 13, 4, 4, '1d4+2', 1],
+    ['giant_constrictor_snake', 'Giant Constrictor Snake', 'Riesenwürgeschlange', '2', 12, 60, 6, '2d6+4', 1],
+    ['giant_crab', 'Giant Crab', 'Riesenkrabbe', '1/8', 15, 13, 3, '1d6+1', 1], ['giant_crocodile', 'Giant Crocodile', 'Riesenkrokodil', '5', 14, 85, 8, '3d10+5', 2],
+    ['giant_eagle', 'Giant Eagle', 'Riesenadler', '1', 13, 26, 5, '1d6+3', 2], ['giant_elk', 'Giant Elk', 'Riesenelch', '2', 14, 42, 6, '2d6+4', 1],
+    ['giant_fire_beetle', 'Giant Fire Beetle', 'Riesenfeuerkäfer', '0', 13, 4, 1, '1d6-1', 1], ['giant_frog', 'Giant Frog', 'Riesenfrosch', '1/4', 11, 18, 3, '1d6+1', 1],
+    ['giant_goat', 'Giant Goat', 'Riesenziege', '1/2', 11, 19, 5, '2d4+3', 1], ['giant_hyena', 'Giant Hyena', 'Riesenhyäne', '1', 12, 45, 5, '2d6+3', 1],
+    ['giant_lizard', 'Giant Lizard', 'Riesenechse', '1/4', 12, 19, 4, '1d8+2', 1], ['giant_octopus', 'Giant Octopus', 'Riesenkrake', '1', 11, 52, 5, '2d6+3', 1],
+    ['giant_owl', 'Giant Owl', 'Rieseneule', '1/4', 12, 19, 3, '2d6+1', 1], ['giant_poisonous_snake', 'Giant Poisonous Snake', 'Riesengiftschlange', '1/4', 14, 11, 6, '1d4+4', 1],
+    ['giant_rat', 'Giant Rat', 'Riesenratte', '1/8', 12, 7, 4, '1d4+2', 1], ['giant_scorpion', 'Giant Scorpion', 'Riesenskorpion', '3', 15, 52, 4, '1d8+2', 3],
+    ['giant_sea_horse', 'Giant Sea Horse', 'Riesenseepferdchen', '1/2', 13, 16, 3, '1d6+1', 1], ['giant_shark', 'Giant Shark', 'Riesenhai', '5', 13, 126, 9, '3d10+6', 1],
+    ['giant_spider', 'Giant Spider', 'Riesenspinne', '1', 14, 26, 5, '1d8+3', 1], ['giant_toad', 'Giant Toad', 'Riesenkröte', '1', 11, 39, 4, '1d10+2', 1],
+    ['giant_vulture', 'Giant Vulture', 'Riesengeier', '1', 10, 22, 4, '2d4+2', 2], ['giant_wasp', 'Giant Wasp', 'Riesenwespe', '1/2', 12, 13, 4, '1d6+2', 1],
+    ['giant_weasel', 'Giant Weasel', 'Riesenwiesel', '1/8', 13, 9, 5, '1d4+3', 1], ['giant_wolf_spider', 'Giant Wolf Spider', 'Riesenwolfsspinne', '1/4', 13, 11, 3, '1d6+1', 1],
+    ['gnoll', 'Gnoll', 'Gnoll', '1/2', 15, 22, 4, '1d4+2', 1], ['goat', 'Goat', 'Ziege', '0', 10, 4, 3, '1d4+1', 1], ['goblin', 'Goblin', 'Goblin', '1/4', 15, 7, 4, '1d6+2', 1],
+    ['grick', 'Grick', 'Grick', '2', 14, 27, 4, '2d6+2', 1], ['griffon', 'Griffon', 'Greif', '2', 12, 59, 6, '1d8+4', 2], ['harpy', 'Harpy', 'Harpyie', '1', 11, 38, 3, '2d4+1', 2],
+    ['hawk', 'Hawk', 'Falke', '0', 13, 1, 5, '1', 1], ['hell_hound', 'Hell Hound', 'Höllenhund', '3', 15, 45, 5, '1d8+3', 1],
+    ['hill_giant', 'Hill Giant', 'Hügelriese', '5', 13, 105, 8, '3d8+5', 2], ['hippogriff', 'Hippogriff', 'Hippogreif', '1', 11, 19, 5, '1d10+3', 2],
+    ['hobgoblin', 'Hobgoblin', 'Hobgoblin', '1/2', 18, 11, 3, '1d8+1', 1], ['hunter_shark', 'Hunter Shark', 'Jagdhai', '2', 12, 45, 6, '2d8+4', 1],
+    ['hydra', 'Hydra', 'Hydra', '8', 15, 172, 8, '1d10+5', 5], ['hyena', 'Hyena', 'Hyäne', '0', 11, 5, 2, '1d6', 1], ['jackal', 'Jackal', 'Schakal', '0', 12, 3, 1, '1d4-1', 1],
+    ['killer_whale', 'Killer Whale', 'Schwertwal', '3', 12, 90, 6, '5d6+4', 1], ['kobold', 'Kobold', 'Kobold', '1/8', 12, 5, 4, '1d4+2', 1],
+    ['lion', 'Lion', 'Löwe', '1', 12, 26, 5, '1d8+3', 1], ['lizard', 'Lizard', 'Eidechse', '0', 10, 2, 0, '1', 1],
+    ['lizardfolk', 'Lizardfolk', 'Echsenmensch', '1/2', 15, 22, 4, '1d6+2', 2], ['mammoth', 'Mammoth', 'Mammut', '6', 13, 126, 10, '4d8+7', 1],
+    ['manticore', 'Manticore', 'Mantikor', '3', 14, 68, 5, '1d8+3', 3], ['mastiff', 'Mastiff', 'Dogge', '1/8', 12, 5, 3, '1d6+1', 1],
+    ['medusa', 'Medusa', 'Medusa', '6', 15, 127, 5, '1d4+2', 3], ['merfolk', 'Merfolk', 'Meervolk', '1/8', 11, 11, 2, '1d6', 1, 1],
+    ['minotaur', 'Minotaur', 'Minotaurus', '3', 14, 76, 6, '2d12+4', 1], ['mule', 'Mule', 'Maultier', '1/8', 10, 11, 2, '1d4+2', 1],
+    ['mummy', 'Mummy', 'Mumie', '3', 11, 58, 5, '2d6+3', 1], ['nothic', 'Nothic', 'Nothic', '2', 15, 45, 4, '1d6+3', 2],
+    ['ochre_jelly', 'Ochre Jelly', 'Ockergallerte', '2', 8, 45, 4, '2d6+2', 1], ['octopus', 'Octopus', 'Krake', '0', 12, 3, 4, '1', 1],
+    ['ogre', 'Ogre', 'Oger', '2', 11, 59, 6, '2d8+4', 1], ['orc', 'Orc', 'Ork', '1/2', 13, 15, 5, '1d12+3', 1], ['owl', 'Owl', 'Eule', '0', 11, 1, 3, '1', 1],
+    ['owlbear', 'Owlbear', 'Eulenbär', '3', 13, 59, 7, '1d10+5', 2], ['panther', 'Panther', 'Panther', '1/4', 12, 13, 4, '1d6+2', 1],
+    ['pegasus', 'Pegasus', 'Pegasus', '2', 12, 59, 6, '2d6+4', 1], ['phase_spider', 'Phase Spider', 'Phasenspinne', '3', 13, 32, 4, '1d10+2', 1],
+    ['plesiosaurus', 'Plesiosaurus', 'Plesiosaurus', '2', 13, 68, 6, '3d6+4', 1], ['poisonous_snake', 'Poisonous Snake', 'Giftschlange', '1/8', 13, 2, 5, '1', 1],
+    ['polar_bear', 'Polar Bear', 'Eisbär', '2', 12, 42, 7, '1d8+5', 2], ['pony', 'Pony', 'Pony', '1/8', 10, 11, 4, '2d4+2', 1],
+    ['pteranodon', 'Pteranodon', 'Pteranodon', '1/4', 13, 13, 3, '2d4+1', 1], ['quipper', 'Quipper', 'Quipper', '0', 13, 1, 5, '1', 1],
+    ['rat', 'Rat', 'Ratte', '0', 10, 1, 0, '1', 1], ['raven', 'Raven', 'Rabe', '0', 12, 1, 4, '1', 1], ['reef_shark', 'Reef Shark', 'Riffhai', '1/2', 12, 22, 4, '1d8+2', 1],
+    ['rhinoceros', 'Rhinoceros', 'Nashorn', '2', 11, 45, 7, '2d8+5', 1], ['riding_horse', 'Riding Horse', 'Reitpferd', '1/4', 10, 13, 2, '2d4+3', 1],
+    ['saber_toothed_tiger', 'Saber-Toothed Tiger', 'Säbelzahntiger', '2', 12, 52, 6, '1d10+5', 1], ['satyr', 'Satyr', 'Satyr', '1/2', 14, 31, 3, '2d4+1', 1],
+    ['scorpion', 'Scorpion', 'Skorpion', '0', 11, 1, 2, '1', 1], ['sea_horse', 'Sea Horse', 'Seepferdchen', '0', 11, 1, 0, '', 1],
+    ['skeleton', 'Skeleton', 'Skelett', '1/4', 13, 13, 4, '1d6+2', 1], ['spectator', 'Spectator', 'Spectator', '3', 14, 39, 1, '1d6-1', 1],
+    ['spider', 'Spider', 'Spinne', '0', 12, 1, 4, '1', 1], ['stirge', 'Stirge', 'Stirge', '1/8', 14, 2, 5, '1d4+3', 1],
+    ['stone_golem', 'Stone Golem', 'Steingolem', '10', 17, 178, 10, '3d8+6', 2], ['tiger', 'Tiger', 'Tiger', '1', 12, 37, 5, '1d10+3', 1],
+    ['triceratops', 'Triceratops', 'Triceratops', '5', 13, 95, 9, '4d8+6', 1], ['troll', 'Troll', 'Troll', '5', 15, 84, 7, '1d6+4', 3],
+    ['twig_blight', 'Twig Blight', 'Zweigplage', '1/8', 13, 4, 3, '1d4+1', 1], ['tyrannosaurus_rex', 'Tyrannosaurus Rex', 'Tyrannosaurus Rex', '8', 13, 136, 10, '4d12+7', 2],
+    ['vulture', 'Vulture', 'Geier', '0', 10, 5, 2, '1d4', 1], ['warhorse', 'Warhorse', 'Schlachtross', '1/2', 11, 19, 4, '2d6+4', 1],
+    ['water_elemental', 'Water Elemental', 'Wasserelementar', '5', 14, 114, 7, '2d8+4', 2], ['weasel', 'Weasel', 'Wiesel', '0', 13, 1, 5, '1', 1],
+    ['werewolf', 'Werewolf', 'Werwolf', '3', 11, 58, 4, '2d4+2', 1], ['wight', 'Wight', 'Grabunhold', '3', 14, 45, 4, '1d6+2', 2],
+    ['winter_wolf', 'Winter Wolf', 'Winterwolf', '3', 13, 75, 6, '2d6+4', 1], ['wolf', 'Wolf', 'Wolf', '1/4', 13, 11, 4, '2d4+2', 1],
+    ['worg', 'Worg', 'Worg', '1/2', 13, 26, 5, '2d6+3', 1], ['wyvern', 'Wyvern', 'Lindwurm', '6', 13, 110, 7, '2d6+4', 2], ['yeti', 'Yeti', 'Yeti', '3', 12, 51, 6, '1d6+4', 2],
+    ['young_green_dragon', 'Young Green Dragon', 'Junger grüner Drache', '8', 18, 136, 7, '2d10+4', 3], ['zombie', 'Zombie', 'Zombie', '1/4', 8, 22, 3, '1d6+1', 1],
+    ['acolyte', 'Acolyte', 'Akolyth', '1/4', 10, 9, 2, '1d4', 1], ['bandit', 'Bandit', 'Bandit', '1/8', 12, 11, 3, '1d6+1', 1],
+    ['berserker', 'Berserker', 'Berserker', '2', 13, 67, 5, '1d12+3', 1], ['commoner', 'Commoner', 'Gemeiner Bürger', '0', 10, 4, 2, '1d4', 1],
+    ['cultist', 'Cultist', 'Kultist', '1/8', 12, 9, 3, '1d6+1', 1], ['guard', 'Guard', 'Wache', '1/8', 16, 11, 3, '1d6+1', 1, 1],
+    ['knight', 'Knight', 'Ritter', '3', 18, 52, 5, '2d6+3', 2], ['mage', 'Mage', 'Magier', '6', 12, 40, 5, '1d4+2', 1, 1], ['priest', 'Priest', 'Priester', '2', 13, 27, 2, '1d6', 1],
+    ['thug', 'Thug', 'Schläger', '1/2', 11, 32, 4, '1d6+2', 2],
+  ];
+  const DND_CR_XP = { '0': 10, '1/8': 25, '1/4': 50, '1/2': 100, 1: 200, 2: 450, 3: 700, 4: 1100, 5: 1800, 6: 2300, 7: 2900, 8: 3900, 9: 5000, 10: 5900, 11: 7200, 12: 8400, 13: 10000, 14: 11500, 15: 13000, 16: 15000, 17: 18000, 18: 20000, 19: 22000, 20: 25000, 21: 33000, 22: 41000, 23: 50000, 24: 62000, 25: 75000, 26: 90000, 27: 105000, 28: 120000, 29: 135000, 30: 155000 };
+  // EP-Schwellen je Charakterstufe: [leicht, mittel, schwer, tödlich]
+  const DND_THRESH = [null, [25, 50, 75, 100], [50, 100, 150, 200], [75, 150, 225, 400], [125, 250, 375, 500], [250, 500, 750, 1100], [300, 600, 900, 1400], [350, 750, 1100, 1700], [450, 900, 1400, 2100], [550, 1100, 1600, 2400], [600, 1200, 1900, 2800],
+    [800, 1600, 2400, 3600], [1000, 2000, 3000, 4500], [1100, 2200, 3400, 5100], [1250, 2500, 3800, 5700], [1400, 2800, 4300, 6400], [1600, 3200, 4800, 7200], [2000, 3900, 5900, 8800], [2100, 4200, 6300, 9500], [2400, 4900, 7300, 10900], [2800, 5700, 8500, 12700]];
+  const DND_MULT = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5];
+  // Erfahrungspunkte für Stufe 1–20
+  const DND_LEVEL_XP = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000];
+  const DND_DIFFS = ['trivial', 'easy', 'medium', 'hard', 'deadly'];
+  function crXp(cr) { const k = String(cr).trim(); return DND_CR_XP[k] !== undefined ? DND_CR_XP[k] : DND_CR_XP[parseInt(k, 10)] || 0; }
+  function dndMonster(name) {
+    const n = norm(String(name || '').replace(/\s*\d+$/, ''));
+    if (!n) return null;
+    const key = m => [norm(m[0]), norm(m[1]), norm(m[2])];
+    let m = DND_MONSTERS.find(x => key(x).includes(n));
+    if (!m) m = DND_MONSTERS.filter(x => key(x).some(k => k.length > 3 && (n.includes(k) || k.includes(n)))).sort((a, b) => norm(b[2]).length - norm(a[2]).length)[0];
+    if (!m) return null;
+    return { id: m[0], en: m[1], de: m[2], cr: m[3], ac: m[4], hp: m[5], atk: m[6], dmg: m[7], multi: m[8], ranged: !!m[9], xp: crXp(m[3]) };
+  }
+  function dndXpLevel(xp) { let l = 1; while (l < 20 && xp >= DND_LEVEL_XP[l]) l++; return l; }
+  /** Begegnung bauen: Monster mit Werten, EP-Summe, Multiplikator nach Anzahl (Gruppengröße berücksichtigt), Schwierigkeit für die Gruppe */
+  function dndEncounter(party, list, lang) {
+    const de = lang !== 'en'; const foes = [];
+    for (const e of (Array.isArray(list) ? list : []).slice(0, 12)) {
+      const base = dndMonster(e.name || e.monster || e.id) || {};
+      const count = Math.max(1, Math.min(20, e.count | 0 || 1));
+      const cr = e.cr !== undefined ? String(e.cr) : base.cr || '1/4';
+      const nm = base.id ? base[de ? 'de' : 'en'] : String(e.name || '?').slice(0, 40);
+      for (let i = 0; i < count; i++) {
+        const hp = e.hp | 0 || base.hp || 10;
+        foes.push({ name: count > 1 ? `${nm} ${i + 1}` : nm, monster: base.id || null, cr, xp: crXp(cr), ac: e.ac | 0 || base.ac || 12, hp, max: hp, atk: e.bonus !== undefined ? e.bonus | 0 : base.atk !== undefined ? base.atk : 3, dmg: e.damage || base.dmg || '1d6', multi: base.multi || 1, ranged: !!base.ranged });
+      }
+    }
+    const total = foes.reduce((a, f) => a + f.xp, 0);
+    const n = foes.length; let idx = n <= 1 ? 1 : n === 2 ? 2 : n <= 6 ? 3 : n <= 10 ? 4 : n <= 14 ? 5 : 6;
+    const size = (party || []).length || 1;
+    if (size < 3) idx += 1; else if (size >= 6) idx -= 1;
+    const mult = DND_MULT[Math.max(0, Math.min(DND_MULT.length - 1, idx))];
+    const thresholds = [0, 0, 0, 0];
+    for (const ch of party || []) { const t = DND_THRESH[Math.max(1, Math.min(20, ch.level || 1))]; t.forEach((v, i) => (thresholds[i] += v)); }
+    const adjusted = Math.round(total * mult);
+    let d = 0; thresholds.forEach((v, i) => { if (adjusted >= v) d = i + 1; });
+    return { foes, xp: total, mult, adjusted, thresholds, difficulty: DND_DIFFS[d] };
+  }
+  const DND_DIFF_TXT = { de: { trivial: 'trivial', easy: 'leicht', medium: 'mittel', hard: 'schwer', deadly: 'tödlich' }, en: { trivial: 'trivial', easy: 'easy', medium: 'medium', hard: 'hard', deadly: 'deadly' } };
+  function dndEncounterText(enc, lang) {
+    const de = lang !== 'en'; const T = DND_DIFF_TXT[de ? 'de' : 'en'];
+    const groups = {};
+    for (const f of enc.foes) { const k = f.name.replace(/ \d+$/, ''); groups[k] = groups[k] || { n: 0, f }; groups[k].n++; }
+    const g = Object.entries(groups).map(([k, v]) => `${v.n > 1 ? v.n + '× ' : ''}${k} (${de ? 'HG' : 'CR'} ${v.f.cr}, ${de ? 'RK' : 'AC'} ${v.f.ac}, ${v.f.max} ${de ? 'TP' : 'HP'})`).join(', ');
+    return `${de ? 'Begegnung' : 'Encounter'}: ${g} – ${enc.xp} ${de ? 'EP' : 'XP'} × ${String(enc.mult).replace('.', de ? ',' : '.')} = ${enc.adjusted} ${de ? 'angepasst' : 'adjusted'} ⇒ ${T[enc.difficulty].toUpperCase()} (${de ? 'Gruppe' : 'party'}: ${['easy', 'medium', 'hard', 'deadly'].map((k, i) => T[k] + ' ' + enc.thresholds[i]).join(' / ')})`;
+  }
+  /** Treffer gegen einen Gegner der laufenden Begegnung */
+  function dndHitFoe(enc, target, amount) {
+    if (!enc || !Array.isArray(enc.foes)) return null;
+    const alive = enc.foes.filter(f => f.hp > 0);
+    if (!alive.length) return null;
+    const n = norm(target || '');
+    const foe = (n && (alive.find(f => norm(f.name) === n) || alive.find(f => norm(f.name).startsWith(n) || n.startsWith(norm(f.name)) || (f.monster && norm(f.name).includes(n))))) || alive[0];
+    const before = foe.hp; foe.hp = Math.max(0, before - Math.max(0, amount | 0));
+    return { foe: foe.name, before, after: foe.hp, max: foe.max, down: foe.hp === 0, allDown: enc.foes.every(f => f.hp === 0) };
+  }
+  /** EP verteilen (gleichmäßig auf die Gruppe), Stufenaufstieg nach EP-Tabelle */
+  function dndAwardXp(party, xp) {
+    const chars = (party || []).filter(ch => ch && ch.system === 'dnd');
+    if (!chars.length) return [];
+    const each = Math.floor(Math.max(0, xp | 0) / chars.length);
+    return chars.map(ch => {
+      if (ch.xp === undefined) ch.xp = DND_LEVEL_XP[(ch.level || 1) - 1];
+      ch.xp += each;
+      const from = ch.level || 1; const to = Math.max(from, dndXpLevel(ch.xp));
+      let hp = 0;
+      if (to > from) { const b = ch.hp.max; ch.level = to; fantasyDerive(ch); hp = ch.hp.max - b; ch.hp.cur = Math.min(ch.hp.max, ch.hp.cur + hp); }
+      return { name: ch.name, each, xp: ch.xp, next: ch.level < 20 ? DND_LEVEL_XP[ch.level] : null, from, to, hp };
+    });
+  }
+
   function dndSkillValue(ch, id) {
     const s = DND_SKILLS.find(x => x[0] === id); if (!s) return 0;
     const occ = occOf(ch) || DND_OCCUPATIONS[0];
@@ -552,6 +711,7 @@
     } else {
       const occ = occOf(ch) || DND_OCCUPATIONS[0];
       ch.level = ch.level || 1;
+      if (!(ch.xp >= DND_LEVEL_XP[ch.level - 1])) ch.xp = DND_LEVEL_XP[ch.level - 1];
       const con = abilityMod(s.CON);
       ch.hp.max = Math.max(1, occ.hd + con + (ch.level - 1) * (Math.floor(occ.hd / 2) + 1 + con));
       const dexAc = occ.custom ? occ.dexAc : (occ.id === 'rogue' || occ.id === 'ranger' || occ.id === 'wizard' || occ.id === 'bard' || occ.id === 'sorcerer');
@@ -833,11 +993,12 @@
   function npcAttack(ch, spec, lang) {
     const de = lang !== 'en';
     if (ch.system === 'dnd') {
-      const bonus = Math.max(-5, Math.min(15, spec.bonus | 0));
+      const mon = (spec.bonus === undefined || spec.bonus === null || spec.bonus === '') ? dndMonster(spec.monster || spec.npc) : null;
+      const bonus = Math.max(-5, Math.min(20, mon ? mon.atk : spec.bonus | 0));
       const d = Dice.die(20); const total = d + bonus;
       const ac = ch.ac + defenseBonus(ch);
       const hit = d === 20 || (d !== 1 && total >= ac);
-      return { system: 'dnd', kind: 'npcattack', npc: spec.npc || 'NSC', d20: d, roll: total, target: ac, hit, crit: d === 20, level: hit ? 'fail' : 'regular', success: !hit };
+      return { system: 'dnd', kind: 'npcattack', npc: spec.npc || 'NSC', d20: d, roll: total, target: ac, hit, crit: d === 20, level: hit ? 'fail' : 'regular', success: !hit, monsterDmg: mon ? mon.dmg : null };
     }
     if (ch.system === 'cp') return cpNpcAttack(ch, spec, lang);
     if (ch.system === 'coc') return cocNpcAttack(ch, spec, lang);
@@ -1014,8 +1175,9 @@
       ch.fate.cur = ch.fate.max;
       if (ch.ap) ch.ap.cur = ch.ap.max;
     } else {
+      // D&D: Stufenaufstieg über Erfahrungspunkte (siehe dndAwardXp); Sitzungsende frischt nur Inspiration auf
       const from = ch.level || 1;
-      ch.level = Math.min(20, from + 1);
+      ch.level = Math.min(20, Math.max(from, dndXpLevel(ch.xp || 0)));
       const before = ch.hp.max;
       fantasyDerive(ch);
       ch.hp.cur = ch.hp.max;
@@ -1060,7 +1222,7 @@
     if (ch.system === 'cp') return cpSummary(ch, lang);
     const sys = system(ch.system); const de = lang !== 'en';
     const occ = occOf(ch);
-    const lines = [`Name: ${ch.name || '?'} – ${occ ? occ[de ? 'de' : 'en'] : ch.occupation}${ch.system === 'dnd' ? ', ' + (de ? 'Stufe ' : 'level ') + ch.level : ''}, ${ch.age}`];
+    const lines = [`Name: ${ch.name || '?'} – ${occ ? occ[de ? 'de' : 'en'] : ch.occupation}${ch.system === 'dnd' ? ', ' + (de ? 'Stufe ' : 'level ') + ch.level + ` (${ch.xp || 0}${ch.level < 20 ? '/' + DND_LEVEL_XP[ch.level] : ''} XP)` : ''}, ${ch.age}`];
     if (occ && occ.custom && (occ.description || occ.features)) lines.push(`${de ? 'Eigene Klasse' : 'Custom class'}: ${[occ.description, occ.features].filter(Boolean).join(' ')}`);
     if (ch.system === 'dsa') {
       lines.push(`${de ? 'Eigenschaften' : 'Attributes'}: ${sys.stats.map(k => `${k} ${ch.stats[k]}`).join(', ')}`);
@@ -3212,6 +3374,8 @@
     if (ch.system === 'dnd') {
       const ab = ref && ref.id === 'attack_ranged' ? abilityMod(ch.stats.DEX) : Math.max(abilityMod(ch.stats.STR), abilityMod(ch.stats.DEX));
       mod += ab;
+      // Kritischer Treffer: alle Schadenswürfel doppelt würfeln
+      if (level === 'crit') expr = expr.replace(/(\d*)d(\d+)/gi, (m, n, d) => `${(parseInt(n || '1', 10)) * 2}d${d}`);
     }
     if (ch.system === 'coc' && ch.damageBonus && ref && ref.id !== 'handgun' && ref.id !== 'rifle' && Dice.isValid(ch.damageBonus) && !/^0$/.test(String(ch.damageBonus))) expr += (String(ch.damageBonus).startsWith('-') ? '' : '+') + ch.damageBonus;
     if (mod) expr += (mod > 0 ? '+' : '') + mod;
@@ -3278,6 +3442,7 @@
     isFantasy, targetText, spendReroll, npcAttack, abilityMod, profBonus, signed, brPush, dieLabel,
     dgProject, dgRepress, dgSleep, dgExhaust, dgWp, dgApplyProfession, DG_LEGACY_OCC,
     brHarm, brApplyHit, brHitReport, brCritText, brDowntime, brBuySkill, brAward, brPlayerHit, BR_YEARS, BR_COST,
+    dndMonster, dndEncounter, dndEncounterText, dndHitFoe, dndAwardXp, dndXpLevel, crXp, DND_MONSTERS, DND_LEVEL_XP, DND_DIFF_TXT,
     cpHumanity, cpAddIP, cpDeathSave, cpStabilize, cpMigrate, cpWound, cpWoundKey, cpWoundText, cpDamageReport, CP_RANGE, CP_LOCS, CP_LOC_TEXT, CP_DV, occOf, customOccupation,
     dgReactions,
     cocAgeStats, cocAgeMove, cocAutoAlloc, cocAllocCheck, occPoints, occSkillList, occFreeSlots, cocOcc, cocReactions, cocExtremeDamage, recovery, reportRecovery, SOCIAL, COC_LEGACY_OCC,

@@ -1242,7 +1242,7 @@
     el.hidden = false;
     el.innerHTML = dHint + `<div class="opt-head">${esc(t('opt.head'))}</div>` + list.map((o, i) => {
       const ref = o.skill ? Rules.resolve(myChar(), o.skill, L) : null;
-      const tag = o.skill ? `<span class="opt-roll">${ICON_DIE}<span>${esc(ref ? ref.label : o.skill)}${ref ? ` <b>${esc(Rules.targetText(myChar(), ref, o.difficulty, o))}</b>` : ''}${o.difficulty && o.difficulty !== 'regular' ? ` · ${esc(Rules.diffText(o.difficulty, L))}` : ''}</span></span>` : '';
+      const tag = o.skill ? `<span class="opt-roll">${ICON_DIE}<span>${esc(ref ? ref.label : o.skill)}${ref ? ` <b>${esc(Rules.targetText(myChar(), ref, o.difficulty, optTarget(o, ref)))}</b>` : ''}${o.difficulty && o.difficulty !== 'regular' ? ` · ${esc(Rules.diffText(o.difficulty, L))}` : ''}</span></span>` : '';
       return `<button class="opt ${o.skill ? 'needs-roll' : ''}" data-opt="${i}"><span class="opt-n">${i + 1}</span><span class="opt-text">${esc(o.text)}</span>${tag}</button>`;
     }).join('') + `<div class="opt-own muted small">${esc(t('opt.own'))}</div>`;
     $$('[data-opt]', el).forEach(b => (b.onclick = () => chooseOption(list[+b.dataset.opt])));
@@ -1357,14 +1357,14 @@
     r.voteDone = last.id;
     pushMsg('player', text, { by: actor.uid, name: t('vote.group'), vote: { index: win, counts, tie } });
     for (const u of ids) r.actions[u] = r.actions[u] || Date.now();
-    if (o.skill) c.pending.push({ id: uid(), cmd: { cmd: 'check', skill: o.skill, difficulty: o.difficulty || 'regular', dc: o.dc, modifier: o.modifier, advantage: o.advantage, disadvantage: o.disadvantage, reason: o.text }, state: 'open', fromOption: true, who: actor.uid });
+    if (o.skill) c.pending.push({ id: uid(), cmd: { cmd: 'check', skill: o.skill, difficulty: o.difficulty || 'regular', dc: o.dc, modifier: o.modifier, advantage: o.advantage, disadvantage: o.disadvantage, target: o.target, reason: o.text }, state: 'open', fromOption: true, who: actor.uid });
     return true;
   }
 
   function chooseOption(o) {
     if (!o || S.busy || blocking()) return;
     // Probe sofort anlegen: das Ergebnis geht zusammen mit der Handlung an die KI
-    act(o.text, o.skill ? { cmd: 'check', skill: o.skill, difficulty: o.difficulty || 'regular', dc: o.dc, modifier: o.modifier, advantage: o.advantage, disadvantage: o.disadvantage, reason: o.text } : null);
+    act(o.text, o.skill ? { cmd: 'check', skill: o.skill, difficulty: o.difficulty || 'regular', dc: o.dc, modifier: o.modifier, advantage: o.advantage, disadvantage: o.disadvantage, target: o.target, reason: o.text } : null);
   }
 
   /** Eigene Handlung des Spielers (Text, optional mit Probe) */
@@ -1714,7 +1714,7 @@
           case 'options': {
             const list = (Array.isArray(cmd.choices) ? cmd.choices : Array.isArray(cmd.options) ? cmd.options : Array.isArray(cmd.list) ? cmd.list : [])
               .map(o => (typeof o === 'string' ? { text: o } : o)).filter(o => o && o.text)
-              .slice(0, 4).map(o => ({ text: String(o.text).slice(0, 160), skill: o.skill ? String(o.skill).slice(0, 60) : '', difficulty: o.difficulty || '', dc: o.dc | 0 || undefined, modifier: o.modifier, advantage: !!o.advantage, disadvantage: !!o.disadvantage }));
+              .slice(0, 4).map(o => ({ text: String(o.text).slice(0, 160), skill: o.skill ? String(o.skill).slice(0, 60) : '', difficulty: o.difficulty || '', dc: o.dc | 0 || undefined, modifier: o.modifier, advantage: !!o.advantage, disadvantage: !!o.disadvantage, target: o.target ? String(o.target).slice(0, 40) : undefined }));
             const gmMsg = [...c.messages].reverse().find(m => m.role === 'gm');
             if (gmMsg && list.length) {
               if (MP() && (cmd.who || cmd.character) && !cmd.vote && who !== undefined) { gmMsg.optionsBy = gmMsg.optionsBy || {}; gmMsg.optionsBy[String(who)] = list; }
@@ -1816,6 +1816,38 @@
           case 'stabilize': {
             if (ch.system !== 'cp') break;
             Rules.cpStabilize(ch); const line = tag(t('cp.stabilized')); engineLines.push(line); logRoll(line);
+            break;
+          }
+          case 'encounter': {
+            if (c.system !== 'dnd') break;
+            const list = Array.isArray(cmd.monsters) ? cmd.monsters : Array.isArray(cmd.foes) ? cmd.foes : [];
+            if (!list.length) break;
+            const pcs = party().map(x => x.ch).filter(Boolean);
+            const run = c.encounter && Array.isArray(c.encounter.foes) && c.encounter.foes.some(f => f.hp > 0) ? c.encounter : null;
+            // Laufende Begegnung: bekannte Gegner bleiben mit ihren TP, nur neue Arten kommen als Verstärkung dazu
+            const fresh = run ? list.filter(e => !run.foes.some(f => f.name.replace(/ \d+$/, '') === Rules.dndEncounter(pcs, [Object.assign({}, e, { count: 1 })], L).foes[0].name)) : list;
+            if (run && !fresh.length) break;
+            const enc = Rules.dndEncounter(pcs, run ? run.foes.map(f => ({ name: f.monster || f.name, cr: f.cr, hp: f.max, ac: f.ac, bonus: f.atk, damage: f.dmg })).concat(fresh) : list, L);
+            if (!enc.foes.length) break;
+            if (run) enc.foes.forEach((f, i) => { if (run.foes[i]) { f.name = run.foes[i].name; f.hp = run.foes[i].hp; } });
+            c.encounter = enc;
+            const line = tag(Rules.dndEncounterText(enc, L)); engineLines.push(line); logRoll(line);
+            break;
+          }
+          case 'xp': {
+            if (c.system !== 'dnd') break;
+            let xp = parseInt(cmd.amount || cmd.xp, 10) || 0;
+            if (!xp && Array.isArray(cmd.monsters)) xp = Rules.dndEncounter([], cmd.monsters, L).xp;
+            if (!xp && c.encounter) { xp = c.encounter.xp; c.encounter = null; }
+            if (xp > 0) { const line = tag(xpLine(xp, cmd.source || cmd.reason, L)); engineLines.push(line); logRoll(line); }
+            break;
+          }
+          case 'encounter_end': {
+            if (c.system !== 'dnd' || !c.encounter) break;
+            // Nur besiegte Gegner bringen EP (Flucht, Verhandlung: was überwunden wurde)
+            const won = c.encounter.foes.filter(f => f.hp === 0 || cmd.outcome === 'won' || cmd.outcome === 'overcome');
+            const xp = won.reduce((a, f) => a + f.xp, 0); c.encounter = null;
+            if (xp > 0) { const line = tag(xpLine(xp, cmd.source || cmd.reason, L)); engineLines.push(line); logRoll(line); }
             break;
           }
           case 'humanity': {
@@ -2015,6 +2047,31 @@
     return { npc: cmd.npc, skill: cmd.skill | 0 || cmd.npcValue | 0 || cmd.value | 0, ranged, weapon: cmd.weapon, reason: cmd.reason, impale: cmd.impale, bonus: cmd.bonus, penalty: cmd.penalty, difficulty: cmd.difficulty };
   }
 
+  /** D&D: Angriffsoption gegen einen Gegner der Begegnung zeigt dessen RK als SG */
+  function optTarget(o, ref) {
+    if (o.dc || S.campaign.system !== 'dnd' || !ref || !/^(attack_melee|attack_ranged|spell_attack)$/.test(ref.id)) return o;
+    const f = encounterFoe(o.target); return f ? Object.assign({}, o, { dc: f.ac }) : o;
+  }
+  /** D&D: lebender Gegner der laufenden Begegnung (nach Name oder der erste) */
+  function encounterFoe(target) {
+    const enc = S.campaign.encounter; if (!enc || !Array.isArray(enc.foes)) return null;
+    const alive = enc.foes.filter(f => f.hp > 0); if (!alive.length) return null;
+    const n = String(target || '').toLowerCase().trim();
+    return (n && (alive.find(f => f.name.toLowerCase() === n) || alive.find(f => f.name.toLowerCase().startsWith(n)))) || alive[0];
+  }
+  /** D&D: EP an die Gruppe verteilen, Stufenaufstiege melden */
+  function xpLine(xp, source, L) {
+    const de = L === 'de';
+    const res = Rules.dndAwardXp(party().map(x => x.ch).filter(Boolean), xp);
+    const each = res.length ? res[0].each : xp;
+    let s = `${de ? 'Erfahrung' : 'Experience'}${source ? ' (' + source + ')' : ''}: ${xp} ${de ? 'EP' : 'XP'}${res.length > 1 ? (de ? `, je ${each} pro Figur` : `, ${each} each`) : ''}`;
+    for (const r of res) {
+      s += ` | ${r.name || '?'}: ${r.xp}${r.next ? '/' + r.next : ''} ${de ? 'EP' : 'XP'}`;
+      if (r.to > r.from) s += de ? ` ⇒ STUFENAUFSTIEG auf ${r.to} (+${r.hp} TP)` : ` ⇒ LEVEL UP to ${r.to} (+${r.hp} HP)`;
+    }
+    return s;
+  }
+
   function doRoll(id, reaction) {
     const p = findP(id); const ch = pc(p); const L = narrLang();
     if (!p || p.state !== 'open') return;
@@ -2027,11 +2084,14 @@
       p.result = ch.system === 'coc' || ch.system === 'dg' ? Rules.npcAttack(ch, Object.assign(cocAtkSpec(cmd), { reaction }), L)
         : ch.system === 'br' ? Rules.npcAttack(ch, { npc: cmd.npc, ranged: cocAtkSpec(cmd).ranged || /blaster|schie|shoot/i.test(String(cmd.weapon || '')), npcAttr: cmd.npcAttr || cmd.attr, npcValue: cmd.npcValue || cmd.skill, damage: cmd.damage, critDie: cmd.critDie || cmd.crit_die, dmgType: cmd.dmgType || cmd.damage_type, bonus: cmd.bonus }, L)
         : ch.system === 'cp' ? Rules.npcAttack(ch, { npc: cmd.npc, bonus: cmd.bonus, ranged: cocAtkSpec(cmd).ranged || !!cmd.range, range: cmd.range, dv: cmd.dv, location: cmd.location }, L)
-        : Rules.npcAttack(ch, { npc: cmd.npc, bonus: cmd.bonus, difficulty: cmd.difficulty }, L);
+        : Rules.npcAttack(ch, { npc: cmd.npc, monster: cmd.monster, bonus: cmd.bonus, difficulty: cmd.difficulty }, L);
+      if (ch.system === 'dnd' && !cmd.damage && p.result.monsterDmg) cmd.damage = p.result.monsterDmg;
       applyAttackDamage(p);
     } else {
       const ref = Rules.resolve(ch, p.chosen || cmd.skill, L);
       const spec = { ref, difficulty: cmd.difficulty, bonus: cmd.bonus, penalty: cmd.penalty, dc: cmd.dc, modifier: cmd.modifier, advantage: cmd.advantage, disadvantage: cmd.disadvantage };
+      const foe = ch.system === 'dnd' && ref && /^(attack_melee|attack_ranged|spell_attack)$/.test(ref.id) ? encounterFoe(cmd.target) : null;
+      if (foe && !cmd.dc) { spec.dc = foe.ac; p.target = foe.name; }
       p.result = cmd.cmd === 'opposed' ? Rules.opposed(ch, Object.assign(spec, { npcValue: cmd.npcValue, npcName: cmd.npc, vs: cmd.vs }), L) : Rules.check(ch, spec, L);
     }
     p.state = 'rolled';
@@ -2100,7 +2160,11 @@
       if (r.kind === 'defense' && r.counter && r.system === 'br') p.report += '\n' + (L === 'de' ? `Gegenschlag trifft ${r.npc}: ${r.counterDmg} Schaden${r.counterCrit ? ' + kritische Verletzung' : ''}` : `Counter hits ${r.npc}: ${r.counterDmg} damage${r.counterCrit ? ' + critical injury' : ''}`);
       if (r.system !== 'br' && r.gear && r.success && (p.cmd.cmd === 'check' || p.cmd.cmd === 'opposed') && r.gear.damage) {
         const wd = Rules.weaponDamage(pc(p), r.gear, r.ref, r.opposed && r.winner !== 'player' ? 'fail' : r.level);
-        if (wd && !(r.opposed && r.winner !== 'player')) p.report += '\n' + (L === 'de' ? `Schaden mit ${r.gear.name}${wd.extreme ? (wd.impale ? ' (extrem: durchdringend)' : ' (extrem: Höchstschaden)') : ''}: ${wd.text.replace(/d/g, 'W')} – gegen das Ziel` : `Damage with ${r.gear.name}${wd.extreme ? (wd.impale ? ' (extreme: impale)' : ' (extreme: max damage)') : ''}: ${wd.text} – against the target`);
+        const hitFoe = wd && r.system === 'dnd' && S.campaign.encounter ? Rules.dndHitFoe(S.campaign.encounter, p.target || p.cmd.target, wd.total) : null;
+        if (hitFoe) {
+          p.report += '\n' + (L === 'de' ? `Schaden mit ${r.gear.name}: ${wd.text.replace(/d/g, 'W')} → ${hitFoe.foe} ${hitFoe.before} → ${hitFoe.after}/${hitFoe.max} TP${hitFoe.down ? ' – BESIEGT' : ''}` : `Damage with ${r.gear.name}: ${wd.text} → ${hitFoe.foe} ${hitFoe.before} → ${hitFoe.after}/${hitFoe.max} HP${hitFoe.down ? ' – DEFEATED' : ''}`);
+          if (hitFoe.allDown) { const xp = S.campaign.encounter.xp; S.campaign.encounter = null; p.report += '\n' + xpLine(xp, L === 'de' ? 'Begegnung gewonnen' : 'encounter won', L); }
+        } else if (wd && !(r.opposed && r.winner !== 'player')) p.report += '\n' + (L === 'de' ? `Schaden mit ${r.gear.name}${wd.extreme ? (wd.impale ? ' (extrem: durchdringend)' : ' (extrem: Höchstschaden)') : ''}: ${wd.text.replace(/d/g, 'W')} – gegen das Ziel` : `Damage with ${r.gear.name}${wd.extreme ? (wd.impale ? ' (extreme: impale)' : ' (extreme: max damage)') : ''}: ${wd.text} – against the target`);
       }
       if (p.result.pushed) p.report = (p.firstRoll ? p.firstRoll + '\n' : '') + p.report + (p.result.pushHow ? (L === 'de' ? ` – Wie: „${p.result.pushHow}“` : ` – How: "${p.result.pushHow}"`) : '');
     } else if (forcedReport) p.report = forcedReport;
@@ -2420,6 +2484,12 @@
     return `<div class="cp-state"><div class="cp-wounds">${boxes}</div><p class="small"><b>${esc(Rules.cpWoundText(Rules.cpWoundKey(Rules.cpWound(ch)), L))}</b> · ${esc(t('cp.damage'))} ${dmg}/40 · BTM −${ch.btm} · ${esc(t('cp.run'))} ${ch.run} m</p><div class="cp-locs"><span class="muted small">${esc(t('sheet.armor'))} (SP)</span>${locs}</div></div>`;
   }
 
+  function foeListHtml() {
+    const enc = S.campaign.encounter; if (!enc || !Array.isArray(enc.foes) || !enc.foes.length) return '';
+    const L = lang();
+    return `<div class="foes"><h3>${esc(t('dnd.foes'))} <span class="muted small">${esc(Rules.DND_DIFF_TXT[L === 'en' ? 'en' : 'de'][enc.difficulty] || '')}</span></h3>${enc.foes.map(f => `<div class="foe ${f.hp === 0 ? 'down' : ''}"><span>${esc(f.name)}</span><span class="muted small">${L === 'de' ? 'RK' : 'AC'} ${f.ac}</span><span class="bar"><i style="width:${Math.round(100 * f.hp / Math.max(1, f.max))}%"></i></span><b>${f.hp}/${f.max}</b></div>`).join('')}</div>`;
+  }
+
   function renderFantasySheet(el) {
     const c = S.campaign; const ch = viewChar(); const sys = Rules.system(c.system); const L = lang();
     const occ = Rules.occOf(ch);
@@ -2456,7 +2526,7 @@
         ${br && ch.replicant ? `<p class="muted small">${esc(t('sheet.replicant'))}</p>` : ''}
         ${br ? brSheetHtml(ch, ed) : ''}
         ${cp && occ && occ.ability ? `<p class="muted small role-ability"><b>${esc(t('sheet.roleAbility'))}:</b> ${esc(occ.ability[L])}</p>` : ''}
-        ${dsa || br || cp ? '' : `<p class="muted small">${esc(t('sheet.ac'))} <b>${ch.ac}</b> · ${esc(t('sheet.prof'))} +${Rules.profBonus(ch.level)} · Init ${Rules.signed(Rules.abilityMod(ch.stats.DEX))}</p>`}
+        ${dsa || br || cp ? '' : `<p class="muted small">${esc(t('sheet.ac'))} <b>${ch.ac}</b> · ${esc(t('sheet.prof'))} +${Rules.profBonus(ch.level)} · Init ${Rules.signed(Rules.abilityMod(ch.stats.DEX))} · ${esc(t('dnd.xp'))} <b>${ch.xp || 0}</b>${ch.level < 20 ? '/' + Rules.DND_LEVEL_XP[ch.level] : ''}</p>${foeListHtml()}`}
         ${ch.conditions.length ? `<div class="chips">${ch.conditions.map(x => `<span class="chip bad">${esc(I18N.has(L, 'cond.' + x) ? t('cond.' + x) : x)}<button data-uncond="${esc(x)}" aria-label="${esc(t('remove'))}">✕</button></span>`).join('')}</div>` : ''}
         <h3>${esc(t(dsa || br || cp ? 'sheet.attrs' : 'sheet.abilities'))}</h3>
         <div class="stats">${sys.stats.map(k => `<button class="stat" data-free="${k}" title="${esc(sys.statNames[L][k])} – ${esc(t('sheet.clickRoll'))}" ${ed ? 'disabled' : ''}><span class="k">${k}</span>${ed && br ? `<select data-stat="${k}">${[6, 8, 10, 12].map(n => `<option value="${n}" ${n === ch.stats[k] ? 'selected' : ''}>W${n}</option>`).join('')}</select>` : ed ? `<input type="number" data-stat="${k}" value="${ch.stats[k]}">` : `<span class="v">${statValueHtml(ch, k)}</span>`}</button>`).join('')}</div>
