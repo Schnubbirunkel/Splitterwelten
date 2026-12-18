@@ -639,3 +639,12 @@ details.alloc.show-rare .alloc-t tr.rare { display: table-row; }
 .dnd-prep .prep-row input { width: auto; margin: 0; }
 .dnd-prep .prep-row .chip { font-size: 10px; padding: 0 5px; }
 .sp-cast .sp-slot { width: auto; }
+/* Eigene Werteverteilung bei der Erschaffung */
+details.alloc.gen h4 { margin: .7rem 0 .2rem; font-size: .95rem; }
+details.alloc.gen .gen-t { margin-top: .4rem; }
+details.alloc.gen .gen-t select { padding: .15rem .3rem; }
+.alloc-wrap.short { max-height: 14rem; }
+.gen-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: .35rem .6rem; margin: .5rem 0; }
+.gen-grid label { display: flex; flex-direction: column; gap: .15rem; font-size: .88rem; }
+.gen-grid label.own { font-weight: 600; }
+.gen-grid input { width: 5rem; }

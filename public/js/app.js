@@ -451,7 +451,10 @@
 
   /** Charakter im Assistenten erzeugen. reroll: neue Grundwerte würfeln */
   function draftChar(d, reroll) {
-    if (reroll || !d.baseStats || d.baseSys !== d.system) { d.baseStats = Rules.rollStats(d.system); d.baseSys = d.system; d.aged = null; d.alloc = null; }
+    if (reroll || !d.baseStats || d.baseSys !== d.system) {
+      d.baseStats = Rules.rollStats(d.system); d.baseSys = d.system; d.aged = null; d.alloc = null;
+      if (d.gen && (d.gen.sys !== d.system || !['dnd', 'dg'].includes(d.system) && !(d.system === 'cp' && d.gen.method === 'fast'))) d.gen = null;
+    }
     if (d.system === 'coc') {
       // Alterseinflüsse einmal würfeln (BI-Verbesserung, Glück), danach Punkte nach den Erschaffungsregeln verteilen
       if (!d.aged || d.aged.age !== d.age) { d.aged = Rules.cocAgeStats(d.baseStats, d.age); d.alloc = null; }
@@ -460,8 +463,8 @@
       d.character = Rules.createCharacter('coc', { occupation: occ.id, stats: d.aged.stats, age: d.age, luck: d.aged.luck, alloc: d.alloc });
       return;
     }
-    d.character = isF(d.system) ? Rules.createCharacter(d.system, { occupation: d.occupation, rawStats: d.baseStats, customOcc: d.occupation === 'custom' ? d.customOcc : null, species: d.dsaSpecies || 'human', years: d.brYears || 'seasoned', replicant: !!d.brRep, race: d.dndRace || 'human', background: d.dndBg, style: d.dndStyle, skills: d.dndSkills, raceCantrip: d.dndCantrip })
-      : Rules.createCharacter(d.system, { occupation: d.occupation, stats: d.baseStats, choice: d.dgChoice, picks: d.dgPicks });
+    d.character = isF(d.system) ? Rules.createCharacter(d.system, Object.assign({ occupation: d.occupation, rawStats: d.baseStats, customOcc: d.occupation === 'custom' ? d.customOcc : null, species: d.dsaSpecies || 'human', years: d.brYears || 'seasoned', replicant: !!d.brRep, race: d.dndRace || 'human', background: d.dndBg, style: d.dndStyle, skills: d.system === 'dnd' ? d.dndSkills : undefined, raceCantrip: d.dndCantrip }, genOpts(d)))
+      : Rules.createCharacter(d.system, Object.assign({ occupation: d.occupation, stats: d.baseStats, choice: d.dgChoice, picks: d.dgPicks }, genOpts(d)));
     if (d.system === 'dnd') { d.dndSkills = d.character.classSkills || null; d.dndBg = d.character.background; }
     if (d.system === 'dg') {
       // Bindungen: Anzahl laut Beruf
@@ -611,6 +614,200 @@
     refresh();
   }
 
+  /* ---------- Eigene Werteverteilung bei der Erschaffung (D&D, Delta Green, Blade Runner, Cyberpunk 2020, DSA) ---------- */
+  const GEN_SYS = ['dnd', 'dg', 'br', 'cp', 'dsa'];
+  const genOn = d => d.gen && d.gen.sys === d.system;
+  const descVals = o => Object.values(o).map(Number).sort((a, b) => b - a);
+  /** Zuordnung Eigenschaft → Index in der absteigend sortierten Werteliste, so dass „stats“ herauskommt */
+  function permFrom(keys, values, stats) {
+    const used = new Set(); const p = {};
+    for (const k of keys) { const i = values.findIndex((v, j) => v === stats[k] && !used.has(j)); p[k] = i; used.add(i); }
+    keys.filter(k => p[k] < 0).forEach(k => { const i = values.findIndex((v, j) => !used.has(j)); p[k] = i; used.add(i); });
+    return p;
+  }
+  const permStats = (keys, values, perm) => Object.fromEntries(keys.map(k => [k, values[perm[k]]]));
+  function genOcc(d) { const sys = Rules.system(d.system); return (d.occupation === 'custom' && d.customOcc) || sys.occupations.find(o => o.id === d.occupation) || sys.occupations[0]; }
+  function genValues(d, g) {
+    if (d.system === 'dnd') return g.method === 'array' ? Rules.DND_ARRAY.slice() : descVals(d.baseStats);
+    if (d.system === 'dg' || d.system === 'cp') return descVals(d.baseStats);
+    return [];
+  }
+  /** Startzustand der eigenen Verteilung aus dem automatisch erzeugten Charakter */
+  function genInit(d) {
+    const ch = d.character; const keys = Rules.system(d.system).stats; const occ = genOcc(d);
+    const g = { sys: d.system };
+    if (d.system === 'dnd') {
+      g.method = 'roll'; const vals = descVals(d.baseStats);
+      g.perm = Object.fromEntries((occ.prio || keys).map((k, i) => [k, i]));
+      g.buy = Object.fromEntries((occ.prio || keys).map((k, i) => [k, Rules.DND_ARRAY[i]]));
+      if (vals.length !== 6) g.method = 'array';
+    } else if (d.system === 'dg') {
+      g.method = 'roll'; g.perm = permFrom(keys, descVals(d.baseStats), ch.stats);
+      g.buy = Object.fromEntries(keys.map(k => [k, 12]));
+    } else if (d.system === 'br') {
+      g.stats = Object.assign({}, ch.stats); g.skills = Object.assign({}, ch.skills);
+    } else if (d.system === 'cp') {
+      g.method = 'fast'; g.perm = permFrom(keys, descVals(d.baseStats), ch.stats);
+      g.level = 'minorhero'; g.pool = 0; g.stats = Object.assign({}, ch.stats); g.skills = Object.assign({}, ch.skills);
+    } else if (d.system === 'dsa') {
+      g.base = Object.assign({}, ch.baseStats || ch.stats); g.any = ch.anyStat || Rules.dsaPrio(occ)[0];
+      g.skills = Object.assign({}, ch.skills); g.kt = Object.assign({}, ch.kt); g.spellFw = Object.assign({}, ch.spellFw);
+    }
+    return g;
+  }
+  /** Zusätzliche Optionen für createCharacter aus der eigenen Verteilung */
+  function genOpts(d) {
+    if (!genOn(d)) return {};
+    const g = d.gen; const keys = Rules.system(d.system).stats;
+    if (d.system === 'dnd') return { stats: g.method === 'buy' ? Object.assign({}, g.buy) : permStats(keys, genValues(d, g), g.perm) };
+    if (d.system === 'dg') return { stats: g.method === 'buy' ? Object.assign({}, g.buy) : permStats(keys, genValues(d, g), g.perm) };
+    if (d.system === 'br') return { stats: Object.assign({}, g.stats), skills: Object.assign({}, g.skills) };
+    if (d.system === 'cp') return { stats: g.method === 'fast' ? permStats(keys, genValues(d, g), g.perm) : Object.assign({}, g.stats), skills: Object.assign({}, g.skills) };
+    if (d.system === 'dsa') return { baseStats: Object.assign({}, g.base), anyStat: g.any, skills: g.skills, kt: g.kt, spellFw: g.spellFw };
+    return {};
+  }
+  function cpStatPool(g) { return g.method === 'random' ? g.pool : g.method === 'cinematic' ? (Rules.CP_CINEMATIC.find(x => x[0] === g.level) || Rules.CP_CINEMATIC[3])[1] : 0; }
+  /** Prüfung der eigenen Verteilung: { errs, sum } */
+  function genCheck(d) {
+    if (!genOn(d)) return { errs: [], sum: '' };
+    const g = d.gen; const ch = d.character; const occ = genOcc(d);
+    const pts = (u, p, k) => `${t(k)} ${u}/${p}`;
+    if (d.system === 'dnd') { const c = Rules.dndGenCheck(g.method, genOpts(d).stats, genValues(d, g)); return { errs: c.errs, sum: g.method === 'buy' ? pts(c.used, c.pool, 'gen.points') : '' }; }
+    if (d.system === 'dg') { const c = Rules.dgGenCheck(g.method, genOpts(d).stats, genValues(d, g)); return { errs: c.errs, sum: g.method === 'buy' ? pts(c.used, c.pool, 'gen.points') : '' }; }
+    if (d.system === 'br') { const c = Rules.brGenCheck(occ, d.brYears || 'seasoned', ch.replicant, g.stats, g.skills); return { errs: c.errs, sum: `${pts(c.attr.used, c.attr.pool, 'gen.br.attr')} · ${pts(c.skill.used, c.skill.pool, 'gen.br.skill')}` }; }
+    if (d.system === 'cp') {
+      const c = Rules.cpGenCheck(occ, ch.stats, g.skills, cpStatPool(g));
+      return { errs: c.errs, sum: [g.method !== 'fast' ? pts(c.stat.used, c.stat.pool, 'gen.cp.stats') : '', pts(c.career.used, c.career.pool, 'gen.cp.career'), pts(c.pickup.used, c.pickup.pool, 'gen.cp.pickup')].filter(Boolean).join(' · ') };
+    }
+    if (d.system === 'dsa') { const c = Rules.dsaGenCheck(ch); return { errs: c.errs, sum: `${pts(c.used, c.pool, 'gen.dsa.ap')} · ${pts(c.sum, Rules.DSA_EXP.sum, 'gen.dsa.attr')}` }; }
+    return { errs: [], sum: '' };
+  }
+  const numIn = (attr, id, v, min, max) => `<input type="number" ${attr}="${id}" value="${v}" min="${min}" max="${max}">`;
+  const brOpts = (v, min) => [12, 10, 8, 6].filter(x => x >= (min || 6)).map(x => `<option value="${x}" ${x === v ? 'selected' : ''}>${'ABCD'[(12 - x) / 2]} · ${esc(Rules.dieLabel(x))}</option>`).join('');
+  function permSelect(k, values, perm) {
+    return `<select data-perm="${k}">${values.map((v, i) => `<option value="${i}" ${perm[k] === i ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
+  }
+  /** Inhalt des aufklappbaren Bereichs „Werte selbst verteilen“ */
+  function genHtml(d) {
+    if (!GEN_SYS.includes(d.system)) return '';
+    const L = lang(); const de = L === 'de'; const ch = d.character; const sys = Rules.system(d.system); const occ = genOcc(d);
+    const g = genOn(d) ? d.gen : genInit(d);
+    const keys = sys.stats; const sn = k => sys.statNames[L][k];
+    const method = list => `<label class="inline">${esc(t('gen.method'))} <select id="genMethod">${list.map(m => `<option value="${m}" ${g.method === m ? 'selected' : ''}>${esc(t('gen.' + d.system + '.' + m))}</option>`).join('')}</select></label>`;
+    let body = '';
+    if (d.system === 'dnd' || d.system === 'dg') {
+      const vals = genValues(d, g); const buy = g.method === 'buy';
+      const st = buy ? g.buy : permStats(keys, vals, g.perm);
+      const rows = keys.map(k => {
+        const inp = buy ? numIn('data-gbuy', k, st[k], d.system === 'dnd' ? 8 : 3, d.system === 'dnd' ? 15 : 18) : permSelect(k, vals, g.perm);
+        const extra = d.system === 'dnd' ? `<td class="an">${Rules.signed(ch.stats[k] - st[k])}</td><td class="an" data-gout="${k}">${ch.stats[k]}</td>${buy ? `<td class="an" data-gcost="${k}">${Rules.DND_BUY_COST[st[k]] ?? '–'}</td>` : ''}`
+          : `<td class="an" data-gout="${k}">${ch.stats[k] * 5}%</td>`;
+        return `<tr class="${(occ.prio || []).slice(0, 2).includes(k) ? 'own' : ''}"><td>${esc(sn(k))}</td><td>${inp}</td>${extra}</tr>`;
+      }).join('');
+      const head = d.system === 'dnd' ? `<th>${esc(t('gen.base'))}</th><th>${esc(t('gen.dnd.race'))}</th><th>${esc(t('alloc.total'))}</th>${buy ? `<th>${esc(t('gen.cost'))}</th>` : ''}` : `<th>${esc(t('gen.value'))}</th><th>×5</th>`;
+      body = `<div class="row wrap">${method(['roll', d.system === 'dnd' ? 'array' : null, 'buy'].filter(Boolean))}</div>
+        <p class="muted small">${esc(t('gen.' + d.system + '.help.' + g.method))}</p>
+        <table class="alloc-t gen-t"><thead><tr><th>${esc(t('gen.stat'))}</th>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+    } else if (d.system === 'br') {
+      const y = Rules.BR_YEARS.find(x => x[0] === (d.brYears || 'seasoned')) || Rules.BR_YEARS[1];
+      body = `<p class="muted small">${esc(t('gen.br.help', { a: y[3], s: y[4], k: sn(occ.key) }))}${ch.replicant ? ' ' + esc(t('gen.br.rep')) : ''}</p>
+        <div class="gen-grid">${keys.map(k => `<label class="${k === occ.key ? 'own' : ''}">${k === occ.key ? '★ ' : ''}${esc(sn(k))}<select data-gbr="${k}">${brOpts(g.stats[k])}</select></label>`).join('')}</div>
+        <div class="gen-grid">${Rules.system('br').skills.map(([id]) => { const key = occ.keySkills.includes(id); return `<label class="${key ? 'own' : ''}">${key ? '★ ' : ''}${esc(Rules.skillLabel('br', id, L))}<select data-gbrs="${id}">${brOpts(g.skills[id] || 6)}</select></label>`; }).join('')}</div>`;
+    } else if (d.system === 'cp') {
+      const vals = genValues(d, g);
+      const stats = keys.map(k => `<label class="${occ.key.includes(k) ? 'own' : ''}">${esc(sn(k))} (${k})${g.method === 'fast' ? permSelect(k, vals, g.perm) : numIn('data-gcp', k, g.stats[k], 2, 10)}</label>`).join('');
+      const car = occ.career;
+      const sk = Rules.system('cp').skills;
+      const row = ([id, , , st]) => `<tr class="${car.includes(id) ? 'own' : ''}"><td>${id === car[0] ? '★ ' : ''}${esc(Rules.skillLabel('cp', id, L))}</td><td class="an">${st}</td><td>${numIn('data-gsk', id, g.skills[id] | 0, 0, 10)}</td><td class="an" data-gout="${id}">${(ch.stats[st] || 0) + (g.skills[id] | 0)}</td></tr>`;
+      const head = `<thead><tr><th>${esc(t('sheet.skills'))}</th><th></th><th>${esc(t('gen.points'))}</th><th>${esc(t('gen.cp.total'))}</th></tr></thead>`;
+      body = `<div class="row wrap">${method(['fast', 'random', 'cinematic'])}
+          ${g.method === 'cinematic' ? `<label class="inline">${esc(t('gen.cp.level'))} <select id="genLevel">${Rules.CP_CINEMATIC.map(([id, p]) => `<option value="${id}" ${g.level === id ? 'selected' : ''}>${esc(t('gen.cp.lv.' + id))} (${p})</option>`).join('')}</select></label>` : ''}
+          ${g.method === 'random' ? `<span class="muted small">${de ? '9W10' : '9d10'} = <b>${g.pool}</b></span><button type="button" class="btn ghost small" id="genRoll">${ICON_DIE} ${esc(t('new.reroll'))}</button>` : ''}</div>
+        <p class="muted small">${esc(t('gen.cp.help.' + g.method))} ${esc(t('gen.cp.skillHelp'))}</p>
+        <div class="gen-grid">${stats}</div>
+        <h4>${esc(t('gen.cp.careerT'))}</h4><table class="alloc-t gen-t">${head}<tbody>${sk.filter(x => car.includes(x[0])).sort((a, b) => car.indexOf(a[0]) - car.indexOf(b[0])).map(row).join('')}</tbody></table>
+        <h4>${esc(t('gen.cp.pickupT'))}</h4><div class="alloc-wrap"><table class="alloc-t gen-t">${head}<tbody>${sk.filter(x => !car.includes(x[0]) && !x[5]).map(row).join('')}</tbody></table></div>`;
+    } else if (d.system === 'dsa') {
+      const sp = Rules.DSA_SPECIES[ch.species] || Rules.DSA_SPECIES.human;
+      const statRows = keys.map(k => `<tr><td>${esc(sn(k))} (${k})</td><td>${numIn('data-gdsa', k, g.base[k], 8, Rules.DSA_EXP.attr)}</td><td class="an">${Rules.signed(ch.stats[k] - g.base[k])}</td><td class="an" data-gout="${k}">${ch.stats[k]}</td></tr>`).join('');
+      const head = `<thead><tr><th></th><th>${esc(t('gen.value'))}</th><th>${esc(t('gen.dsa.skt'))}</th></tr></thead>`;
+      const kts = Rules.DSA_KT.map(k => `<tr class="${(g.kt[k[0]] || 6) > 6 ? 'own' : ''}"><td>${esc(de ? k[2] : k[1])}</td><td>${numIn('data-gkt', k[0], g.kt[k[0]] || 6, 6, Rules.DSA_EXP.kt)}</td><td class="an">${k[4]}</td></tr>`).join('');
+      const tal = Rules.system('dsa').skills.filter(x => x[4]).map(x => `<tr class="${(g.skills[x[0]] | 0) > 0 ? 'own' : ''}"><td>${esc(de ? x[2] : x[1])} <span class="muted small">${x[4].join('/')}</span></td><td>${numIn('data-gsk', x[0], g.skills[x[0]] | 0, 0, Rules.DSA_EXP.skill)}</td><td class="an">${x[5]}</td></tr>`).join('');
+      const spl = Rules.DSA_SPELLS.filter(x => g.spellFw[x[0]] !== undefined).map(x => `<tr class="own"><td>${esc(de ? x[1] : x[2])}</td><td>${numIn('data-gspell', x[0], g.spellFw[x[0]] | 0, 0, Rules.DSA_EXP.spell)}</td><td class="an">${x[6]}</td></tr>`).join('');
+      body = `<p class="muted small">${esc(t('gen.dsa.help'))}</p>
+        ${sp.mods.any ? `<label class="inline">${esc(t('gen.dsa.any'))} <select id="genAny">${keys.map(k => `<option value="${k}" ${g.any === k ? 'selected' : ''}>${esc(sn(k))}</option>`).join('')}</select></label>` : ''}
+        <table class="alloc-t gen-t"><thead><tr><th>${esc(t('gen.stat'))}</th><th>${esc(t('gen.base'))}</th><th>${esc(t('dsa.species'))}</th><th>${esc(t('alloc.total'))}</th></tr></thead><tbody>${statRows}</tbody></table>
+        <h4>${esc(t('dsa.kt'))}</h4><div class="alloc-wrap short"><table class="alloc-t gen-t">${head}<tbody>${kts}</tbody></table></div>
+        ${spl ? `<h4>${esc(t(ch.ap && ch.ap.kind === 'kap' ? 'tab.liturgies' : 'tab.spells'))}</h4><table class="alloc-t gen-t">${head}<tbody>${spl}</tbody></table>` : ''}
+        <h4>${esc(t('gen.dsa.talents'))}</h4><div class="alloc-wrap"><table class="alloc-t gen-t">${head}<tbody>${tal}</tbody></table></div>`;
+    }
+    const c = genCheck(d);
+    return `<details class="alloc gen" id="genBox" ${d.genOpen ? 'open' : ''}><summary>${esc(t('gen.title'))} <span id="genSum" class="muted small ${c.errs.length ? 'bad-text' : ''}">${esc(genOn(d) ? c.sum : t('gen.autoNow'))}</span></summary>
+      ${body}
+      <div class="row wrap"><button type="button" class="btn ghost small" id="genAuto">${esc(t('alloc.auto'))}</button></div>
+      <p class="alloc-err small" id="genErr">${esc(c.errs.map(e => t('gen.err.' + e)).join(' '))}</p>
+    </details>`;
+  }
+  /** Nach einer Änderung: Charakter neu bauen und Anzeige ohne komplettes Neuzeichnen aktualisieren */
+  function genRefresh(d) {
+    draftChar(d, false);
+    const ch = d.character; const box = $('#genBox'); if (!box) return;
+    $('.statblock .stats').innerHTML = statsInner(d);
+    $('.statblock .derived').innerHTML = derivedInner(ch);
+    $('#topSkills').innerHTML = topSkillsInner(d);
+    const c = genCheck(d);
+    $('#genSum').textContent = c.sum; $('#genSum').classList.toggle('bad-text', c.errs.length > 0);
+    $('#genErr').textContent = c.errs.map(e => t('gen.err.' + e)).join(' ');
+    $$('[data-gout]', box).forEach(td => {
+      const k = td.dataset.gout;
+      td.textContent = d.system === 'dg' ? ch.stats[k] * 5 + '%' : d.system === 'cp' ? (() => { const def = Rules.system('cp').skills.find(x => x[0] === k); return def ? (ch.stats[def[3]] || 0) + (d.gen.skills[k] | 0) : ch.stats[k]; })() : ch.stats[k];
+    });
+    $$('[data-gcost]', box).forEach(td => { const v = d.gen.buy[td.dataset.gcost]; td.textContent = Rules.DND_BUY_COST[v] ?? '–'; });
+  }
+  function bindGen(d, keep) {
+    const box = $('#genBox'); if (!box) return;
+    box.ontoggle = () => { d.genOpen = box.open; };
+    const g = () => { if (!genOn(d)) d.gen = genInit(d); return d.gen; };
+    const full = () => { if (keep) keep(); d.genOpen = true; draftChar(d, false); renderNew(); };
+    const clampIn = (i, min, max) => Math.max(min, Math.min(max, parseInt(i.value, 10) || min));
+    const m = $('#genMethod', box);
+    if (m) m.onchange = () => {
+      const x = g(); x.method = m.value;
+      if (d.system === 'cp' && x.method !== 'fast') {
+        if (x.method === 'random') x.pool = Dice.roll('9d10').total;
+        x.stats = Rules.cpSpreadPoints(genOcc(d), cpStatPool(x));
+      }
+      if (d.system === 'cp') x.skills = Rules.cpAutoSkills(genOcc(d), x.method === 'fast' ? permStats(Rules.system('cp').stats, genValues(d, x), x.perm) : x.stats);
+      full();
+    };
+    const lv = $('#genLevel', box); if (lv) lv.onchange = () => { const x = g(); x.level = lv.value; x.stats = Rules.cpSpreadPoints(genOcc(d), cpStatPool(x)); x.skills = Rules.cpAutoSkills(genOcc(d), x.stats); full(); };
+    const rl = $('#genRoll', box); if (rl) rl.onclick = () => { const x = g(); x.pool = Dice.roll('9d10').total; x.stats = Rules.cpSpreadPoints(genOcc(d), x.pool); x.skills = Rules.cpAutoSkills(genOcc(d), x.stats); full(); };
+    const an = $('#genAny', box); if (an) an.onchange = () => { g().any = an.value; genRefresh(d); };
+    $$('[data-perm]', box).forEach(sel => (sel.onchange = () => {
+      const x = g(); const k = sel.dataset.perm; const j = +sel.value;
+      const other = Object.keys(x.perm).find(o => o !== k && x.perm[o] === j);
+      if (other) { x.perm[other] = x.perm[k]; const os = box.querySelector(`[data-perm="${other}"]`); if (os) os.value = String(x.perm[other]); }
+      x.perm[k] = j; genRefresh(d);
+    }));
+    $$('[data-gbuy]', box).forEach(i => (i.oninput = () => { g().buy[i.dataset.gbuy] = clampIn(i, +i.min, +i.max); genRefresh(d); }));
+    $$('[data-gbr]', box).forEach(s => (s.onchange = () => { g().stats[s.dataset.gbr] = +s.value; genRefresh(d); }));
+    $$('[data-gbrs]', box).forEach(s => (s.onchange = () => { g().skills[s.dataset.gbrs] = +s.value; genRefresh(d); }));
+    $$('[data-gcp]', box).forEach(i => (i.oninput = () => { g().stats[i.dataset.gcp] = clampIn(i, 2, 10); genRefresh(d); }));
+    $$('[data-gdsa]', box).forEach(i => (i.oninput = () => { g().base[i.dataset.gdsa] = clampIn(i, 8, Rules.DSA_EXP.attr); genRefresh(d); }));
+    $$('[data-gsk]', box).forEach(i => (i.oninput = () => { g().skills[i.dataset.gsk] = clampIn(i, 0, 10); genRefresh(d); }));
+    $$('[data-gkt]', box).forEach(i => (i.oninput = () => { g().kt[i.dataset.gkt] = clampIn(i, 6, Rules.DSA_EXP.kt); genRefresh(d); }));
+    $$('[data-gspell]', box).forEach(i => (i.oninput = () => { g().spellFw[i.dataset.gspell] = clampIn(i, 0, Rules.DSA_EXP.spell); genRefresh(d); }));
+    $('#genAuto', box).onclick = () => { if (keep) keep(); d.gen = null; d.genOpen = true; draftChar(d, false); renderNew(); };
+  }
+  function statsInner(d) { const ch = d.character; const sys = Rules.system(d.system); const L = lang(); return sys.stats.map(k => `<div class="stat"><span class="k" title="${esc(sys.statNames[L][k])}">${k}</span><span class="v">${statValueHtml(ch, k)}</span></div>`).join(''); }
+  function derivedInner(ch) { return derivedList(ch).map(([k, v]) => `<span><b>${esc(k)}</b> ${esc(v)}</span>`).join(''); }
+  function topSkillsInner(d) {
+    const ch = d.character; const L = lang(); const occ = genOcc(d);
+    const topIds = occ.career ? occ.career.slice() : occ.tal ? Object.keys(occ.tal) : occ.keySkills ? occ.keySkills.concat(occ.extra || []) : occ.bonus ? Object.keys(occ.bonus) : occ.skills ? (Array.isArray(occ.skills) ? occ.skills : Object.keys(occ.skills)) : occ.prof.filter(id => !id.startsWith('save_'));
+    const top = topIds.map(k => [Rules.skillLabel(d.system, k, L), ch.skills[k] || 0, k]).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    return `${esc(t('new.topSkills'))}: ${top.map(([k, v, id]) => `${esc(k)} ${esc(skillValueText(ch, id))}`).join(' · ')}`;
+  }
+
   function renderNew() {
     const d = S.draft; const L = lang(); const sys = Rules.system(d.system);
     const ch = d.character;
@@ -664,6 +861,7 @@
             <label class="inline check"><input type="checkbox" id="brRep" ${ch.replicant ? 'checked' : ''} ${occ.human || occ.replicantOnly ? 'disabled' : ''}> ${esc(t('br.replicant'))}${occ.human ? ` <span class="muted small">(${esc(t('br.humanOnly'))})</span>` : occ.replicantOnly ? ` <span class="muted small">(${esc(t('br.repOnly'))})</span>` : ''}</label>
           </div><p class="muted small">${esc(t('br.makeHint', { k: sys.statNames[L][occ.key], p: ch.promotion }))}</p>` : ''}
           <p class="muted small" id="topSkills">${esc(t('new.topSkills'))}: ${top.map(([k, v, id]) => `${esc(k)} ${esc(skillValueText(ch, id))}`).join(' · ')}</p>
+          ${genHtml(d)}
           ${d.system === 'dg' ? dgCreateHtml(d, occ) : ''}
           ${d.system === 'dg' ? `<div class="grid2">${d.bonds.map((b, i) => `<label>${esc(t('new.bond'))} ${i + 1}<input data-bond="${i}" value="${esc(b)}" maxlength="80" placeholder="${esc(t('new.bondPh'))}"></label>`).join('')}</div>` : ''}
         </section>
@@ -682,13 +880,14 @@
       $$('[data-bond]').forEach(i => (d.bonds[+i.dataset.bond] = i.value));
     };
     $$('input[name=sys]').forEach(r => (r.onchange = () => {
-      keep(); d.system = r.value; d.era = 0; d.tone = 0; d.customOcc = null;
+      keep(); d.system = r.value; d.era = 0; d.tone = 0; d.customOcc = null; d.gen = null; d.genOpen = false;
       d.occupation = Rules.system(d.system).occupations[0].id; d.age = defaultAge(d.system);
       draftChar(d, true); renderNew();
     }));
     $('#era').onchange = () => { keep(); $('#eraCustomWrap').classList.toggle('hidden', d.era !== 'custom'); };
     $('#occ').onchange = () => {
       keep(); d.occupation = $('#occ').value; d.dgChoice = null; d.dgPicks = null; d.dndSkills = null; d.dndBg = null;
+      if (d.gen && !['dnd', 'dg'].includes(d.system)) d.gen = null;
       const luck = d.character.luck;
       draftChar(d, false);
       if (luck !== undefined) d.character.luck = luck;
@@ -719,13 +918,14 @@
       }));
     }
     if (d.system === 'br') {
-      $('#brYears').onchange = () => { keep(); d.brYears = $('#brYears').value; draftChar(d, false); renderNew(); };
-      $('#brRep').onchange = () => { keep(); d.brRep = $('#brRep').checked; draftChar(d, false); renderNew(); };
+      $('#brYears').onchange = () => { keep(); d.brYears = $('#brYears').value; d.gen = null; draftChar(d, false); renderNew(); };
+      $('#brRep').onchange = () => { keep(); d.brRep = $('#brRep').checked; d.gen = null; draftChar(d, false); renderNew(); };
     }
     if (d.system === 'coc') {
       $('#age').onchange = () => { keep(); draftChar(d, false); renderNew(); };
       bindCocCreate(d);
     }
+    bindGen(d, keep);
     $('#cancelNew').onclick = showHome;
     if ($('#occGen')) $('#occGen').onclick = () => { keep(); generateClass(); };
     $('#newForm').onsubmit = e => {
@@ -735,6 +935,8 @@
         const chk = Rules.cocAllocCheck(Rules.cocOcc(d.occupation), d.character.stats, d.alloc);
         if (chk.errs.length) { toast(chk.errs.map(e => t('alloc.err.' + e)).join(' '), 'bad'); const det = $('#allocBox'); if (det) det.open = true; return; }
       }
+      const gc = genCheck(d);
+      if (gc.errs.length) { toast(gc.errs.map(e => t('gen.err.' + e)).join(' '), 'bad'); const det = $('#genBox'); if (det) det.open = true; d.genOpen = true; return; }
       beginCampaign();
     };
   }

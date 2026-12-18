@@ -1376,18 +1376,26 @@
     while (left > 0) { const i = Dice.die(8) - 1; if (v[i] < 14) { v[i]++; left--; } }
     const s = {}; DSA_STATS.forEach((k, i) => (s[k] = v[i])); return s;
   }
-  function dsaAllocStats(raw, occ, species) {
+  function dsaPrio(occ) { return (occ.prio || DSA_STATS).concat(DSA_STATS.filter(k => !(occ.prio || []).includes(k))); }
+  /** Grundwerte (vor den Speziesmodifikatoren): gewürfelte Werte nach Wichtigkeit für die Profession */
+  function dsaBaseStats(raw, occ) {
     const vals = DSA_STATS.map(k => raw[k] || 11).sort((a, b) => b - a);
-    const prio = (occ.prio || DSA_STATS).concat(DSA_STATS.filter(k => !(occ.prio || []).includes(k)));
+    const prio = dsaPrio(occ);
     const s = {}; prio.forEach((k, i) => (s[k] = vals[i]));
     // Voraussetzungen der Profession erfüllen (Punkte von den schwächsten Eigenschaften umschichten)
     for (const [k, min] of Object.entries(occ.req || {})) {
       while (s[k] < min) { const from = prio.slice().reverse().find(x => s[x] > 8 && !(occ.req || {})[x] && x !== k); if (!from) break; s[from]--; s[k]++; }
     }
-    const sp = DSA_SPECIES[species] || DSA_SPECIES.human;
-    for (const [k, v] of Object.entries(sp.mods)) { if (k === 'any') s[prio[0]] += v; else s[k] = Math.max(1, s[k] + v); }
     return s;
   }
+  /** Speziesmodifikatoren anwenden; „eine beliebige +1“ geht auf anyStat (sonst die wichtigste Eigenschaft) */
+  function dsaSpeciesApply(base, species, occ, anyStat) {
+    const s = Object.assign({}, base);
+    const sp = DSA_SPECIES[species] || DSA_SPECIES.human;
+    for (const [k, v] of Object.entries(sp.mods)) { if (k === 'any') s[DSA_STATS.includes(anyStat) ? anyStat : dsaPrio(occ)[0]] += v; else s[k] = Math.max(1, s[k] + v); }
+    return s;
+  }
+  function dsaAllocStats(raw, occ, species) { return dsaSpeciesApply(dsaBaseStats(raw, occ), species, occ); }
   /** Wahl-Kampftechniken: bevorzugt die zur Startausrüstung passenden */
   function dsaKtChoice(occ) {
     const eq = (occ.equipment || []).map(x => dsaWeaponKt({ name: typeof x === 'string' ? x : x.name })).filter(Boolean);
@@ -1397,7 +1405,8 @@
   function dsaCreate(opts) {
     const occ = (opts.occupation === 'custom' && opts.customOcc) || dsaOcc(opts.occupation) || DSA_OCCUPATIONS[0];
     const species = occ.species || (DSA_SPECIES[opts.species] ? opts.species : 'human');
-    const stats = opts.stats ? Object.assign({}, opts.stats) : dsaAllocStats(opts.rawStats || dsaRollStats(), occ, species);
+    const base = opts.stats ? null : opts.baseStats ? Object.assign({}, opts.baseStats) : dsaBaseStats(opts.rawStats || dsaRollStats(), occ);
+    const stats = opts.stats ? Object.assign({}, opts.stats) : dsaSpeciesApply(base, species, occ, opts.anyStat);
     const ch = { system: 'dsa', dsa5: true, name: opts.name || '', occupation: occ.id, species, age: opts.age || 25, stats, skills: {}, kt: {}, spellFw: {}, hp: { cur: 0, max: 0 }, marks: {}, conditions: [],
       inventory: (occ.equipment && occ.equipment.length ? occ.equipment : []).slice(), notes: '', advp: { total: 0, spent: 0 } };
     if (occ.custom) ch.customOcc = JSON.parse(JSON.stringify(occ));
@@ -1409,11 +1418,18 @@
     for (const [k, v] of Object.entries(occ.kt || {})) ch.kt[k] = Math.max(ch.kt[k], v);
     if (occ.ktChoice) for (const k of dsaKtChoice(occ)) ch.kt[k] = Math.max(ch.kt[k], occ.ktChoice.value);
     if (!Array.isArray(occ.spells)) for (const [k, v] of Object.entries(occ.spells || {})) ch.spellFw[k] = v;
+    // eigene Verteilung (Schritt 8 der Erschaffung): Werte direkt übernehmen
+    if (opts.skills) for (const [id, , , , attrs] of DSA_SKILLS) if (attrs) ch.skills[id] = Math.max(0, opts.skills[id] | 0);
+    if (opts.kt) for (const [id] of DSA_KT) ch.kt[id] = Math.max(6, opts.kt[id] | 0 || 6);
+    if (opts.spellFw) for (const k of Object.keys(ch.spellFw)) if (opts.spellFw[k] !== undefined) ch.spellFw[k] = Math.max(0, opts.spellFw[k] | 0);
+    if (base) { ch.baseStats = base; if (DSA_STATS.includes(opts.anyStat)) ch.anyStat = opts.anyStat; }
     ch.fate = { cur: 3, max: 3 };
     if (occ.trad) ch.ap = { kind: occ.trad.kind, cur: 0, max: 0, base: 20 };
     dsaDerive(ch);
     if (ch.ap) ch.ap.cur = ch.ap.max;
     if (occ.custom && Array.isArray(occ.spells)) for (const sp of occ.spells) learnSpell(ch, Object.assign({ fw: 6, kind: occ.trad && occ.trad.kind }, sp));
+    // nicht ausgegebene Abenteuerpunkte (Erfahrungsgrad Erfahren) bleiben zum Steigern
+    if (base) ch.advp.total = Math.max(0, DSA_EXP.ap - dsaGenCheck(ch).used);
     ch.hp.cur = ch.hp.max;
     return ch;
   }
@@ -4678,6 +4694,105 @@
     return lines.join('\n');
   }
 
+  // ---------------------------------------------------------------- Eigene Verteilung bei der Erschaffung (nach den Regelwerken)
+  // D&D: Standardwerte bzw. Punktekauf (27 Punkte, Werte 8–15) oder gewürfelte Werte frei zuweisen
+  const DND_ARRAY = [15, 14, 13, 12, 10, 8];
+  const DND_BUY_COST = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
+  const sameSet = (a, b) => a.length === b.length && a.slice().sort((x, y) => x - y).join() === b.slice().sort((x, y) => x - y).join();
+  function dndGenCheck(method, stats, rolls) {
+    const v = SYSTEMS.dnd.stats.map(k => stats[k] | 0);
+    const errs = []; let used = 0; const pool = method === 'buy' ? 27 : 0;
+    if (method === 'buy') {
+      if (v.some(x => !(x in DND_BUY_COST))) errs.push('buy_range');
+      used = v.reduce((a, x) => a + (DND_BUY_COST[x] === undefined ? 9 : DND_BUY_COST[x]), 0);
+      if (used > pool) errs.push('over');
+    } else if (!sameSet(v, method === 'array' ? DND_ARRAY : (rolls || []))) errs.push('assign');
+    return { errs, used, pool };
+  }
+  // Delta Green: gewürfelte Werte frei zuweisen oder 72 Punkte verteilen (je 3–18)
+  function dgGenCheck(method, stats, rolls) {
+    const v = SYSTEMS.dg.stats.map(k => stats[k] | 0);
+    const errs = []; const used = v.reduce((a, x) => a + x, 0);
+    if (method === 'buy') {
+      if (v.some(x => x < 3 || x > 18)) errs.push('range');
+      if (used > 72) errs.push('over');
+    } else if (!sameSet(v, rolls || [])) errs.push('assign');
+    return { errs, used, pool: method === 'buy' ? 72 : 0 };
+  }
+  // Blade Runner: Attribute ab C, Fertigkeiten ab D; Steigerungen nach Dienstjahren (eine Stufe je Steigerung)
+  function brGenCheck(occ, years, replicant, stats, skills) {
+    const y = BR_YEARS.find(x => x[0] === years) || BR_YEARS[1];
+    const st = d => DIE_STEPS.indexOf(d);
+    const errs = []; let up = 0, down = 0, upOther = 0;
+    for (const k of SYSTEMS.br.stats) {
+      const n = st(stats[k]);
+      if (n < 1 || n > 4) { errs.push('attr_range'); continue; }
+      if (n < 2) down++; else { up += n - 2; if (k === 'INT' || k === 'EMP') upOther += n - 2; }
+    }
+    if (down > 1) errs.push('attr_down');
+    const aPool = y[3] + (replicant ? 1 : 0) + Math.min(1, down);
+    if (up > aPool) errs.push('attr_over');
+    if ((stats[occ.key] | 0) < 10) errs.push('key_attr');
+    // die zusätzliche Steigerung eines Replikanten muss auf Stärke oder Geschicklichkeit gehen
+    if (replicant && upOther > aPool - 1) errs.push('rep_attr');
+    let sUp = 0;
+    for (const [id] of BR_SKILLS) { const n = st(skills[id] || 6); if (n < 1 || n > 4) { errs.push('skill_range'); continue; } sUp += n - 1; }
+    if (sUp > y[4]) errs.push('skill_over');
+    if (occ.keySkills.some(id => (skills[id] || 6) < 8)) errs.push('key_skill');
+    return { errs: [...new Set(errs)], attr: { used: up, pool: aPool }, skill: { used: sUp, pool: y[4] } };
+  }
+  // Cyberpunk 2020: Charakterpunkte (zufällig 9W10 oder cineastisch), 40 Karrierepunkte, Freizeitpunkte = REF + INT
+  const CP_CINEMATIC = [['average', 50], ['minorsup', 60], ['majorsup', 70], ['minorhero', 75], ['majorhero', 80]];
+  function cpGenCheck(occ, stats, skills, statPool) {
+    const errs = [];
+    const sv = CP_STATS.map(k => stats[k] | 0);
+    if (sv.some(x => x < 2 || x > 10)) errs.push('stat_range');
+    const sUsed = sv.reduce((a, x) => a + x, 0);
+    if (statPool && sUsed > statPool) errs.push('stat_over');
+    const car = occ.career; let cUsed = 0, pUsed = 0;
+    for (const [id, , , , , role] of CP_SKILLS) {
+      const v = skills[id] | 0; if (!v) continue;
+      if (v < 0 || v > 10) errs.push('skill_max');
+      if (car.includes(id)) cUsed += v;
+      else { if (role) errs.push('foreign_special'); pUsed += v; }
+    }
+    const pPool = (stats.REF | 0) + (stats.INT | 0);
+    if (cUsed > 40) errs.push('career_over');
+    if (pUsed > pPool) errs.push('pickup_over');
+    return { errs: [...new Set(errs)], stat: { used: sUsed, pool: statPool || 0 }, career: { used: cUsed, pool: 40 }, pickup: { used: pUsed, pool: pPool } };
+  }
+  /** Gleichmäßige Verteilung von Charakterpunkten (2–10), Rest auf die Hauptattribute der Rolle */
+  function cpSpreadPoints(occ, pool) {
+    const order = occ.key.concat(CP_STATS.filter(k => !occ.key.includes(k)));
+    const s = {}; for (const k of CP_STATS) s[k] = 2;
+    let left = Math.max(0, pool - 18);
+    // erst alle auf 5, dann die Hauptattribute bis 10, Rest gleichmäßig
+    for (const [ks, cap] of [[order, 5], [occ.key, 10], [order, 10]]) for (let i = 0; left > 0 && !ks.every(x => s[x] >= cap); i++) { const k = ks[i % ks.length]; if (s[k] < cap) { s[k]++; left--; } }
+    return s;
+  }
+  // DSA (Erfahrungsgrad Erfahren): 1100 AP, Eigenschaften 8–14 und Summe ≤ 100, Fertigkeiten ≤ 10, Kampftechniken ≤ 12
+  const DSA_EXP = { ap: 1100, attr: 14, sum: 100, skill: 10, kt: 12, spell: 10 };
+  const DSA_SPECIES_AP = { human: 0, elf: 18, halfelf: 0, dwarf: 61 };
+  function dsaRaiseCost(skt, from, to) { let c = 0; for (let v = from + 1; v <= to; v++) c += dsaCost(skt, v); return c; }
+  function dsaGenCheck(ch) {
+    const errs = []; const base = ch.baseStats || ch.stats;
+    const bv = DSA_STATS.map(k => base[k] | 0);
+    if (bv.some(x => x < 8 || x > DSA_EXP.attr)) errs.push('attr_range');
+    const sum = bv.reduce((a, x) => a + x, 0);
+    if (sum > DSA_EXP.sum) errs.push('attr_sum');
+    const parts = { species: DSA_SPECIES_AP[ch.species] || 0, stats: bv.reduce((a, x) => a + dsaRaiseCost('E', 8, x), 0), skills: 0, kt: 0, spells: 0 };
+    for (const [id, , , , attrs, skt] of DSA_SKILLS) { if (!attrs) continue; const v = ch.skills[id] | 0; if (v > DSA_EXP.skill) errs.push('skill_max'); parts.skills += dsaRaiseCost(skt, 0, v); }
+    for (const [id, , , , skt] of DSA_KT) { const v = ch.kt[id] || 6; if (v > DSA_EXP.kt || v < 6) errs.push('kt_range'); parts.kt += dsaRaiseCost(skt, 6, Math.max(6, v)); }
+    for (const [id, v] of Object.entries(ch.spellFw || {})) {
+      const d = DSA_SPELLS.find(x => x[0] === id); if (!d) continue;
+      if (v > DSA_EXP.spell) errs.push('spell_max');
+      parts.spells += dsaCost(d[6], 1) + dsaRaiseCost(d[6], 0, v | 0); // Aktivierung + Steigerung
+    }
+    const used = Object.values(parts).reduce((a, x) => a + x, 0);
+    if (used > DSA_EXP.ap) errs.push('ap_over');
+    return { errs: [...new Set(errs)], used, pool: DSA_EXP.ap, sum, parts };
+  }
+
   const api = {
     SYSTEMS, system, createCharacter, rollStats, baseSkills, derive, resolve, skillLabel,
     check, spendLuck, spendWillpower, opposed, sanityCheck, parseLoss, damage, heal, gainSanity, gainMythos, improve,
@@ -4693,6 +4808,7 @@
     dgReactions,
     dsaRaise, dsaCost, dsaRegen, dsaAwardAP, dsaCast, dsaMax, dsaArmor, dsaPain, dsaStabilize, dsaMigrate, dsaAT, dsaPA, dsaFK, dsaLeit, dsaStatePenalty, spendQuality, DSA_KT, DSA_SPECIES, DSA_SPELLS, DSA_CULTURE,
     cocAgeStats, cocAgeMove, cocAutoAlloc, cocAllocCheck, occPoints, occSkillList, occFreeSlots, cocOcc, cocReactions, cocExtremeDamage, recovery, reportRecovery, SOCIAL, COC_LEGACY_OCC,
+    DND_ARRAY, DND_BUY_COST, dndGenCheck, cpAutoSkills, dgGenCheck, brGenCheck, cpGenCheck, cpSpreadPoints, CP_CINEMATIC, CP_STATS, dsaGenCheck, dsaRaiseCost, dsaBaseStats, dsaSpeciesApply, dsaPrio, DSA_EXP, DSA_SPECIES_AP, DSA_STATS,
     ITEM_TYPES, normItem, migrateInventory, findItem, addItem, removeItem, updateItem, weaponFor, defenseBonus, weaponDamage, itemText, inventoryText, isCaster, spellsOf, spellName, slotState, castSpell, learnSpell, restSpells,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

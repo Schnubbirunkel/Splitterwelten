@@ -686,3 +686,43 @@ test('D&D nach den Basic Rules: Völker, Hintergründe, Klassen, Rüstung, Zaube
   R.derive(old);
   assert.ok(old.inventory.some(x => x.name === 'Kettenpanzer')); assert.equal(old.ac, 16 + 2 + 1);
 });
+
+test('Eigene Werteverteilung nach den Regelwerken (D&D, DG, BR, CP, DSA)', () => {
+  // D&D: Punktekauf 27, Standardwerte, gewürfelte Werte
+  assert.deepEqual(R.dndGenCheck('buy', { STR: 15, DEX: 15, CON: 15, INT: 8, WIS: 8, CHA: 8 }).errs, []);
+  assert.deepEqual(R.dndGenCheck('buy', { STR: 15, DEX: 15, CON: 15, INT: 9, WIS: 8, CHA: 8 }).errs, ['over']);
+  assert.deepEqual(R.dndGenCheck('buy', { STR: 16, DEX: 8, CON: 8, INT: 8, WIS: 8, CHA: 8 }).errs, ['buy_range']);
+  assert.deepEqual(R.dndGenCheck('array', { STR: 8, DEX: 15, CON: 14, INT: 13, WIS: 12, CHA: 10 }).errs, []);
+  assert.deepEqual(R.dndGenCheck('array', { STR: 15, DEX: 15, CON: 14, INT: 13, WIS: 12, CHA: 10 }).errs, ['assign']);
+  const fi = R.createCharacter('dnd', { occupation: 'fighter', race: 'human', stats: { STR: 15, DEX: 14, CON: 13, INT: 12, WIS: 10, CHA: 8 } });
+  assert.equal(fi.stats.STR, 16); assert.equal(fi.stats.CHA, 9);
+  // Delta Green: 72 Punkte, je 3–18
+  assert.deepEqual(R.dgGenCheck('buy', { STR: 18, CON: 18, DEX: 18, INT: 6, POW: 6, CHA: 6 }).errs, []);
+  assert.deepEqual(R.dgGenCheck('buy', { STR: 18, CON: 18, DEX: 18, INT: 18, POW: 2, CHA: 3 }).errs, ['range', 'over']);
+  // Blade Runner: Erfahren = 3 Attribut- und 10 Fertigkeitssteigerungen, eine extra durch Absenken auf D
+  const occ = R.system('br').occupations.find(o => o.id === 'analyst');
+  const sk = {}; for (const [id] of R.system('br').skills) sk[id] = 6;
+  for (const id of occ.keySkills) sk[id] = 8;
+  sk.firearms = 12; sk.insight = 10; sk.stealth = 10; // 3 + 3 + 2 + 2 = 10
+  assert.deepEqual(R.brGenCheck(occ, 'seasoned', false, { STR: 8, AGI: 8, INT: 12, EMP: 10 }, sk).errs, []);
+  assert.deepEqual(R.brGenCheck(occ, 'seasoned', false, { STR: 6, AGI: 10, INT: 12, EMP: 10 }, sk).errs, []);
+  assert.deepEqual(R.brGenCheck(occ, 'seasoned', false, { STR: 6, AGI: 6, INT: 12, EMP: 12 }, sk).errs, ['attr_down']);
+  assert.deepEqual(R.brGenCheck(occ, 'seasoned', false, { STR: 10, AGI: 10, INT: 8, EMP: 10 }, sk).errs, ['key_attr']);
+  assert.deepEqual(R.brGenCheck(occ, 'seasoned', true, { STR: 8, AGI: 8, INT: 12, EMP: 12 }, sk).errs, ['rep_attr']);
+  assert.deepEqual(R.brGenCheck(occ, 'seasoned', false, { STR: 8, AGI: 8, INT: 12, EMP: 10 }, Object.assign({}, sk, { tech: 6, stamina: 12 })).errs, ['skill_over', 'key_skill']);
+  // Cyberpunk 2020: Charakterpunkte, 40 Karrierepunkte, Freizeit = REF + INT
+  const solo = R.system('cp').occupations.find(o => o.id === 'solo');
+  const st = R.cpSpreadPoints(solo, 60); assert.equal(Object.values(st).reduce((a, b) => a + b, 0), 60);
+  const csk = R.cpAutoSkills(solo, st); const c = R.cpGenCheck(solo, st, csk, 60);
+  assert.deepEqual(c.errs, []); assert.equal(c.career.used, 40); assert.equal(c.pickup.pool, st.REF + st.INT);
+  assert.ok(R.cpGenCheck(solo, st, Object.assign({}, csk, { netrun: 0, authority: 2 }), 60).errs.includes('foreign_special'));
+  assert.ok(R.cpGenCheck(solo, Object.assign({}, st, { LUCK: 11 }), csk, 60).errs.includes('stat_range'));
+  // DSA Erfahren: 1100 AP, Eigenschaften ≤ 14 und Summe ≤ 100, Rest bleibt als freie AP
+  const base = { MU: 14, KL: 14, IN: 14, CH: 14, FF: 12, GE: 12, KO: 10, KK: 10 };
+  const h = R.createCharacter('dsa', { occupation: 'warrior', species: 'human', baseStats: base, anyStat: 'KK' });
+  assert.equal(h.stats.KK, 11); assert.equal(h.stats.MU, 14);
+  const dc = R.dsaGenCheck(h); assert.deepEqual(dc.errs, []); assert.equal(dc.parts.stats, 540); assert.equal(h.advp.total, 1100 - dc.used);
+  assert.equal(R.dsaRaiseCost('C', 7, 9), 6); assert.equal(R.dsaRaiseCost('E', 14, 15), 30);
+  const h2 = R.createCharacter('dsa', { occupation: 'warrior', baseStats: Object.assign({}, base, { KK: 15 }) });
+  assert.ok(R.dsaGenCheck(h2).errs.includes('attr_range')); assert.ok(R.dsaGenCheck(h2).errs.includes('attr_sum'));
+});
