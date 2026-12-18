@@ -246,7 +246,9 @@ route('POST', '/api/auth/register', { auth: false }, async (req, res, body) => {
     if (REGISTRATION === 'closed') return fail(res, 403, 'registration_closed');
     if (REGISTRATION === 'invite') {
       const code = String(body.invite || '');
-      const ok = INVITE_CODE && code.length === INVITE_CODE.length && crypto.timingSafeEqual(Buffer.from(code), Buffer.from(INVITE_CODE));
+      // Ein gültiger Einladungslink zu einer Kampagne reicht ebenfalls zum Registrieren
+      const campaignInvite = code.length >= 12 && !!db.prepare('SELECT 1 FROM campaign_invites WHERE token = ?').get(code);
+      const ok = campaignInvite || (INVITE_CODE && code.length === INVITE_CODE.length && crypto.timingSafeEqual(Buffer.from(code), Buffer.from(INVITE_CODE)));
       if (!ok) { noteAttempt('reg:' + ip); return fail(res, 403, 'bad_invite'); }
     }
   }
@@ -387,9 +389,29 @@ route('PUT', '/api/settings', {}, (req, res, body, user) => {
 // ----- Kampagnen
 const newId = () => crypto.randomBytes(9).toString('base64url');
 
+const SYSTEMS = ['coc', 'dg', 'dsa', 'dnd', 'br'];
+const MAX_MEMBERS = 7;
+
+/** Zugriff auf eine Kampagne: 'owner', 'member' oder null */
+function campaignAccess(id, user) {
+  const r = db.prepare('SELECT user_id FROM campaigns WHERE id = ?').get(id);
+  if (!r) return null;
+  if (r.user_id === user.id) return 'owner';
+  return db.prepare('SELECT 1 FROM campaign_members WHERE campaign_id = ? AND user_id = ?').get(id, user.id) ? 'member' : null;
+}
+function campaignPeople(id) {
+  const owner = db.prepare('SELECT u.id, u.username FROM campaigns c JOIN users u ON u.id = c.user_id WHERE c.id = ?').get(id);
+  const members = db.prepare('SELECT u.id, u.username FROM campaign_members m JOIN users u ON u.id = m.user_id WHERE m.campaign_id = ? ORDER BY m.joined_at').all(id);
+  return { owner: owner ? { id: owner.id, username: owner.username } : null, members: members.map(m => ({ id: m.id, username: m.username })) };
+}
+
 route('GET', '/api/campaigns', {}, (req, res, body, user) => {
-  const rows = db.prepare('SELECT id, title, system, version, created_at, updated_at, length(data) size FROM campaigns WHERE user_id = ? ORDER BY updated_at DESC').all(user.id);
-  send(res, 200, { campaigns: rows.map(r => ({ id: r.id, title: r.title, system: r.system, version: r.version, createdAt: r.created_at, updatedAt: r.updated_at, size: r.size })) });
+  const rows = db.prepare(`SELECT c.id, c.title, c.system, c.version, c.created_at, c.updated_at, length(c.data) size, c.user_id, u.username owner,
+      (SELECT COUNT(*) FROM campaign_members m WHERE m.campaign_id = c.id) members
+    FROM campaigns c JOIN users u ON u.id = c.user_id
+    WHERE c.user_id = ? OR c.id IN (SELECT campaign_id FROM campaign_members WHERE user_id = ?)
+    ORDER BY c.updated_at DESC`).all(user.id, user.id);
+  send(res, 200, { campaigns: rows.map(r => ({ id: r.id, title: r.title, system: r.system, version: r.version, createdAt: r.created_at, updatedAt: r.updated_at, size: r.size, shared: r.user_id !== user.id, owner: r.owner, members: r.members })) });
 });
 
 route('POST', '/api/campaigns', {}, (req, res, body, user) => {
@@ -398,32 +420,128 @@ route('POST', '/api/campaigns', {}, (req, res, body, user) => {
   if (count >= 200) return fail(res, 400, 'too_many_campaigns');
   const id = newId();
   const title = String(body.title || 'Unbenannt').slice(0, 120);
-  const system = ['coc', 'dg'].includes(body.system) ? body.system : 'coc';
+  const system = SYSTEMS.includes(body.system) ? body.system : 'coc';
   db.prepare('INSERT INTO campaigns (id, user_id, title, system, data, version, created_at, updated_at) VALUES (?,?,?,?,?,1,?,?)')
     .run(id, user.id, title, system, JSON.stringify(body.data), now(), now());
   send(res, 201, { id, version: 1 });
 });
 
 route('GET', '/api/campaigns/:id', {}, (req, res, body, user, p) => {
-  const r = db.prepare('SELECT * FROM campaigns WHERE id = ? AND user_id = ?').get(p.id, user.id);
-  if (!r) return fail(res, 404, 'not_found');
-  send(res, 200, { id: r.id, title: r.title, system: r.system, version: r.version, updatedAt: r.updated_at, data: JSON.parse(r.data) });
+  const role = campaignAccess(p.id, user);
+  if (!role) return fail(res, 404, 'not_found');
+  const r = db.prepare('SELECT * FROM campaigns WHERE id = ?').get(p.id);
+  const people = campaignPeople(p.id);
+  const inv = role === 'owner' ? db.prepare('SELECT token FROM campaign_invites WHERE campaign_id = ?').get(p.id) : null;
+  send(res, 200, { id: r.id, title: r.title, system: r.system, version: r.version, updatedAt: r.updated_at, data: JSON.parse(r.data), role, owner: people.owner, members: people.members, invite: inv ? inv.token : null, online: online(p.id) });
 });
 
 route('PUT', '/api/campaigns/:id', {}, (req, res, body, user, p) => {
-  const r = db.prepare('SELECT version FROM campaigns WHERE id = ? AND user_id = ?').get(p.id, user.id);
-  if (!r) return fail(res, 404, 'not_found');
+  if (!campaignAccess(p.id, user)) return fail(res, 404, 'not_found');
+  const r = db.prepare('SELECT version FROM campaigns WHERE id = ?').get(p.id);
   if (!body.force && (body.version | 0) !== r.version) return fail(res, 409, 'version_conflict', { version: r.version });
   if (!body.data || typeof body.data !== 'object') return fail(res, 400, 'bad_data');
   const v = r.version + 1;
   db.prepare('UPDATE campaigns SET data = ?, title = COALESCE(?, title), version = ?, updated_at = ? WHERE id = ?')
     .run(JSON.stringify(body.data), body.title ? String(body.title).slice(0, 120) : null, v, now(), p.id);
+  broadcast(p.id, 'update', { version: v, by: user.id });
   send(res, 200, { version: v });
 });
 
 route('DELETE', '/api/campaigns/:id', {}, (req, res, body, user, p) => {
-  const r = db.prepare('DELETE FROM campaigns WHERE id = ? AND user_id = ?').run(p.id, user.id);
-  if (!r.changes) return fail(res, 404, 'not_found');
+  const role = campaignAccess(p.id, user);
+  if (!role) return fail(res, 404, 'not_found');
+  if (role === 'member') {
+    // Mitspieler verlassen die Kampagne nur, sie wird nicht gelöscht
+    db.prepare('DELETE FROM campaign_members WHERE campaign_id = ? AND user_id = ?').run(p.id, user.id);
+    broadcast(p.id, 'members', campaignPeople(p.id));
+    return send(res, 200, { ok: true, left: true });
+  }
+  db.prepare('DELETE FROM campaigns WHERE id = ? AND user_id = ?').run(p.id, user.id);
+  broadcast(p.id, 'deleted', {});
+  send(res, 200, { ok: true });
+});
+
+// ----- Mehrspieler: Einladungen, Live-Ereignisse, Sperre für den Spielleiter-Zug
+route('POST', '/api/campaigns/:id/invite', {}, (req, res, body, user, p) => {
+  if (campaignAccess(p.id, user) !== 'owner') return fail(res, 403, 'forbidden');
+  let inv = db.prepare('SELECT token FROM campaign_invites WHERE campaign_id = ?').get(p.id);
+  if (!inv || body.renew) {
+    const token = crypto.randomBytes(12).toString('base64url');
+    db.prepare('INSERT INTO campaign_invites (token, campaign_id, created_at) VALUES (?,?,?) ON CONFLICT(campaign_id) DO UPDATE SET token = excluded.token, created_at = excluded.created_at').run(token, p.id, now());
+    inv = { token };
+  }
+  send(res, 200, { token: inv.token });
+});
+route('DELETE', '/api/campaigns/:id/invite', {}, (req, res, body, user, p) => {
+  if (campaignAccess(p.id, user) !== 'owner') return fail(res, 403, 'forbidden');
+  db.prepare('DELETE FROM campaign_invites WHERE campaign_id = ?').run(p.id);
+  send(res, 200, { ok: true });
+});
+route('DELETE', '/api/campaigns/:id/members/:uid', {}, (req, res, body, user, p) => {
+  if (campaignAccess(p.id, user) !== 'owner') return fail(res, 403, 'forbidden');
+  db.prepare('DELETE FROM campaign_members WHERE campaign_id = ? AND user_id = ?').run(p.id, +p.uid);
+  broadcast(p.id, 'members', campaignPeople(p.id));
+  send(res, 200, { ok: true });
+});
+
+function inviteInfo(token) {
+  return db.prepare('SELECT c.id, c.title, c.system, c.user_id, u.username owner FROM campaign_invites i JOIN campaigns c ON c.id = i.campaign_id JOIN users u ON u.id = c.user_id WHERE i.token = ?').get(token);
+}
+route('GET', '/api/join/:token', {}, (req, res, body, user, p) => {
+  const c = inviteInfo(p.token);
+  if (!c) return fail(res, 404, 'invite_invalid');
+  send(res, 200, { id: c.id, title: c.title, system: c.system, owner: c.owner, role: campaignAccess(c.id, user) });
+});
+route('POST', '/api/join/:token', {}, (req, res, body, user, p) => {
+  const c = inviteInfo(p.token);
+  if (!c) return fail(res, 404, 'invite_invalid');
+  if (!campaignAccess(c.id, user)) {
+    const n = db.prepare('SELECT COUNT(*) n FROM campaign_members WHERE campaign_id = ?').get(c.id).n;
+    if (n >= MAX_MEMBERS) return fail(res, 400, 'party_full');
+    db.prepare('INSERT OR IGNORE INTO campaign_members (campaign_id, user_id, joined_at) VALUES (?,?,?)').run(c.id, user.id, now());
+    broadcast(c.id, 'members', campaignPeople(c.id));
+  }
+  send(res, 200, { id: c.id });
+});
+
+// Server-Sent Events je Kampagne
+const streams = new Map(); // campaignId -> Set<{res, userId}>
+function online(id) { return [...new Set([...(streams.get(id) || [])].map(s => s.userId))]; }
+function broadcast(id, event, data, exceptUser) {
+  const set = streams.get(id); if (!set) return;
+  const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const s of set) if (s.userId !== exceptUser) { try { s.res.write(msg); } catch (e) { /* geschlossen */ } }
+}
+route('GET', '/api/campaigns/:id/events', {}, (req, res, body, user, p) => {
+  if (!campaignAccess(p.id, user)) return fail(res, 404, 'not_found');
+  res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' });
+  res.write('retry: 4000\n\n');
+  const entry = { res, userId: user.id };
+  if (!streams.has(p.id)) streams.set(p.id, new Set());
+  streams.get(p.id).add(entry);
+  broadcast(p.id, 'presence', { online: online(p.id) });
+  const ping = setInterval(() => { try { res.write(': ping\n\n'); } catch (e) { /* */ } }, 25000);
+  req.on('close', () => {
+    clearInterval(ping);
+    const set = streams.get(p.id); if (set) { set.delete(entry); if (!set.size) streams.delete(p.id); }
+    broadcast(p.id, 'presence', { online: online(p.id) });
+  });
+});
+// Live-Text der Erzählung an die anderen Spieler weiterreichen (wird nicht gespeichert)
+route('POST', '/api/campaigns/:id/live', {}, (req, res, body, user, p) => {
+  if (!campaignAccess(p.id, user)) return fail(res, 404, 'not_found');
+  broadcast(p.id, 'stream', { by: user.id, text: String(body.text || '').slice(0, 20000), done: !!body.done }, user.id);
+  send(res, 200, { ok: true });
+});
+// Nur ein Gerät darf gleichzeitig den Spielleiter-Zug ausführen
+const turnLocks = new Map(); // campaignId -> { userId, until }
+route('POST', '/api/campaigns/:id/lock', {}, (req, res, body, user, p) => {
+  if (!campaignAccess(p.id, user)) return fail(res, 404, 'not_found');
+  const l = turnLocks.get(p.id);
+  const free = !l || l.until < now() || l.userId === user.id;
+  if (body.release) { if (l && l.userId === user.id) turnLocks.delete(p.id); return send(res, 200, { ok: true }); }
+  if (!free) return send(res, 200, { ok: false, by: l.userId });
+  turnLocks.set(p.id, { userId: user.id, until: now() + 4 * 60e3 });
   send(res, 200, { ok: true });
 });
 
@@ -467,13 +585,18 @@ route('GET', '/api/llm/models', {}, async (req, res, body, user) => {
 });
 
 route('POST', '/api/llm/chat', {}, async (req, res, body, user) => {
-  const cfg = effectiveLlm(user);
+  let llmUser = user;
+  if (body.campaignId && campaignAccess(String(body.campaignId), user) === 'member') {
+    const o = db.prepare('SELECT u.id, u.username, u.is_admin FROM campaigns c JOIN users u ON u.id = c.user_id WHERE c.id = ?').get(String(body.campaignId));
+    if (o) llmUser = { id: o.id, username: o.username, isAdmin: !!o.is_admin };
+  }
+  const cfg = effectiveLlm(llmUser);
   if (cfg.source === 'none' || !cfg.baseUrl) return fail(res, 400, 'no_llm');
   if (!cfg.model) return fail(res, 400, 'no_model');
-  const bad = await checkTarget(cfg.baseUrl, user, cfg.trusted);
+  const bad = await checkTarget(cfg.baseUrl, llmUser, cfg.trusted);
   if (bad) return fail(res, 400, bad);
-  if (limited('llm:' + user.id, 60, 60e3)) return fail(res, 429, 'rate_limited');
-  noteAttempt('llm:' + user.id);
+  if (limited('llm:' + llmUser.id, 60, 60e3)) return fail(res, 429, 'rate_limited');
+  noteAttempt('llm:' + llmUser.id);
 
   const messages = Array.isArray(body.messages) ? body.messages.filter(m => m && typeof m.content === 'string' && ['system', 'user', 'assistant'].includes(m.role)).map(m => ({ role: m.role, content: m.content })) : [];
   if (!messages.length) return fail(res, 400, 'no_messages');

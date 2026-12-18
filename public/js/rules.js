@@ -247,7 +247,7 @@
 
   function dndSkillValue(ch, id) {
     const s = DND_SKILLS.find(x => x[0] === id); if (!s) return 0;
-    const occ = DND_OCCUPATIONS.find(o => o.id === ch.occupation) || DND_OCCUPATIONS[0];
+    const occ = occOf(ch) || DND_OCCUPATIONS[0];
     const prof = (ch.prof || {})[id] ? profBonus(ch.level) : 0;
     // Nahkampf mit Finesse-Waffen: der bessere Wert aus STR und DEX zählt
     if (id === 'attack_melee') return Math.max(abilityMod(ch.stats.STR), abilityMod(ch.stats.DEX)) + prof;
@@ -264,11 +264,12 @@
       if (ch.ap) ch.ap.max = Math.max(ch.ap.max || 0, ch.ap.base || 0);
       ch.skills.dodge = Math.max(ch.skills.dodge || 0, Math.ceil(s.GE / 2));
     } else {
-      const occ = DND_OCCUPATIONS.find(o => o.id === ch.occupation) || DND_OCCUPATIONS[0];
+      const occ = occOf(ch) || DND_OCCUPATIONS[0];
       ch.level = ch.level || 1;
       const con = abilityMod(s.CON);
       ch.hp.max = Math.max(1, occ.hd + con + (ch.level - 1) * (Math.floor(occ.hd / 2) + 1 + con));
-      ch.ac = ch.acOverride || (occ.ac + (occ.id === 'rogue' || occ.id === 'ranger' || occ.id === 'wizard' || occ.id === 'bard' ? Math.min(abilityMod(s.DEX), 3) : 0));
+      const dexAc = occ.custom ? occ.dexAc : (occ.id === 'rogue' || occ.id === 'ranger' || occ.id === 'wizard' || occ.id === 'bard');
+      ch.ac = ch.acOverride || (occ.ac + (dexAc ? Math.min(abilityMod(s.DEX), 3) : 0));
       ch.fate = ch.fate || { cur: 1, max: 1 };
       for (const [id] of DND_SKILLS) ch.skills[id] = dndSkillValue(ch, id);
     }
@@ -290,10 +291,71 @@
     return s;
   }
 
+  /** Beruf/Klasse eines Charakters, auch selbst beschriebene (ch.customOcc) */
+  function occOf(ch) {
+    if (ch && ch.customOcc && ch.occupation === 'custom') return ch.customOcc;
+    const sys = system(ch.system);
+    return sys.occupations.find(o => o.id === ch.occupation) || null;
+  }
+
+  /**
+   * Selbst beschriebene Klasse (von der KI vorgeschlagen) in gültige, ausgewogene Spielwerte übersetzen.
+   * raw: { name, description, features, attr, ap, bonus, hd, ac, dexAc, cast, prio, saves, skills, equipment }
+   */
+  function customOccupation(sysId, raw) {
+    raw = raw || {};
+    const sys = system(sysId);
+    const name = String(raw.name || raw.title || 'Eigene Klasse').replace(/[<>]/g, '').trim().slice(0, 40) || 'Eigene Klasse';
+    const occ = { id: 'custom', custom: true, de: name, en: name, description: String(raw.description || '').slice(0, 400), features: String(raw.features || '').slice(0, 400) };
+    const skillIds = sys.skills.map(x => x[0]);
+    const findSkill = k => {
+      const n = norm(k); const hit = sys.skills.find(([id, en, de]) => norm(id) === n || norm(en) === n || norm(de) === n);
+      if (hit) return hit[0];
+      const ref = fantasyResolve({ system: sysId, skills: {}, stats: {}, prof: {} }, String(k), 'de');
+      return ref && ref.kind === 'skill' ? ref.id : null;
+    };
+    const findStat = k => { const n = norm(k); return sys.stats.find(st => norm(st) === n || (FANTASY_STAT_ALIASES[st] || []).includes(n) || norm(sys.statNames.de[st]) === n || norm(sys.statNames.en[st]) === n) || null; };
+    occ.equipment = (Array.isArray(raw.equipment) ? raw.equipment : []).map(x => String(x).slice(0, 60)).filter(Boolean).slice(0, 6);
+    if (sysId === 'dsa') {
+      // höchstens 4 Eigenschaftspunkte, je Eigenschaft max. 2
+      occ.attr = {}; let pts = 0;
+      for (const [k, v] of Object.entries(raw.attr || {})) {
+        const st = findStat(k); const n = Math.max(0, Math.min(2, parseInt(v, 10) || 0));
+        if (st && n && pts < 4) { const add = Math.min(n, 4 - pts); occ.attr[st] = (occ.attr[st] || 0) + add; pts += add; }
+      }
+      const apKind = String((raw.ap && (raw.ap.kind || raw.ap)) || '').toLowerCase();
+      occ.ap = /asp|astral|mag/.test(apKind) ? { kind: 'asp', max: 30 } : /kap|karma|lit|gott|div/.test(apKind) ? { kind: 'kap', max: 20 } : null;
+      // Talentboni: je Talent 1–10, zusammen höchstens 50
+      occ.bonus = {}; let sum = 0;
+      const entries = Object.entries(raw.bonus || raw.skills || {}).map(([k, v]) => [findSkill(k), Math.max(1, Math.min(10, parseInt(v, 10) || 0))]).filter(([k]) => k).sort((a, b) => b[1] - a[1]);
+      for (const [k, v] of entries) { if (sum >= 50) break; const add = Math.min(v, 50 - sum); occ.bonus[k] = (occ.bonus[k] || 0) + add; sum += add; }
+      if (occ.ap && occ.ap.kind === 'asp' && !occ.bonus.spellcasting) occ.bonus.spellcasting = 6;
+      if (occ.ap && occ.ap.kind === 'kap' && !occ.bonus.liturgy) occ.bonus.liturgy = 6;
+      if (!occ.bonus.attack && !occ.bonus.ranged) occ.bonus.attack = 2;
+    } else if (sysId === 'dnd') {
+      const hd = parseInt(raw.hd || raw.hitDie, 10);
+      occ.hd = [6, 8, 10, 12].includes(hd) ? hd : 8;
+      occ.ac = Math.max(10, Math.min(18, parseInt(raw.ac, 10) || 13));
+      occ.dexAc = raw.dexAc !== undefined ? !!raw.dexAc : occ.ac <= 15;
+      const cast = findStat(raw.cast || raw.spellcasting || '');
+      occ.cast = cast && ['INT', 'WIS', 'CHA'].includes(cast) ? cast : null;
+      const prio = (Array.isArray(raw.prio) ? raw.prio : []).map(findStat).filter(Boolean);
+      occ.prio = [...new Set(prio.concat(sys.stats))].slice(0, 6);
+      const saves = (Array.isArray(raw.saves) ? raw.saves : []).map(findStat).filter(Boolean).slice(0, 2);
+      while (saves.length < 2) { const next = occ.prio.find(x => !saves.includes(x)); saves.push(next); }
+      const skills = (Array.isArray(raw.skills) ? raw.skills : Object.keys(raw.skills || {})).map(findSkill).filter(k => k && !k.startsWith('save_') && !k.includes('attack')).slice(0, 5);
+      const attacks = ['attack_melee'];
+      if (raw.ranged !== false) attacks.push('attack_ranged');
+      if (occ.cast) attacks.push('spell_attack');
+      occ.prof = [...new Set(saves.map(x => 'save_' + x.toLowerCase()).concat(skills, attacks))].filter(k => skillIds.includes(k));
+    }
+    return occ;
+  }
+
   function fantasyCreate(sysId, opts) {
     if (sysId === 'br') return brCreate(opts);
     const sys = system(sysId);
-    const occ = sys.occupations.find(o => o.id === opts.occupation) || sys.occupations[0];
+    const occ = (opts.occupation === 'custom' && opts.customOcc) || sys.occupations.find(o => o.id === opts.occupation) || sys.occupations[0];
     let stats = opts.stats ? Object.assign({}, opts.stats) : opts.rawStats ? Object.assign({}, opts.rawStats) : fantasyRollStats(sysId);
     if (sysId === 'dnd' && !opts.stats) {
       // beste Werte auf die wichtigsten Eigenschaften der Klasse legen
@@ -302,8 +364,9 @@
     }
     const ch = {
       system: sysId, name: opts.name || '', occupation: occ.id, age: opts.age || 25,
-      stats, skills: {}, hp: { cur: 0, max: 0 }, marks: {}, conditions: [], inventory: [], notes: '',
+      stats, skills: {}, hp: { cur: 0, max: 0 }, marks: {}, conditions: [], inventory: (occ.equipment || []).slice(), notes: '',
     };
+    if (occ.custom) ch.customOcc = JSON.parse(JSON.stringify(occ));
     if (sysId === 'dsa') {
       const base = Object.assign({}, stats);
       // Professions-Boni auf die Eigenschaften (nur beim Erschaffen, max. 16)
@@ -567,8 +630,9 @@
   function fantasySummary(ch, lang) {
     if (ch.system === 'br') return brSummary(ch, lang);
     const sys = system(ch.system); const de = lang !== 'en';
-    const occ = sys.occupations.find(o => o.id === ch.occupation);
+    const occ = occOf(ch);
     const lines = [`Name: ${ch.name || '?'} – ${occ ? occ[de ? 'de' : 'en'] : ch.occupation}${ch.system === 'dnd' ? ', ' + (de ? 'Stufe ' : 'level ') + ch.level : ''}, ${ch.age}`];
+    if (occ && occ.custom && (occ.description || occ.features)) lines.push(`${de ? 'Eigene Klasse' : 'Custom class'}: ${[occ.description, occ.features].filter(Boolean).join(' ')}`);
     if (ch.system === 'dsa') {
       lines.push(`${de ? 'Eigenschaften' : 'Attributes'}: ${sys.stats.map(k => `${k} ${ch.stats[k]}`).join(', ')}`);
       lines.push(`LeP ${ch.hp.cur}/${ch.hp.max}${ch.ap ? `, ${ch.ap.kind === 'asp' ? 'AsP' : 'KaP'} ${ch.ap.cur}/${ch.ap.max}` : ''}, ${de ? 'Schicksalspunkte' : 'Fate points'} ${ch.fate.cur}/${ch.fate.max}`);
@@ -1381,6 +1445,7 @@
     reportCheck, reportSanity, reportDamage, summary, levelText, diffText, effectText,
     cocLevel, dgLevel,
     isFantasy, targetText, spendReroll, npcAttack, abilityMod, profBonus, signed, brPush, dieLabel,
+    occOf, customOccupation,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rules = api;

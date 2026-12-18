@@ -50,6 +50,18 @@ function open(dataDir) {
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS campaign_members (
+      campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      joined_at INTEGER NOT NULL,
+      PRIMARY KEY (campaign_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_members_user ON campaign_members(user_id);
+    CREATE TABLE IF NOT EXISTS campaign_invites (
+      token TEXT PRIMARY KEY,
+      campaign_id TEXT NOT NULL UNIQUE REFERENCES campaigns(id) ON DELETE CASCADE,
+      created_at INTEGER NOT NULL
+    );
   `);
   return db;
 }

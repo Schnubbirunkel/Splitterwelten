@@ -17,11 +17,103 @@
     dirty: false, saving: false, saveTimer: null, saveError: false, conflict: false,
     busy: false, abort: null, streamText: '',
     draft: null, editSheet: false, showSecret: false,
+    // Mehrspieler
+    role: null, members: [], online: [], invite: null, base: null, advancing: false, remotePending: false,
+    remoteBusy: false, remoteText: '', sheetUid: null, mergeTries: 0,
   };
 
   const lang = () => (S.settings && S.settings.ui && S.settings.ui.lang) || localStorage.getItem('sw_lang') || ((navigator.language || 'de').startsWith('en') ? 'en' : 'de');
   const t = (k, vars) => I18N.t(lang(), k, vars);
   const narrLang = () => (S.campaign && S.campaign.settings.narrLang) || (S.settings && S.settings.ui.narrLang) || 'de';
+  const clone = o => JSON.parse(JSON.stringify(o));
+
+  // ---------------------------------------------------------------- Mehrspieler-Hilfen
+  const sameId = (a, b) => a !== undefined && a !== null && b !== undefined && b !== null && String(a) === String(b);
+  const meId = () => (S.user ? S.user.id : null);
+  /** Mehrspieler, sobald mindestens ein Mitspieler einen Charakter hat */
+  const MP = () => !!(S.campaign && S.campaign.players && Object.keys(S.campaign.players).length);
+  const isOwner = () => !S.role || S.role === 'owner';
+  const shared = () => MP() || (S.members && S.members.length > 0) || S.role === 'member';
+  function charOf(uid) {
+    const c = S.campaign;
+    if (uid === undefined || uid === null || sameId(uid, c.ownerId) || !c.players) return c.character;
+    const p = c.players[String(uid)];
+    return p ? p.character : c.character;
+  }
+  const myChar = () => charOf(meId());
+  const pc = p => charOf(p && p.who);
+  const viewChar = () => charOf(S.sheetUid !== null && S.sheetUid !== undefined ? S.sheetUid : meId());
+  function party() {
+    const c = S.campaign;
+    return [{ uid: c.ownerId, user: c.ownerName || '', ch: c.character }]
+      .concat(Object.entries(c.players || {}).map(([id, p]) => ({ uid: +id, user: p.name, ch: p.character })));
+  }
+  const firstName = s => String(s || '').trim().split(/\s+/)[0].toLowerCase();
+  /** Für welchen Charakter gilt ein Befehl der KI? Rückgabe: Nutzer-ID (Einzelspiel: undefined) */
+  function whoOf(cmd) {
+    if (!MP()) return undefined;
+    const want = String(cmd.who || cmd.character || cmd.target || '').trim().toLowerCase();
+    const list = party();
+    if (want) {
+      const hit = list.find(x => String(x.ch.name || '').toLowerCase() === want)
+        || list.find(x => firstName(x.ch.name) && firstName(x.ch.name) === firstName(want))
+        || list.find(x => firstName(x.ch.name) && (String(x.ch.name).toLowerCase().includes(want) || want.includes(firstName(x.ch.name))))
+        || list.find(x => String(x.user).toLowerCase() === want);
+      if (hit) return hit.uid;
+    }
+    const last = [...S.campaign.messages].reverse().find(m => m.role === 'player' && m.by !== undefined);
+    return last ? last.by : S.campaign.ownerId;
+  }
+  /** Offene Proben, die den eigenen nächsten Zug blockieren */
+  const blocking = () => S.campaign.pending.some(p => p.state !== 'done' && (!MP() || !p.fromOption || sameId(p.who, meId())));
+  const gmPendingOpen = () => MP() && S.campaign.pending.some(p => p.state !== 'done' && !p.fromOption);
+  function roundStatus() {
+    const acts = (S.campaign.round && S.campaign.round.actions) || {};
+    const list = party();
+    return { acted: list.filter(x => acts[String(x.uid)]), waiting: list.filter(x => !acts[String(x.uid)]), meActed: !!acts[String(meId())], any: Object.keys(acts).length > 0 };
+  }
+  function applyPeople(r) {
+    if (!r) return;
+    if (r.role) S.role = r.role;
+    if (r.members) S.members = r.members;
+    if (r.online) S.online = r.online;
+    if (r.invite !== undefined) S.invite = r.invite;
+    if (S.campaign && r.owner && !S.campaign.ownerId) { S.campaign.ownerId = r.owner.id; S.campaign.ownerName = r.owner.username; }
+  }
+
+  /** Dreiwege-Zusammenführung: Änderungen von mir und von anderen seit dem letzten gemeinsamen Stand */
+  function merge3(base, mine, theirs) {
+    const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    if (eq(mine, base)) return theirs;
+    if (eq(theirs, base) || theirs === undefined) return mine;
+    if (Array.isArray(mine) && Array.isArray(theirs)) {
+      const idd = x => x && typeof x === 'object' && x.id !== undefined;
+      const b0 = Array.isArray(base) ? base : [];
+      if (mine.every(idd) && theirs.every(idd) && b0.every(idd)) {
+        const b = new Map(b0.map(x => [x.id, x])), m = new Map(mine.map(x => [x.id, x])), th = new Set(theirs.map(x => x.id));
+        const out = [];
+        for (const x of theirs) {
+          if (b.has(x.id) && !m.has(x.id)) continue; // von mir entfernt
+          out.push(m.has(x.id) ? merge3(b.get(x.id), m.get(x.id), x) : x);
+        }
+        for (const x of mine) if (!b.has(x.id) && !th.has(x.id)) out.push(x); // neu von mir
+        if (out.length && out.every(x => typeof x.t === 'number')) out.sort((a, c) => a.t - c.t);
+        return out;
+      }
+      return mine;
+    }
+    if (mine && theirs && typeof mine === 'object' && typeof theirs === 'object') {
+      const out = {};
+      for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
+        const bk = base && typeof base === 'object' ? base[k] : undefined;
+        if (!(k in mine)) { if (bk === undefined) out[k] = theirs[k]; continue; }
+        if (!(k in theirs)) { if (bk === undefined || !eq(mine[k], bk)) out[k] = mine[k]; continue; }
+        out[k] = merge3(bk, mine[k], theirs[k]);
+      }
+      return out;
+    }
+    return mine;
+  }
 
   function toast(msg, kind) {
     const el = document.createElement('div');
@@ -93,6 +185,7 @@
     if (window.Sound) { window.Sound.configure(S.settings.sound || {}); window.Sound.setLang(lang()); }
     const last = localStorage.getItem('sw_last_' + S.user.id);
     const hash = location.hash.replace('#', '');
+    if (hash.startsWith('join-')) return joinFlow(hash.slice(5));
     if (hash.startsWith('c-')) return openCampaign(hash.slice(2));
     if (last && sessionStorage.getItem('sw_resume') !== 'no') { sessionStorage.setItem('sw_resume', 'no'); return openCampaign(last, true); }
     showHome();
@@ -119,6 +212,7 @@
   function renderAuth(mode) {
     mode = mode || (S.config.firstUser ? 'register' : 'login');
     const reg = mode === 'register';
+    const joinTok = location.hash.startsWith('#join-') ? location.hash.slice(6) : '';
     const needInvite = reg && S.config.registration === 'invite';
     const closed = reg && S.config.registration === 'closed';
     app.innerHTML = `
@@ -128,6 +222,7 @@
         <h1 class="logo">Splitterwelten</h1>
         <p class="tag">${esc(t('auth.tagline'))}</p>
         ${S.config.firstUser ? `<p class="note">${esc(t('auth.first'))}</p>` : ''}
+        ${joinTok && !S.config.firstUser ? `<p class="note">${esc(t('mp.invitedNote'))}</p>` : ''}
         <div class="seg" role="tablist">
           <button role="tab" class="${!reg ? 'on' : ''}" data-mode="login" aria-selected="${!reg}">${esc(t('auth.login'))}</button>
           <button role="tab" class="${reg ? 'on' : ''}" data-mode="register" aria-selected="${reg}">${esc(t('auth.register'))}</button>
@@ -136,7 +231,7 @@
         <form id="authForm" autocomplete="on">
           <label>${esc(t('auth.username'))}<input id="au" name="username" autocomplete="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\\-]+" autocapitalize="none" spellcheck="false"></label>
           <label>${esc(t('auth.password'))}<input id="ap" name="password" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" required minlength="${reg ? 8 : 1}"></label>
-          ${needInvite ? `<label>${esc(t('auth.invite'))}<input id="ai" name="invite" autocomplete="off" required></label>` : ''}
+          ${needInvite ? (joinTok ? `<input type="hidden" id="ai" value="${esc(joinTok)}">` : `<label>${esc(t('auth.invite'))}<input id="ai" name="invite" autocomplete="off" required></label>`) : ''}
           <p class="form-err" id="aerr" role="alert"></p>
           <button class="btn primary block" type="submit">${esc(reg ? t('auth.create') : t('auth.enter'))}</button>
           ${reg ? `<p class="hint">${esc(t('auth.pwhint'))}</p>` : ''}
@@ -167,7 +262,8 @@
 
   // ---------------------------------------------------------------- Übersicht
   async function showHome() {
-    S.view = 'home'; S.campaign = null; S.campaignId = null;
+    disconnectLive();
+    S.view = 'home'; S.campaign = null; S.campaignId = null; S.role = null; S.members = []; S.invite = null; S.sheetUid = null;
     if (location.hash) history.replaceState(null, '', location.pathname);
     render();
     try {
@@ -223,16 +319,17 @@
           <span class="case-sys">${esc(Rules.system(c.system).name[lang()])}</span>
           <span class="case-title">${esc(c.title)}</span>
           <span class="case-date">${esc(new Date(c.updatedAt).toLocaleString(lang()))}</span>
+          ${c.shared ? `<span class="case-meta">${esc(t('mp.by', { n: c.owner }))}</span>` : c.members ? `<span class="case-meta">${esc(t('mp.count', { n: c.members + 1 }))}</span>` : ''}
         </button>
         <div class="case-actions">
           <button class="icon-btn" data-export="${esc(c.id)}" title="${esc(t('home.export'))}" aria-label="${esc(t('home.export'))}">${ICON_DOWN}</button>
-          <button class="icon-btn" data-del="${esc(c.id)}" title="${esc(t('delete'))}" aria-label="${esc(t('delete'))}">${ICON_TRASH}</button>
+          <button class="icon-btn" data-del="${esc(c.id)}" title="${esc(t(c.shared ? 'mp.leave' : 'delete'))}" aria-label="${esc(t(c.shared ? 'mp.leave' : 'delete'))}">${ICON_TRASH}</button>
         </div>
       </article>`).join('');
     $$('[data-open]', el).forEach(b => (b.onclick = () => openCampaign(b.dataset.open)));
     $$('[data-del]', el).forEach(b => (b.onclick = async () => {
       const c = list.find(x => x.id === b.dataset.del);
-      if (!(await confirmBox(t('home.confirmDel', { title: c.title }), t('delete'), true))) return;
+      if (!(await confirmBox(t(c.shared ? 'mp.leaveQ' : 'home.confirmDel', { title: c.title }), t(c.shared ? 'mp.leave' : 'delete'), true))) return;
       try { await API.deleteCampaign(c.id); showHome(); } catch (e) { toast(errText(e), 'bad'); }
     }));
     $$('[data-export]', el).forEach(b => (b.onclick = () => exportCampaign(b.dataset.export)));
@@ -304,7 +401,7 @@
   /** Charakter im Assistenten erzeugen. reroll: neue Grundwerte würfeln */
   function draftChar(d, reroll) {
     if (reroll || !d.baseStats || d.baseSys !== d.system) { d.baseStats = Rules.rollStats(d.system); d.baseSys = d.system; }
-    d.character = isF(d.system) ? Rules.createCharacter(d.system, { occupation: d.occupation, rawStats: d.baseStats })
+    d.character = isF(d.system) ? Rules.createCharacter(d.system, { occupation: d.occupation, rawStats: d.baseStats, customOcc: d.occupation === 'custom' ? d.customOcc : null })
       : Rules.createCharacter(d.system, { occupation: d.occupation, stats: d.baseStats });
   }
 
@@ -313,20 +410,22 @@
     const ch = d.character;
     setTheme(d.system);
     const res = derivedList(ch);
-    const occ = sys.occupations.find(o => o.id === d.occupation);
+    const occ = (d.occupation === 'custom' && d.customOcc) || sys.occupations.find(o => o.id === d.occupation) || sys.occupations[0];
+    const ownClass = d.system === 'dsa' || d.system === 'dnd';
     const topIds = occ.bonus ? Object.keys(occ.bonus) : occ.skills ? Object.keys(occ.skills) : occ.prof.filter(id => !id.startsWith('save_'));
     const top = topIds.map(k => [Rules.skillLabel(d.system, k, L), ch.skills[k] || 0, k]).sort((a, b) => b[1] - a[1]).slice(0, 8);
     const heroLabel = d.system === 'br' ? 'new.character' : isF(d.system) ? 'new.hero' : d.system === 'dg' ? 'new.agent' : 'new.investigator';
-    app.innerHTML = `${topBar(`<span>${esc(t('new.title'))}</span>`)}
-    <main class="wizard">
+    app.innerHTML = `${topBar(`<span>${esc(d.join ? t('mp.joinTitle', { title: S.campaign.title }) : t('new.title'))}</span>`)}
+    <main class="wizard ${d.join ? 'joining' : ''}">
       <form id="newForm">
-        <section class="step"><h2><span class="num">1</span>${esc(t('new.system'))}</h2>
+        ${d.join ? `<p class="note">${esc(t('mp.joinLead', { title: S.campaign.title, sys: Rules.system(d.system).name[L] }))}</p>` : ''}
+        <section class="step" ${d.join ? 'hidden' : ''}><h2><span class="num">1</span>${esc(t('new.system'))}</h2>
           <div class="sys-pick">
             ${SYSTEM_IDS.map(id => `<label class="sys-card ${id} ${d.system === id ? 'on' : ''}"><input type="radio" name="sys" value="${id}" ${d.system === id ? 'checked' : ''}>
               <span class="sys-name">${esc(Rules.system(id).name[L])}</span><span class="sys-desc">${esc(t('new.desc.' + id))}</span></label>`).join('')}
           </div>
         </section>
-        <section class="step"><h2><span class="num">2</span>${esc(t('new.setting'))}</h2>
+        <section class="step" ${d.join ? 'hidden' : ''}><h2><span class="num">2</span>${esc(t('new.setting'))}</h2>
           <div class="grid2">
             <label>${esc(t('new.era'))}<select id="era">${ERAS[d.system].map((k, i) => `<option value="${i}" ${d.era == i ? 'selected' : ''}>${esc(t(k))}</option>`).join('')}<option value="custom" ${d.era === 'custom' ? 'selected' : ''}>${esc(t('new.custom'))}</option></select></label>
             <label>${esc(t('new.tone'))}<select id="tone">${TONES[d.system].map((k, i) => `<option value="${i}" ${d.tone == i ? 'selected' : ''}>${esc(t(k))}</option>`).join('')}</select></label>
@@ -335,12 +434,17 @@
           <label>${esc(t('new.idea'))}<textarea id="idea" rows="3" maxlength="1500" placeholder="${esc(t('new.ideaPh.' + d.system))}">${esc(d.idea)}</textarea></label>
           <label class="inline">${esc(t('new.narr'))}<select id="narr"><option value="de" ${d.narrLang === 'de' ? 'selected' : ''}>Deutsch</option><option value="en" ${d.narrLang === 'en' ? 'selected' : ''}>English</option></select></label>
         </section>
-        <section class="step"><h2><span class="num">3</span>${esc(t(heroLabel))}</h2>
+        <section class="step"><h2>${d.join ? '' : '<span class="num">3</span>'}${esc(t(heroLabel))}</h2>
           <div class="grid3">
             <label>${esc(t('new.name'))}<input id="cname" value="${esc(d.name)}" required maxlength="60" placeholder="${esc(t('new.namePh.' + d.system))}"></label>
-            <label>${esc(t(isF(d.system) ? 'new.occupation.' + d.system : 'new.occupation'))}<select id="occ">${sys.occupations.map(o => `<option value="${o.id}" ${o.id === d.occupation ? 'selected' : ''}>${esc(o[L])}</option>`).join('')}</select></label>
+            <label>${esc(t(isF(d.system) ? 'new.occupation.' + d.system : 'new.occupation'))}<select id="occ">${sys.occupations.map(o => `<option value="${o.id}" ${o.id === d.occupation ? 'selected' : ''}>${esc(o[L])}</option>`).join('')}${ownClass ? `<option value="custom" ${d.occupation === 'custom' ? 'selected' : ''}>${esc(d.customOcc ? '★ ' + d.customOcc[L] : t('new.customClass'))}</option>` : ''}</select></label>
             <label>${esc(t('new.age'))}<input id="age" type="number" min="15" max="90" value="${d.age}"></label>
           </div>
+          ${ownClass && d.occupation === 'custom' ? `<div class="custom-class">
+            <label>${esc(t('new.classDesc'))}<textarea id="occDesc" rows="3" maxlength="800" placeholder="${esc(t('new.classDescPh.' + d.system))}">${esc(d.occDesc || '')}</textarea></label>
+            <div class="row wrap"><button type="button" class="btn ${d.customOcc ? 'ghost' : 'primary'} small" id="occGen">✦ ${esc(t(d.customOcc ? 'new.classRegen' : 'new.classGen'))}</button><span id="occStatus" class="muted small"></span></div>
+            ${d.customOcc ? `<p class="class-card"><b>${esc(d.customOcc[L])}</b> ${esc(d.customOcc.description)} ${d.customOcc.features ? `<span class="muted">${esc(d.customOcc.features)}</span>` : ''}</p>` : ''}
+          </div>` : ''}
           <div class="statblock">
             <div class="stats">${sys.stats.map(k => `<div class="stat"><span class="k" title="${esc(sys.statNames[L][k])}">${k}</span><span class="v">${statValueHtml(ch, k)}</span></div>`).join('')}</div>
             <div class="derived">${res.map(([k, v]) => `<span><b>${esc(k)}</b> ${esc(v)}</span>`).join('')}</div>
@@ -351,7 +455,7 @@
         </section>
         <div class="row end sticky-actions">
           <button type="button" class="btn ghost" id="cancelNew">${esc(t('cancel'))}</button>
-          <button type="submit" class="btn primary big" id="beginBtn">${esc(t(d.system === 'br' ? 'new.begin' : isF(d.system) ? 'new.beginFantasy' : 'new.begin'))}</button>
+          <button type="submit" class="btn primary big" id="beginBtn">${esc(t(d.join ? 'mp.joinGo' : d.system === 'br' ? 'new.begin' : isF(d.system) ? 'new.beginFantasy' : 'new.begin'))}</button>
         </div>
       </form>
     </main>`;
@@ -360,10 +464,11 @@
       d.era = $('#era').value === 'custom' ? 'custom' : +$('#era').value;
       d.eraCustom = $('#eraCustom').value; d.tone = +$('#tone').value; d.idea = $('#idea').value;
       d.narrLang = $('#narr').value; d.name = $('#cname').value; d.age = +$('#age').value || defaultAge(d.system);
+      if ($('#occDesc')) d.occDesc = $('#occDesc').value;
       $$('[data-bond]').forEach(i => (d.bonds[+i.dataset.bond] = i.value));
     };
     $$('input[name=sys]').forEach(r => (r.onchange = () => {
-      keep(); d.system = r.value; d.era = 0; d.tone = 0;
+      keep(); d.system = r.value; d.era = 0; d.tone = 0; d.customOcc = null;
       d.occupation = Rules.system(d.system).occupations[0].id; d.age = defaultAge(d.system);
       draftChar(d, true); renderNew();
     }));
@@ -377,31 +482,68 @@
     };
     $('#reroll').onclick = () => { keep(); draftChar(d, true); renderNew(); };
     $('#cancelNew').onclick = showHome;
-    $('#newForm').onsubmit = e => { e.preventDefault(); keep(); beginCampaign(); };
+    if ($('#occGen')) $('#occGen').onclick = () => { keep(); generateClass(); };
+    $('#newForm').onsubmit = e => {
+      e.preventDefault(); keep();
+      if (d.occupation === 'custom' && !d.customOcc) { toast(t('new.classFirst'), 'bad'); return; }
+      beginCampaign();
+    };
   }
 
-  async function beginCampaign() {
+  /** Eigene Klasse: Beschreibung des Spielers → KI schlägt Werte vor → Regel-Engine macht sie spielbar */
+  async function generateClass() {
     const d = S.draft;
-    const L = d.narrLang;
+    const desc = String(d.occDesc || '').trim();
+    if (desc.length < 5) { toast(t('new.classNeedDesc'), 'bad'); return; }
+    const btn = $('#occGen'); btn.disabled = true; $('#occStatus').textContent = t('new.classBusy');
+    try {
+      const out = await API.chat(Keeper.classTask(d.system, desc, d.narrLang), { stream: false, temperature: 0.6, max_tokens: 1800, campaignId: d.join ? S.campaignId : undefined });
+      const txt = Keeper.stripThink(out);
+      const a = txt.indexOf('{'), b = txt.lastIndexOf('}');
+      if (a < 0 || b <= a) throw new Error('class_parse');
+      let raw;
+      try { raw = JSON.parse(txt.slice(a, b + 1)); } catch (e) { throw new Error('class_parse'); }
+      d.customOcc = Rules.customOccupation(d.system, raw);
+      d.occupation = 'custom';
+      draftChar(d, false);
+      renderNew();
+      toast(t('new.classDone', { n: d.customOcc[lang()] }), 'ok');
+    } catch (e) {
+      const b2 = $('#occGen'); if (b2) b2.disabled = false;
+      if ($('#occStatus')) $('#occStatus').textContent = '';
+      toast(e.message === 'class_parse' ? t('new.classFail') : errText(e), 'bad');
+    }
+  }
+
+  function charFromDraft(d) {
     const ch = isF(d.system) ? JSON.parse(JSON.stringify(d.character)) : Rules.createCharacter(d.system, { occupation: d.occupation, stats: d.character.stats, name: d.name.trim(), age: d.age });
     ch.name = d.name.trim(); ch.age = d.age;
     if (d.character.luck !== undefined) ch.luck = d.character.luck;
     if (d.system === 'dg') ch.bonds = d.bonds.filter(b => b.trim()).map(b => ({ name: b.trim(), score: ch.stats.CHA }));
+    return ch;
+  }
+
+  async function beginCampaign() {
+    const d = S.draft;
+    if (d.join) return joinWithChar();
+    const L = d.narrLang;
+    const ch = charFromDraft(d);
     const era = d.era === 'custom' ? d.eraCustom.trim() : I18N.t(L, ERAS[d.system][d.era]);
     const tone = I18N.t(L, TONES[d.system][d.tone]);
     const c = {
       v: 1, system: d.system, title: d.name ? `${d.name}` : 'Splitterwelten', createdAt: Date.now(),
       settings: { era, tone, idea: d.idea.trim(), narrLang: L },
-      character: ch, scene: { title: '', time: '' }, secret: '', notes: [], clues: [], npcs: [],
+      character: ch, ownerId: S.user.id, ownerName: S.user.username, scene: { title: '', time: '' }, secret: '', notes: [], clues: [], npcs: [],
       chronicle: '', messages: [], pending: [], rollLog: [], started: false,
     };
     $('#beginBtn').disabled = true;
     try {
       const r = await API.createCampaign(c.title, c.system, c);
-      S.campaign = c; S.campaignId = r.id; S.version = r.version;
+      S.campaign = c; S.campaignId = r.id; S.version = r.version; S.base = clone(c); S.role = 'owner'; S.members = [];
       localStorage.setItem('sw_last_' + S.user.id, r.id);
       S.view = 'game'; S.tab = 'story'; history.replaceState(null, '', '#c-' + r.id);
       render();
+      connectLive();
       runScenarioStart();
     } catch (e) { toast(errText(e), 'bad'); $('#beginBtn').disabled = false; }
   }
@@ -410,12 +552,19 @@
   async function openCampaign(id, quiet) {
     try {
       const r = await API.getCampaign(id);
-      S.campaign = migrate(r.data); S.campaignId = r.id; S.version = r.version;
-      S.dirty = false; S.conflict = false; S.showSecret = false; S.editSheet = false;
+      S.campaign = migrate(r.data); S.campaignId = r.id; S.version = r.version; S.base = clone(S.campaign);
+      S.dirty = false; S.conflict = false; S.showSecret = false; S.editSheet = false; S.sheetUid = null;
+      S.remoteBusy = false; S.remoteText = ''; S.mergeTries = 0;
+      applyPeople(r);
+      if (S.role === 'owner' && !sameId(S.campaign.ownerId, meId())) { S.campaign.ownerId = meId(); S.campaign.ownerName = S.user.username; markDirty(); }
       localStorage.setItem('sw_last_' + S.user.id, r.id);
       history.replaceState(null, '', '#c-' + r.id);
+      // Eingeladen, aber noch ohne Charakter: erst einen erstellen
+      if (S.role === 'member' && !(S.campaign.players && S.campaign.players[String(meId())])) return startJoinChar();
       S.view = 'game'; render();
-      if (!S.campaign.started && !S.campaign.messages.some(m => m.role === 'gm')) runScenarioStart();
+      connectLive();
+      if (isOwner() && !S.campaign.started && !S.campaign.messages.some(m => m.role === 'gm')) runScenarioStart();
+      else maybeAdvance();
     } catch (e) {
       if (quiet) { localStorage.removeItem('sw_last_' + S.user.id); showHome(); }
       else { toast(errText(e), 'bad'); showHome(); }
@@ -441,16 +590,208 @@
     S.saving = true; renderSync();
     const snapshotDirty = S.dirty;
     S.dirty = false;
+    let merged = false;
     try {
+      const snap = JSON.stringify(S.campaign);
       const r = await API.saveCampaign(S.campaignId, S.version, S.campaign, S.campaign.title, !!force);
-      S.version = r.version; S.saveError = false; S.conflict = false;
+      S.version = r.version; S.saveError = false; S.conflict = false; S.base = JSON.parse(snap); S.mergeTries = 0;
     } catch (e) {
       S.dirty = snapshotDirty || S.dirty;
-      if (e.status === 409) { S.conflict = true; showConflict(); }
+      if (e.status === 409 && shared() && S.mergeTries < 6) {
+        // Gemeinsame Kampagne: Stand der anderen holen und automatisch zusammenführen
+        S.mergeTries++;
+        try { await pullRemote(); merged = true; } catch (e2) { S.saveError = true; }
+      } else if (e.status === 409) { S.conflict = true; showConflict(); }
       else { S.saveError = true; clearTimeout(S.saveTimer); S.saveTimer = setTimeout(save, 5000); }
     }
     S.saving = false; renderSync();
+    if (merged) { if (S.view === 'game') refreshGame(); return save(); }
     if (S.dirty && !S.conflict && !S.saveError) { clearTimeout(S.saveTimer); S.saveTimer = setTimeout(save, 400); }
+    if (S.remotePending) remoteUpdate();
+  }
+  async function saveNow() { clearTimeout(S.saveTimer); S.dirty = true; await save(); }
+
+  /** Neuesten Stand vom Server holen und mit eigenen, noch nicht gespeicherten Änderungen zusammenführen */
+  async function pullRemote() {
+    const r = await API.getCampaign(S.campaignId);
+    if (r.version <= S.version && !S.dirty) return false;
+    const theirs = migrate(r.data);
+    const baseCopy = clone(theirs);
+    S.campaign = S.dirty ? migrate(merge3(S.base || theirs, S.campaign, theirs)) : theirs;
+    S.base = baseCopy; S.version = r.version;
+    applyPeople(r);
+    return true;
+  }
+  /** Teile der Spielansicht neu zeichnen, ohne das Eingabefeld zu verlieren */
+  function refreshGame() {
+    if (S.view !== 'game' || !S.campaign) return;
+    const gt = $('.game-title'); if (gt && gt.textContent !== S.campaign.title) { gt.textContent = S.campaign.title; gt.title = S.campaign.title; }
+    renderScene(); renderLog(); renderPending(); renderParty(); updateComposer();
+    if (!S.editSheet) renderSide();
+  }
+
+  // ---------------------------------------------------------------- Live-Verbindung (Mehrspieler)
+  let es = null;
+  function connectLive() {
+    disconnectLive();
+    if (!S.campaignId || !window.EventSource) return;
+    es = new EventSource('/api/campaigns/' + encodeURIComponent(S.campaignId) + '/events');
+    es.onopen = () => remoteUpdate(); // Änderungen während des Verbindungsaufbaus nachholen
+    es.addEventListener('update', e => { const d = JSON.parse(e.data || '{}'); if (d.version > S.version) remoteUpdate(); });
+    es.addEventListener('presence', e => { S.online = (JSON.parse(e.data || '{}').online) || []; renderParty(); });
+    es.addEventListener('members', e => { applyPeople(JSON.parse(e.data || '{}')); renderParty(); });
+    es.addEventListener('stream', e => {
+      const d = JSON.parse(e.data || '{}');
+      if (S.busy) return;
+      S.remoteBusy = !d.done; S.remoteText = d.done ? '' : (d.text || '');
+      const el = $('#remoteMsg');
+      if (el && S.remoteBusy) { el.innerHTML = S.remoteText ? md(S.remoteText) : '<p class="typing"><span></span><span></span><span></span></p>'; scrollLog(true); }
+      else { renderLog(); updateComposer(); }
+    });
+    es.addEventListener('deleted', () => { toast(t('mp.deleted'), 'bad'); showHome(); });
+  }
+  function disconnectLive() { if (es) { es.close(); es = null; } S.remoteBusy = false; S.remoteText = ''; }
+
+  async function remoteUpdate() {
+    if (!S.campaignId || S.view !== 'game') return;
+    if (S.saving || S.busy || S.advancing) { S.remotePending = true; return; }
+    S.remotePending = false;
+    try {
+      const changed = await pullRemote();
+      if (!changed) return;
+      S.remoteBusy = false; S.remoteText = '';
+      refreshGame();
+      if (S.dirty) save();
+      maybeAdvance();
+    } catch (e) { /* nächstes Ereignis */ }
+  }
+
+  // ---------------------------------------------------------------- Runden im Mehrspieler
+  /** Ist eine Runde fertig? 'results' = alle verlangten Proben gewürfelt, 'turn' = alle haben gehandelt */
+  function readyState() {
+    const c = S.campaign;
+    const gmP = c.pending.filter(p => !p.fromOption);
+    if (gmP.length) return gmP.every(p => p.state === 'done') ? 'results' : '';
+    if (c.pending.some(p => p.state !== 'done')) return '';
+    const st = roundStatus();
+    if (!st.any) return '';
+    return st.waiting.length === 0 || (c.round && c.round.force) ? 'turn' : '';
+  }
+  /** Den Spielleiter-Zug auslösen, wenn die Runde fertig ist. Nur ein Gerät bekommt die Sperre. */
+  async function maybeAdvance() {
+    if (!MP() || S.busy || S.advancing || S.view !== 'game' || !readyState()) return;
+    S.advancing = true;
+    let locked = false;
+    try {
+      const l = await API.lock(S.campaignId);
+      if (!l.ok) return;
+      locked = true;
+      await flushSave();
+      await pullRemote();
+      const kind = readyState();
+      if (!kind) { refreshGame(); return; }
+      const c = S.campaign;
+      if (kind === 'results') {
+        const lines = c.pending.filter(x => x.state === 'done').map(x => x.report).filter(Boolean);
+        c.pending = c.pending.filter(x => x.state !== 'done');
+        if (lines.length) pushMsg('engine', lines.join('\n'));
+      }
+      c.round = { actions: {} };
+      refreshGame();
+      await saveNow();
+      await gmTurn();
+      await flushSave();
+    } catch (e) { console.warn('Runde', e); }
+    finally {
+      if (locked) API.lock(S.campaignId, true).catch(() => {});
+      S.advancing = false;
+      if (S.remotePending) remoteUpdate();
+    }
+  }
+  function forceRound() {
+    const c = S.campaign;
+    c.round = c.round || { actions: {} };
+    c.round.force = true;
+    saveNow().then(maybeAdvance);
+  }
+
+  // ---------------------------------------------------------------- Beitritt über Einladungslink
+  async function joinFlow(token) {
+    try {
+      const info = await API.joinInfo(token);
+      if (!info.role) {
+        const ok = await confirmBox(t('mp.joinQ', { title: info.title, owner: info.owner }), t('mp.join'));
+        if (!ok) { history.replaceState(null, '', location.pathname); return showHome(); }
+        await API.join(token);
+      }
+      return openCampaign(info.id);
+    } catch (e) { toast(errText(e), 'bad'); history.replaceState(null, '', location.pathname); showHome(); }
+  }
+  function startJoinChar() {
+    const c = S.campaign; const sys = c.system;
+    S.draft = { join: true, system: sys, era: 0, eraCustom: '', tone: 0, idea: '', narrLang: c.settings.narrLang || 'de', name: '', occupation: Rules.system(sys).occupations[0].id, age: defaultAge(sys), bonds: ['', ''] };
+    draftChar(S.draft, true);
+    S.view = 'new'; render();
+  }
+  async function joinWithChar() {
+    const d = S.draft; const ch = charFromDraft(d);
+    $('#beginBtn').disabled = true;
+    try {
+      const r = await API.getCampaign(S.campaignId);
+      const c = migrate(r.data);
+      S.campaign = c; S.base = clone(c); S.version = r.version; applyPeople(r);
+      c.players = c.players || {};
+      c.players[String(meId())] = { name: S.user.username, character: ch, joinedAt: Date.now() };
+      const L = c.settings.narrLang || 'de';
+      const occ = Rules.occOf(ch);
+      pushMsg('player', t('mp.joinedMsg.' + L, { n: ch.name, o: occ ? occ[L] : '' }), { by: meId(), name: ch.name });
+      await saveNow();
+      S.view = 'game'; S.tab = 'story'; render(); connectLive();
+    } catch (e) { toast(errText(e), 'bad'); const b = $('#beginBtn'); if (b) b.disabled = false; }
+  }
+
+  // ---------------------------------------------------------------- Einladen
+  async function openInvite() {
+    try { if (!S.invite) S.invite = (await API.invite(S.campaignId)).token; } catch (e) { return toast(errText(e), 'bad'); }
+    const link = () => `${location.origin}${location.pathname}#join-${S.invite}`;
+    const charName = id => { const p = S.campaign.players && S.campaign.players[String(id)]; return p ? ` – ${p.character.name}` : ''; };
+    const m = modal(t('mp.inviteTitle'), `<p>${esc(t('mp.inviteLead'))}</p>
+      <div class="row invite-row"><input id="invLink" readonly value="${esc(link())}"><button class="btn primary small" id="copyLink">${esc(t('mp.copy'))}</button></div>
+      <p class="muted small">${esc(t('mp.inviteHint'))}</p>
+      <h3>${esc(t('mp.members'))}</h3>
+      <ul class="members">${(S.members || []).map(u => `<li><span>${esc(u.username)}${esc(charName(u.id))}</span><button class="btn ghost small" data-kick="${u.id}">${esc(t('mp.kick'))}</button></li>`).join('') || `<li class="muted">${esc(t('mp.none'))}</li>`}</ul>
+      <div class="row end wrap"><button class="btn ghost small" id="renewLink">${esc(t('mp.renew'))}</button><button class="btn ghost small" id="stopLink">${esc(t('mp.stop'))}</button></div>`);
+    $('#copyLink', m).onclick = async () => {
+      const inp = $('#invLink', m);
+      try { await navigator.clipboard.writeText(inp.value); } catch (e) { inp.select(); document.execCommand && document.execCommand('copy'); }
+      toast(t('mp.copied'), 'ok');
+    };
+    $('#renewLink', m).onclick = async () => { try { S.invite = (await API.invite(S.campaignId, true)).token; $('#invLink', m).value = link(); toast(t('mp.renewed'), 'ok'); } catch (e) { toast(errText(e), 'bad'); } };
+    $('#stopLink', m).onclick = async () => { try { await API.stopInvite(S.campaignId); S.invite = null; closeModal(); toast(t('mp.stopped'), 'ok'); } catch (e) { toast(errText(e), 'bad'); } };
+    $$('[data-kick]', m).forEach(b => (b.onclick = async () => {
+      const id = +b.dataset.kick; const u = S.members.find(x => x.id === id);
+      if (!(await confirmBox(t('mp.kickQ', { n: u ? u.username : '' }), t('mp.kick'), true))) return;
+      try {
+        await API.kick(S.campaignId, id);
+        S.members = S.members.filter(x => x.id !== id);
+        if (S.campaign.players) delete S.campaign.players[String(id)];
+        if (S.campaign.round && S.campaign.round.actions) delete S.campaign.round.actions[String(id)];
+        markDirty(); refreshGame();
+      } catch (e) { toast(errText(e), 'bad'); }
+    }));
+  }
+
+  function renderParty() {
+    const el = $('#party'); if (!el) return;
+    if (!MP()) { el.hidden = true; el.innerHTML = ''; return; }
+    const acts = (S.campaign.round && S.campaign.round.actions) || {};
+    el.hidden = false;
+    el.innerHTML = party().map(x => {
+      const on = sameId(x.uid, meId()) || (S.online || []).some(u => sameId(u, x.uid));
+      const done = !!acts[String(x.uid)];
+      const hp = x.ch.hp ? `${x.ch.hp.cur}/${x.ch.hp.max}` : '';
+      return `<span class="pm ${on ? 'on' : ''} ${done ? 'done' : ''} ${sameId(x.uid, meId()) ? 'me' : ''}" title="${esc(x.user)}${on ? '' : ' · offline'}${done ? ' · ' + esc(t('mp.acted')) : ''}"><i class="dot"></i><span class="pm-n">${esc(x.ch.name || x.user)}</span>${done ? '<b class="pm-ok">✓</b>' : ''}<small>${esc(hp)}</small></span>`;
+    }).join('');
   }
   async function flushSave() { clearTimeout(S.saveTimer); if (S.dirty) await save(); }
 
@@ -479,8 +820,8 @@
       const c = campaigns.find(x => x.id === S.campaignId);
       if (c && c.version > S.version && !S.dirty && !S.busy) {
         const r = await API.getCampaign(S.campaignId);
-        S.campaign = migrate(r.data); S.version = r.version;
-        renderGame(); toast(t('sync.updated'));
+        S.campaign = migrate(r.data); S.version = r.version; S.base = clone(S.campaign); applyPeople(r);
+        if (shared()) refreshGame(); else { renderGame(); toast(t('sync.updated')); }
       }
     } catch (e) { /* still */ }
   }
@@ -494,10 +835,12 @@
     const gm = Rules.system(c.system).gm[lang()];
     setTheme(c.system);
     const tabLabel = k => t(k === 'file' && isF(c.system) ? 'tab.journal' : 'tab.' + k);
-    app.innerHTML = `${topBar(`<span class="game-title" title="${esc(c.title)}">${esc(c.title)}</span><span id="sync" class="sync"></span>`)}
+    const invBtn = isOwner() ? `<button class="icon-btn" id="inviteBtn" aria-label="${esc(t('mp.invite'))}" title="${esc(t('mp.invite'))}">${ICON_USERS}</button>` : '';
+    app.innerHTML = `${topBar(`<span class="game-title" title="${esc(c.title)}">${esc(c.title)}</span><span id="sync" class="sync"></span>`, invBtn)}
     <main class="game sys-${c.system}" data-tab="${S.tab}">
       <section class="pane story-pane" id="storyPane" aria-label="${esc(t('tab.story'))}">
         <div class="scene-line" id="sceneLine"></div>
+        <div class="party" id="party" hidden></div>
         <div class="log" id="log" aria-live="polite"></div>
         <div id="options" class="options" hidden></div>
         <div id="pending" class="pending"></div>
@@ -521,8 +864,9 @@
       ${[['story', ICON_BOOK], ['sheet', ICON_USER], ['file', ICON_FOLDER], ['dice', ICON_DIE], ['sound', ICON_NOTE]].map(([k, ic]) => `<button role="tab" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${ic}<span>${esc(tabLabel(k))}</span></button>`).join('')}
     </nav>`;
     bindTopBar();
+    if ($('#inviteBtn')) $('#inviteBtn').onclick = openInvite;
     renderSync();
-    renderScene(); renderLog(); renderPending(); renderSide();
+    renderScene(); renderParty(); renderLog(); renderPending(); renderSide();
     $$('[data-side]').forEach(b => (b.onclick = () => { S.sideTab = b.dataset.side; $$('[data-side]').forEach(x => x.classList.toggle('on', x === b)); renderSide(); }));
     $$('[data-tab]').forEach(b => (b.onclick = () => {
       S.tab = b.dataset.tab; if (S.tab !== 'story') S.sideTab = S.tab;
@@ -548,7 +892,10 @@
 
   function msgHtml(m) {
     if (m.role === 'gm') return `<div class="msg gm">${md(m.text)}</div>`;
-    if (m.role === 'player') return `<div class="msg player"><div class="bubble">${esc(m.text).replace(/\n/g, '<br>')}</div></div>`;
+    if (m.role === 'player') {
+      const other = m.by !== undefined && !sameId(m.by, meId());
+      return `<div class="msg player ${other ? 'other' : ''}"><div class="bubble">${m.name && MP() ? `<span class="who">${esc(m.name)}</span>` : ''}${esc(m.text).replace(/\n/g, '<br>')}</div></div>`;
+    }
     if (m.role === 'engine') return `<div class="msg engine">${ICON_DIE}<div>${esc(m.text).replace(/\n/g, '<br>')}</div></div>`;
     if (m.role === 'error') return `<div class="msg error">${esc(m.text)}</div>`;
     return `<div class="msg sys">${esc(m.text)}</div>`;
@@ -561,6 +908,7 @@
     let html = start > 0 ? `<p class="muted small center">${esc(t('game.older', { n: start }))}</p>` : '';
     html += msgs.slice(start).map(msgHtml).join('');
     if (S.busy) html += `<div class="msg gm streaming" id="streamMsg">${S.streamText ? md(S.streamText) : `<p class="typing"><span></span><span></span><span></span></p>`}</div>`;
+    else if (S.remoteBusy) html += `<div class="msg gm streaming" id="remoteMsg">${S.remoteText ? md(S.remoteText) : `<p class="typing"><span></span><span></span><span></span></p>`}</div>`;
     el.innerHTML = html;
     renderOptions();
     scrollLog();
@@ -571,27 +919,52 @@
     const el = $('#options'); if (!el) return;
     const c = S.campaign; const msgs = c.messages;
     let last = null;
-    for (let i = msgs.length - 1; i >= 0; i--) { const m = msgs[i]; if (m.role === 'player') break; if (m.role === 'gm') { last = m; break; } }
-    const open = c.pending.some(p => p.state !== 'done');
+    // Im Gruppenspiel gelten die Vorschläge weiter, auch wenn andere schon gehandelt haben
+    for (let i = msgs.length - 1; i >= 0; i--) { const m = msgs[i]; if (m.role === 'player' && !MP()) break; if (m.role === 'gm') { last = m; break; } }
+    const open = blocking() || gmPendingOpen();
     const list = last && Array.isArray(last.options) ? last.options : [];
-    if (!list.length || S.busy || open) { el.hidden = true; el.innerHTML = ''; return; }
+    if (S.busy || S.remoteBusy || open) { el.hidden = true; el.innerHTML = ''; return; }
+    if (MP() && roundStatus().meActed) {
+      // Schon gehandelt: auf die anderen warten
+      const st = roundStatus();
+      el.hidden = false;
+      el.innerHTML = `<div class="waiting">${ICON_USERS}<span>${esc(st.waiting.length ? t('mp.waiting', { names: st.waiting.map(x => x.ch.name || x.user).join(', ') }) : t('mp.gmSoon'))}</span>${isOwner() && st.waiting.length ? `<button class="btn ghost small" id="forceBtn">${esc(t('mp.force'))}</button>` : ''}</div>`;
+      if ($('#forceBtn')) $('#forceBtn').onclick = forceRound;
+      return;
+    }
+    if (!list.length) { el.hidden = true; el.innerHTML = ''; return; }
     const L = lang();
     el.hidden = false;
     el.innerHTML = `<div class="opt-head">${esc(t('opt.head'))}</div>` + list.map((o, i) => {
-      const ref = o.skill ? Rules.resolve(c.character, o.skill, L) : null;
-      const tag = o.skill ? `<span class="opt-roll">${ICON_DIE}<span>${esc(ref ? ref.label : o.skill)}${ref ? ` <b>${esc(Rules.targetText(c.character, ref, o.difficulty, o))}</b>` : ''}${o.difficulty && o.difficulty !== 'regular' ? ` · ${esc(Rules.diffText(o.difficulty, L))}` : ''}</span></span>` : '';
+      const ref = o.skill ? Rules.resolve(myChar(), o.skill, L) : null;
+      const tag = o.skill ? `<span class="opt-roll">${ICON_DIE}<span>${esc(ref ? ref.label : o.skill)}${ref ? ` <b>${esc(Rules.targetText(myChar(), ref, o.difficulty, o))}</b>` : ''}${o.difficulty && o.difficulty !== 'regular' ? ` · ${esc(Rules.diffText(o.difficulty, L))}` : ''}</span></span>` : '';
       return `<button class="opt ${o.skill ? 'needs-roll' : ''}" data-opt="${i}"><span class="opt-n">${i + 1}</span><span class="opt-text">${esc(o.text)}</span>${tag}</button>`;
     }).join('') + `<div class="opt-own muted small">${esc(t('opt.own'))}</div>`;
     $$('[data-opt]', el).forEach(b => (b.onclick = () => chooseOption(last.options[+b.dataset.opt])));
   }
 
   function chooseOption(o) {
+    if (!o || S.busy || blocking()) return;
+    // Probe sofort anlegen: das Ergebnis geht zusammen mit der Handlung an die KI
+    act(o.text, o.skill ? { cmd: 'check', skill: o.skill, difficulty: o.difficulty || 'regular', dc: o.dc, modifier: o.modifier, advantage: o.advantage, disadvantage: o.disadvantage, reason: o.text } : null);
+  }
+
+  /** Eigene Handlung des Spielers (Text, optional mit Probe) */
+  function act(text, check) {
     const c = S.campaign;
-    if (!o || S.busy || c.pending.some(p => p.state !== 'done')) return;
-    pushMsg('player', o.text);
-    if (o.skill) {
-      // Probe sofort anlegen: das Ergebnis geht zusammen mit der Handlung an die KI
-      c.pending.push({ id: uid(), cmd: { cmd: 'check', skill: o.skill, difficulty: o.difficulty || 'regular', dc: o.dc, modifier: o.modifier, advantage: o.advantage, disadvantage: o.disadvantage, reason: o.text }, state: 'open', fromOption: true });
+    if (MP()) {
+      pushMsg('player', text, { by: meId(), name: myChar().name });
+      c.round = c.round || { actions: {} }; c.round.actions = c.round.actions || {};
+      c.round.actions[String(meId())] = Date.now();
+      if (check) c.pending.push({ id: uid(), cmd: check, state: 'open', fromOption: true, who: meId() });
+      renderLog(); renderPending(); renderParty();
+      if (check && S.settings.ui.autoRoll) autoResolve();
+      saveNow().then(maybeAdvance);
+      return;
+    }
+    pushMsg('player', text);
+    if (check) {
+      c.pending.push({ id: uid(), cmd: check, state: 'open', fromOption: true });
       markDirty(); renderLog(); renderPending();
       if (S.settings.ui.autoRoll) autoResolve();
       return;
@@ -608,8 +981,8 @@
 
   function updateComposer() {
     const c = S.campaign; if (!c || !$('#sendBtn')) return;
-    const open = c.pending.some(p => p.state !== 'done');
-    $('#sendBtn').disabled = S.busy || open;
+    const open = blocking() || gmPendingOpen();
+    $('#sendBtn').disabled = S.busy || S.remoteBusy || open;
     $('#input').disabled = S.busy;
     $('#stopBtn').hidden = !S.busy;
     const last = c.messages[c.messages.length - 1];
@@ -640,8 +1013,9 @@
     const inp = $('#input');
     const text = inp.value.trim();
     if (!text || S.busy) return;
-    if (S.campaign.pending.some(p => p.state !== 'done')) return;
+    if (blocking() || gmPendingOpen()) return;
     inp.value = ''; inp.style.height = '';
+    if (MP()) return act(text, null);
     pushMsg('player', text);
     markDirty();
     renderLog();
@@ -672,16 +1046,27 @@
   }
 
   /** KI-Antwort streamen. Gibt Rohtext oder null (Fehler/Abbruch) zurück. */
+  let liveT = 0, liveTimer = null;
+  function liveSend(raw, done) {
+    if (!S.campaignId || !MP()) return;
+    const id = S.campaignId;
+    const go = () => { liveT = Date.now(); liveTimer = null; API.live(id, done ? '' : Keeper.visible(raw), !!done).catch(() => {}); };
+    clearTimeout(liveTimer);
+    if (done || Date.now() - liveT > 700) go(); else liveTimer = setTimeout(go, 700);
+  }
+
   async function streamGM(messages) {
-    S.busy = true; S.streamText = ''; S.abort = new AbortController();
+    S.busy = true; S.streamText = ''; S.abort = new AbortController(); S.remoteBusy = false;
     renderLog(); updateComposer();
+    liveSend('', false);
     let raw = '';
     let frame = 0;
     try {
       raw = await API.chat(messages, {
-        signal: S.abort.signal,
+        signal: S.abort.signal, campaignId: S.campaignId,
         onDelta: full => {
           raw = full;
+          liveSend(raw, false);
           if (frame) return;
           frame = requestAnimationFrame(() => {
             frame = 0;
@@ -711,6 +1096,7 @@
       return null;
     } finally {
       if (frame) cancelAnimationFrame(frame);
+      liveSend('', true);
       S.busy = false; S.abort = null; S.streamText = '';
       renderLog(); updateComposer();
     }
@@ -718,22 +1104,24 @@
 
   // ---------------------------------------------------------------- Befehle der KI anwenden
   function applyCommands(cmds) {
-    const c = S.campaign; const ch = c.character; const L = narrLang();
+    const c = S.campaign; const L = narrLang();
     const engineLines = [];
     const fantasy = isF(c.system);
     for (const cmd of cmds) {
+      const who = whoOf(cmd); const ch = charOf(who);
+      const tag = line => (MP() ? `${ch.name}: ${line}` : line);
       try {
         switch (cmd.cmd) {
           case 'sanity':
             if (fantasy) {
               // Fantasy kennt keine Stabilität: Willensprobe statt Stabilitätswurf
-              c.pending.push({ id: uid(), cmd: { cmd: 'check', skill: c.system === 'dsa' ? 'selfcontrol' : 'save_wis', difficulty: 'regular', reason: cmd.source || '' }, state: 'open' });
+              c.pending.push({ id: uid(), cmd: { cmd: 'check', skill: c.system === 'dsa' ? 'selfcontrol' : 'save_wis', difficulty: 'regular', reason: cmd.source || '' }, state: 'open', who });
               break;
             }
-            c.pending.push({ id: uid(), cmd, state: 'open' });
+            c.pending.push({ id: uid(), cmd, state: 'open', who });
             break;
           case 'check': case 'opposed': case 'attack':
-            c.pending.push({ id: uid(), cmd, state: 'open' });
+            c.pending.push({ id: uid(), cmd, state: 'open', who });
             break;
           case 'options': {
             const list = (Array.isArray(cmd.choices) ? cmd.choices : Array.isArray(cmd.options) ? cmd.options : Array.isArray(cmd.list) ? cmd.list : [])
@@ -748,18 +1136,18 @@
               const n = Math.max(0, Math.min(99, parseInt(cmd.amount, 10) || 0));
               ch.ap.cur = Math.max(0, ch.ap.cur - n);
               const line = `${ch.ap.kind === 'asp' ? 'AsP' : 'KaP'} −${n}${cmd.source ? ' (' + cmd.source + ')' : ''} → ${ch.ap.cur}/${ch.ap.max}`;
-              engineLines.push(line); logRoll(line);
+              engineLines.push(tag(line)); logRoll(tag(line));
             }
             break;
           }
           case 'damage': {
             const r = Rules.damage(ch, cmd.amount, { source: cmd.source, type: cmd.type, lang: L });
-            if (!r.error) { const line = Rules.reportDamage(r, L); engineLines.push(line); logRoll(line); }
+            if (!r.error) { const line = Rules.reportDamage(r, L); engineLines.push(tag(line)); logRoll(tag(line)); }
             break;
           }
           case 'heal': {
             const r = Rules.heal(ch, cmd.amount);
-            if (!r.error) { const line = `${L === 'de' ? 'Heilung' : 'Healing'}${cmd.source ? ' (' + cmd.source + ')' : ''}: +${r.amount} → ${r.after}/${ch.hp.max}`; engineLines.push(line); logRoll(line); }
+            if (!r.error) { const line = `${L === 'de' ? 'Heilung' : 'Healing'}${cmd.source ? ' (' + cmd.source + ')' : ''}: +${r.amount} → ${r.after}/${ch.hp.max}`; engineLines.push(tag(line)); logRoll(tag(line)); }
             break;
           }
           case 'item_add': if (cmd.item && !ch.inventory.includes(cmd.item)) { ch.inventory.push(String(cmd.item).slice(0, 80)); pushMsg('sys', t('sys.item', { x: cmd.item })); } break;
@@ -774,7 +1162,7 @@
             if (cmd.mood && window.Sound) window.Sound.mood(c.scene.mood, c.system);
             break;
           case 'mythos': {
-            if (fantasy) break; const r = Rules.gainMythos(ch, cmd.amount); const line = `${Rules.skillLabel(c.system, r.skill, L)} +${r.amount} → ${r.value} (max. ${L === 'de' ? 'Stabilität' : 'SAN'} ${r.sanMax})`; engineLines.push(line); logRoll(line); break; }
+            if (fantasy) break; const r = Rules.gainMythos(ch, cmd.amount); const line = `${Rules.skillLabel(c.system, r.skill, L)} +${r.amount} → ${r.value} (max. ${L === 'de' ? 'Stabilität' : 'SAN'} ${r.sanMax})`; engineLines.push(tag(line)); logRoll(tag(line)); break; }
           case 'condition': if (cmd.add) Rules.addCondition(ch, String(cmd.add).slice(0, 60)); if (cmd.remove) Rules.removeCondition(ch, String(cmd.remove)); break;
           case 'note': if (cmd.text) c.notes.push(String(cmd.text).slice(0, 500)); break;
         }
@@ -789,17 +1177,22 @@
   }
 
   // ---------------------------------------------------------------- Würfelkarten
-  function allSkillOptions(sel) {
+  function allSkillOptions(sel, ch) {
     const c = S.campaign; const sys = Rules.system(c.system); const L = lang();
+    ch = ch || myChar();
     const opts = sys.stats.map(k => [k, `${sys.statNames[L][k]} (${k})`]);
     if (c.system === 'coc') opts.push(['luck', t('sheet.luck')]);
-    sys.skills.forEach(([id]) => opts.push([id, `${Rules.skillLabel(c.system, id, L)} ${skillValueText(c.character, id)}${isF(c.system) ? '' : '%'}`]));
+    sys.skills.forEach(([id]) => opts.push([id, `${Rules.skillLabel(c.system, id, L)} ${skillValueText(ch, id)}${isF(c.system) ? '' : '%'}`]));
     return opts.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
   }
 
   function pendingTitle(p) {
     const cmd = p.cmd; const L = lang();
-    const ch = S.campaign.character;
+    const ch = pc(p);
+    const forWho = MP() ? `<span class="for">${esc(ch.name)}</span> ` : '';
+    return forWho + pendingTitleInner(p, cmd, L, ch);
+  }
+  function pendingTitleInner(p, cmd, L, ch) {
     if (cmd.cmd === 'sanity') return `${t('roll.sanity')} <span class="loss">${esc(cmd.loss)}</span>`;
     if (cmd.cmd === 'attack') {
       const head = `<span class="atk">${esc(t('roll.attack', { npc: cmd.npc || '?' }))}</span>`;
@@ -865,16 +1258,20 @@
     el.hidden = false;
     el.innerHTML = `<div class="pending-head">${esc(t('roll.requested', { gm: Rules.system(c.system).gm[lang()] }))}</div>` + list.map(p => {
       const r = p.result;
-      const ref = p.cmd.cmd !== 'sanity' && p.cmd.cmd !== 'attack' ? Rules.resolve(c.character, p.chosen || p.cmd.skill, lang()) : true;
+      const ch = pc(p);
+      const ref = p.cmd.cmd !== 'sanity' && p.cmd.cmd !== 'attack' ? Rules.resolve(ch, p.chosen || p.cmd.skill, lang()) : true;
+      const mine = !MP() || sameId(p.who, meId()) || (p.who === undefined && isOwner());
       let actions = '';
-      if (!r) {
-        actions = ref ? `<button class="btn primary" data-roll="${p.id}">${ICON_DIE} ${esc(t('roll.roll'))}</button>`
-          : `<label class="inline">${esc(t('roll.pick'))}<select data-pick="${p.id}"><option value=""></option>${allSkillOptions('')}</select></label>`;
+      if (!mine && !isOwner()) {
+        actions = `<span class="muted small">${esc(t(r ? 'mp.decides' : 'mp.rolls', { n: ch.name }))}</span>`;
+      } else if (!r) {
+        actions = ref ? `<button class="btn primary" data-roll="${p.id}">${ICON_DIE} ${esc(mine ? t('roll.roll') : t('mp.rollFor', { n: ch.name }))}</button>`
+          : `<label class="inline">${esc(t('roll.pick'))}<select data-pick="${p.id}"><option value=""></option>${allSkillOptions('', ch)}</select></label>`;
       } else {
         if (r.canPush) actions += `<button class="btn ghost small" data-push="${p.id}">${esc(t('roll.push'))}</button>`;
         if (r.canLuck) actions += `<button class="btn ghost small" data-luck="${p.id}">${esc(t('roll.useLuck', { n: r.luckCost }))}</button>`;
         if (r.canWillpower) actions += `<button class="btn ghost small" data-wp="${p.id}">${esc(t('roll.useWp'))}</button>`;
-        if (r.canReroll) actions += `<button class="btn ghost small" data-reroll="${p.id}">${esc(t('roll.reroll.' + c.system))} (${c.character.fate.cur})</button>`;
+        if (r.canReroll) actions += `<button class="btn ghost small" data-reroll="${p.id}">${esc(t('roll.reroll.' + c.system))} (${ch.fate.cur})</button>`;
         actions += `<button class="btn primary small" data-accept="${p.id}">${esc(t('roll.accept'))}</button>`;
       }
       return `<div class="roll-card ${p.cmd.cmd} ${r ? (r.success === false || r.hit ? 'is-bad' : 'is-ok') : ''}${S.awaitDice === p.id ? ' await-dice' : ''}" id="card-${p.id}">
@@ -887,13 +1284,13 @@
     $$('[data-roll]', el).forEach(b => (b.onclick = () => doRoll(b.dataset.roll)));
     $$('[data-pick]', el).forEach(s => (s.onchange = () => { const p = findP(s.dataset.pick); if (s.value) { p.chosen = s.value; renderPending(); } }));
     $$('[data-accept]', el).forEach(b => (b.onclick = () => accept(b.dataset.accept)));
-    $$('[data-luck]', el).forEach(b => (b.onclick = () => { const p = findP(b.dataset.luck); Rules.spendLuck(S.campaign.character, p.result); markDirty(); renderPending(); renderSide(); }));
+    $$('[data-luck]', el).forEach(b => (b.onclick = () => { const p = findP(b.dataset.luck); Rules.spendLuck(pc(p), p.result); markDirty(); renderPending(); renderSide(); }));
     $$('[data-reroll]', el).forEach(b => (b.onclick = () => {
-      const p = findP(b.dataset.reroll); const again = Rules.spendReroll(S.campaign.character, p.result, { bonus: p.cmd.bonus, penalty: p.cmd.penalty });
+      const p = findP(b.dataset.reroll); const again = Rules.spendReroll(pc(p), p.result, { bonus: p.cmd.bonus, penalty: p.cmd.penalty });
       if (again) { if (p.result.ref) again.ref = p.result.ref; if (p.result.kind) { again.kind = p.result.kind; again.npc = p.result.npc; again.hit = !again.success; } p.result = again; p.dmgReport = ''; applyAttackDamage(p); animateDie(p.id); }
       markDirty(); renderPending(); renderSide();
     }));
-    $$('[data-wp]', el).forEach(b => (b.onclick = () => { const p = findP(b.dataset.wp); const again = Rules.spendWillpower(S.campaign.character, p.result); if (again) { p.result = again; logRoll(Rules.reportCheck(again, narrLang())); } markDirty(); renderPending(); renderSide(); }));
+    $$('[data-wp]', el).forEach(b => (b.onclick = () => { const p = findP(b.dataset.wp); const again = Rules.spendWillpower(pc(p), p.result); if (again) { p.result = again; logRoll(Rules.reportCheck(again, narrLang())); } markDirty(); renderPending(); renderSide(); }));
     $$('[data-push]', el).forEach(b => (b.onclick = () => { $('#push-' + b.dataset.push).classList.remove('hidden'); $('#push-' + b.dataset.push + ' input').focus(); }));
     $$('[data-dopush]', el).forEach(b => (b.onclick = () => doPush(b.dataset.dopush, $('#push-' + b.dataset.dopush + ' input').value.trim())));
     updateComposer();
@@ -903,7 +1300,8 @@
   const findP = id => S.campaign.pending.find(p => p.id === id);
 
   function doRoll(id) {
-    const p = findP(id); const c = S.campaign; const ch = c.character; const L = narrLang();
+    const p = findP(id); const ch = pc(p); const L = narrLang();
+    if (!p || p.state !== 'open') return;
     const cmd = p.cmd;
     if (cmd.cmd === 'sanity') {
       p.result = Rules.sanityCheck(ch, cmd.loss, { source: cmd.source });
@@ -924,7 +1322,7 @@
 
   /** Treffer eines Gegners: Schaden sofort anwenden (einmal pro Karte, bei Wiederholung zurückgerechnet) */
   function applyAttackDamage(p) {
-    const ch = S.campaign.character; const L = narrLang();
+    const ch = pc(p); const L = narrLang();
     if (p.cmd.cmd !== 'attack' || !p.result) return;
     if (p.dmgApplied) { ch.hp.cur = p.dmgApplied.before; ch.conditions = p.dmgApplied.conditions; p.dmgApplied = null; p.dmgReport = ''; }
     if (!p.result.hit || !p.cmd.damage) return;
@@ -938,7 +1336,7 @@
   }
 
   function doPush(id, how) {
-    const p = findP(id); const ch = S.campaign.character; const L = narrLang();
+    const p = findP(id); const ch = pc(p); const L = narrLang();
     const prev = p.result;
     const r = ch.system === 'br' ? Rules.brPush(ch, prev) : Rules.check(ch, { ref: prev.ref, difficulty: prev.difficulty, bonus: p.cmd.bonus, penalty: p.cmd.penalty, pushed: true }, L);
     if (prev.kind) { r.kind = prev.kind; r.npc = prev.npc; r.hit = !r.success; }
@@ -950,15 +1348,24 @@
 
   function accept(id, forcedReport) {
     const p = findP(id); const L = narrLang();
+    if (!p || p.state === 'done') return;
     if (!forcedReport && p.result) {
       p.report = p.cmd.cmd === 'sanity' ? Rules.reportSanity(p.result, L) : Rules.reportCheck(p.result, L);
       if (p.dmgReport) p.report += '\n' + p.dmgReport;
       if (p.result.pushed) p.report = (p.firstRoll ? p.firstRoll + '\n' : '') + p.report + (p.result.pushHow ? (L === 'de' ? ` – Wie: „${p.result.pushHow}“` : ` – How: "${p.result.pushHow}"`) : '');
     } else if (forcedReport) p.report = forcedReport;
+    if (MP() && p.report) p.report = `${pc(p).name}: ${p.report}`;
     p.state = 'done';
     logRoll(p.report);
     markDirty();
     const c = S.campaign;
+    if (MP()) {
+      // Probe aus einer eigenen Handlung: Ergebnis sofort in die Geschichte, die Runde läuft weiter
+      if (p.fromOption) { pushMsg('engine', p.report, { by: p.who }); c.pending = c.pending.filter(x => x !== p); }
+      renderLog(); renderPending(); renderSide(); renderParty();
+      saveNow().then(maybeAdvance);
+      return;
+    }
     if (!c.pending.some(x => x.state !== 'done')) {
       const lines = c.pending.map(x => x.report).filter(Boolean);
       c.pending = [];
@@ -969,12 +1376,13 @@
   }
 
   function autoResolve() {
-    for (const p of S.campaign.pending.filter(x => x.state === 'open')) {
-      const ref = p.cmd.cmd === 'sanity' || p.cmd.cmd === 'attack' || Rules.resolve(S.campaign.character, p.cmd.skill, narrLang());
+    const own = x => !MP() || sameId(x.who, meId());
+    for (const p of S.campaign.pending.filter(x => x.state === 'open' && own(x))) {
+      const ref = p.cmd.cmd === 'sanity' || p.cmd.cmd === 'attack' || Rules.resolve(pc(p), p.cmd.skill, narrLang());
       if (!ref) return; // unbekannte Fertigkeit: Spieler muss wählen
       doRoll(p.id);
     }
-    const ids = S.campaign.pending.filter(x => x.state === 'rolled').map(x => x.id);
+    const ids = S.campaign.pending.filter(x => x.state === 'rolled' && own(x)).map(x => x.id);
     setTimeout(() => ids.forEach(id => { const p = findP(id); if (p && p.state === 'rolled') accept(id); }), S.settings.ui.dice3d !== false && window.Dice3D ? 2600 : 900);
   }
 
@@ -996,10 +1404,20 @@
   // ---------------------------------------------------------------- Seitenleiste
   function renderSide() {
     const el = $('#side'); if (!el) return;
-    if (S.sideTab === 'sheet') return renderSheet(el);
+    if (S.sideTab === 'sheet') { renderSheet(el); if (MP()) sheetPartyChips(el); return; }
     if (S.sideTab === 'file') return renderFile(el);
     if (S.sideTab === 'sound') return window.Sound ? window.Sound.render(el, { system: S.campaign.system, mood: S.campaign.scene && S.campaign.scene.mood, lang: lang(), toast }) : (el.innerHTML = '');
     return renderDice(el);
+  }
+
+  function sheetPartyChips(el) {
+    const cur = S.sheetUid !== null && S.sheetUid !== undefined ? S.sheetUid : meId();
+    el.insertAdjacentHTML('afterbegin', `<div class="party-pick">${party().map(x => `<button class="chip ${sameId(x.uid, cur) ? 'on' : ''}" data-sheet="${x.uid}">${esc(x.ch.name || x.user)}</button>`).join('')}</div>`);
+    $$('[data-sheet]', el).forEach(b => (b.onclick = () => { S.sheetUid = +b.dataset.sheet; S.editSheet = false; renderSide(); }));
+    if (!sameId(cur, meId()) && !isOwner()) {
+      ['#editBtn', '#sessEnd', '#invForm'].forEach(s => { const x = $(s, el); if (x) x.hidden = true; });
+      $$('[data-uninv],[data-uncond]', el).forEach(x => (x.hidden = true));
+    }
   }
 
   function bar(label, cur, max, cls, extra) {
@@ -1009,8 +1427,8 @@
 
   function renderSheet(el) {
     if (isF(S.campaign.system)) return renderFantasySheet(el);
-    const c = S.campaign; const ch = c.character; const sys = Rules.system(c.system); const L = lang();
-    const occ = sys.occupations.find(o => o.id === ch.occupation);
+    const c = S.campaign; const ch = viewChar(); const sys = Rules.system(c.system); const L = lang();
+    const occ = Rules.occOf(ch);
     const ed = S.editSheet;
     const bpMark = c.system === 'dg' ? `<i class="bp" style="left:${(ch.san.bp / ch.san.max) * 100}%" title="Breaking Point ${ch.san.bp}"></i>` : '';
     const marks = Object.keys(ch.marks).filter(k => ch.marks[k]).length;
@@ -1060,8 +1478,8 @@
   }
 
   function renderFantasySheet(el) {
-    const c = S.campaign; const ch = c.character; const sys = Rules.system(c.system); const L = lang();
-    const occ = sys.occupations.find(o => o.id === ch.occupation);
+    const c = S.campaign; const ch = viewChar(); const sys = Rules.system(c.system); const L = lang();
+    const occ = Rules.occOf(ch);
     const ed = S.editSheet; const dsa = c.system === 'dsa'; const br = c.system === 'br';
     const marks = Object.keys(ch.marks || {}).filter(k => ch.marks[k]).length;
     const skillRow = id => {
@@ -1117,7 +1535,7 @@
   }
 
   function saveSheetEdits() {
-    const ch = S.campaign.character;
+    const ch = viewChar();
     const num = (v, lo, hi) => Math.max(lo, Math.min(hi, parseInt(v, 10) || 0));
     if ($('#edName')) ch.name = $('#edName').value.trim().slice(0, 60);
     $$('[data-stat]').forEach(i => (ch.stats[i.dataset.stat] = num(i.value, 1, ch.system === 'coc' ? 99 : isF(ch.system) ? 25 : 18)));
@@ -1146,9 +1564,10 @@
   function freeRoll(id) {
     if (S.editSheet) return;
     const c = S.campaign; const L = narrLang();
-    const ref = Rules.resolve(c.character, id, L);
-    const r = Rules.check(c.character, { ref }, L);
-    const line = (L === 'de' ? 'Freie Probe: ' : 'Free roll: ') + Rules.reportCheck(r, L);
+    const ch = viewChar();
+    const ref = Rules.resolve(ch, id, L);
+    const r = Rules.check(ch, { ref }, L);
+    const line = (MP() ? ch.name + ' – ' : '') + (L === 'de' ? 'Freie Probe: ' : 'Free roll: ') + Rules.reportCheck(r, L);
     pushMsg('engine', line, { free: true });
     logRoll(line);
     markDirty();
@@ -1161,9 +1580,10 @@
     const sysQ = isF(S.campaign.system) ? 'sheet.sessionEndQ.' + S.campaign.system : 'sheet.sessionEndQ';
     if (!(await confirmBox(t(sysQ), t('sheet.sessionEndGo')))) return;
     const c = S.campaign; const L = narrLang();
-    const r = Rules.improve(c.character);
+    const me = myChar();
+    const r = Rules.improve(me);
     const ups = r.skills.filter(x => x.gain > 0).map(x => x.id === 'level' ? `${L === 'de' ? 'Stufe' : 'Level'} ${x.from}→${x.to} (+${x.hp} HP)` : `${Rules.skillLabel(c.system, x.id, L)} ${x.from}→${x.to}`);
-    let line = (L === 'de' ? 'Sitzungsende – Entwicklung: ' : 'End of session – improvement: ') + (ups.length ? ups.join(', ') : (L === 'de' ? 'keine Steigerung' : 'no improvement'));
+    let line = (MP() ? me.name + ' – ' : '') + (L === 'de' ? 'Sitzungsende – Entwicklung: ' : 'End of session – improvement: ') + (ups.length ? ups.join(', ') : (L === 'de' ? 'keine Steigerung' : 'no improvement'));
     if (r.sanGain) line += L === 'de' ? `; Stabilität +${r.sanGain.amount}` : `; SAN +${r.sanGain.amount}`;
     pushMsg('engine', line);
     logRoll(line);
@@ -1229,7 +1649,7 @@
     const transcript = chunk.map(m => (m.role === 'player' ? 'PLAYER: ' : m.role === 'engine' ? 'ENGINE: ' : 'GM: ') + m.text).join('\n');
     try {
       const msgs = [{ role: 'system', content: 'You write concise, accurate chronicles of tabletop roleplaying sessions.' }, { role: 'user', content: Keeper.chronicleTask(c, transcript) }];
-      const out = await API.chat(msgs, { stream: false, temperature: 0.3, max_tokens: 700 });
+      const out = await API.chat(msgs, { stream: false, temperature: 0.3, max_tokens: 700, campaignId: S.campaignId });
       const txt = Keeper.stripThink(out).trim();
       if (txt && S.campaign === c) {
         c.chronicle = txt.slice(0, 4000);
@@ -1378,7 +1798,7 @@
         applyUi(); closeModal(); render(); if (S.view === 'home') showHome();
       } catch (err) { toast(errText(err), 'bad'); }
     };
-    $('#logoutBtn', m).onclick = async () => { if (window.Sound) window.Sound.stop(); await flushSave(); await API.logout().catch(() => {}); location.hash = ''; location.reload(); };
+    $('#logoutBtn', m).onclick = async () => { if (window.Sound) window.Sound.stop(); disconnectLive(); await flushSave(); await API.logout().catch(() => {}); location.hash = ''; location.reload(); };
     $('#logoutAllBtn', m).onclick = async () => { try { await API.logoutAll(); toast(t('set.loggedOutOthers')); } catch (e) { toast(errText(e), 'bad'); } };
     $('#pwForm', m).onsubmit = async e => {
       e.preventDefault();
@@ -1459,6 +1879,7 @@
   const ICON_BOOK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/></svg>';
   const ICON_USER = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>';
   const ICON_FOLDER = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M8 12h8M8 15h5"/></svg>';
+  const ICON_USERS = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" class="ic"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.6c2.6.1 4.4 1.8 5 4.9"/></svg>';
   const ICON_NOTE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
   const ICON_TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
   const ICON_DOWN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>';

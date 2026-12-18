@@ -29,6 +29,7 @@
     if (opts.stream !== undefined) body.stream = opts.stream;
     if (opts.temperature !== undefined) body.temperature = opts.temperature;
     if (opts.max_tokens !== undefined) body.max_tokens = opts.max_tokens;
+    if (opts.campaignId) body.campaignId = opts.campaignId;
     let r;
     try {
       r = await fetch('/api/llm/chat', {
@@ -106,6 +107,13 @@
     createCampaign: (title, system, data) => req('POST', '/api/campaigns', { title, system, data }),
     saveCampaign: (id, version, data, title, force) => req('PUT', '/api/campaigns/' + encodeURIComponent(id), { version, data, title, force }),
     deleteCampaign: id => req('DELETE', '/api/campaigns/' + encodeURIComponent(id), {}),
+    invite: (id, renew) => req('POST', '/api/campaigns/' + encodeURIComponent(id) + '/invite', { renew: !!renew }),
+    stopInvite: id => req('DELETE', '/api/campaigns/' + encodeURIComponent(id) + '/invite', {}),
+    kick: (id, uid) => req('DELETE', '/api/campaigns/' + encodeURIComponent(id) + '/members/' + uid, {}),
+    joinInfo: token => req('GET', '/api/join/' + encodeURIComponent(token)),
+    join: token => req('POST', '/api/join/' + encodeURIComponent(token), {}),
+    live: (id, text, done) => req('POST', '/api/campaigns/' + encodeURIComponent(id) + '/live', { text, done }),
+    lock: (id, release) => req('POST', '/api/campaigns/' + encodeURIComponent(id) + '/lock', { release: !!release }),
     models: () => req('GET', '/api/llm/models'),
     adminUsers: () => req('GET', '/api/admin/users'),
     adminDeleteUser: id => req('DELETE', '/api/admin/users/' + id, {}),

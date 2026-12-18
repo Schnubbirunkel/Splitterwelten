@@ -197,7 +197,12 @@ Skills: ${skillNames(sys, lang)}.`;
     const de = lang === 'de';
     const parts = [];
     parts.push('CURRENT STATE (from the rules engine – authoritative)');
-    parts.push(Rules.summary(c.character, lang));
+    const others = Object.values(c.players || {});
+    if (others.length) {
+      parts.push('PLAYER CHARACTERS (group game):');
+      parts.push(Rules.summary(c.character, lang));
+      others.forEach(p => parts.push(Rules.summary(p.character, lang)));
+    } else parts.push(Rules.summary(c.character, lang));
     if (c.scene && (c.scene.title || c.scene.time)) parts.push(`Scene: ${c.scene.title || ''}${c.scene.time ? ' – ' + c.scene.time : ''}`);
     if (c.clues.length) parts.push('Clues found: ' + c.clues.map(x => x.text).join(' | '));
     if (c.npcs.length) parts.push('Known NPCs: ' + c.npcs.map(n => `${n.name}${n.note ? ' (' + n.note + ')' : ''}`).join('; '));
@@ -205,6 +210,42 @@ Skills: ${skillNames(sys, lang)}.`;
     if (c.notes.length) parts.push('Your private notes: ' + c.notes.slice(-15).join(' | '));
     if (c.chronicle) parts.push((de ? 'Chronicle of earlier events (written in German)' : 'Chronicle of earlier events') + ':\n' + c.chronicle);
     return parts.join('\n\n');
+  }
+
+  /** Zusatzregeln für Gruppenspiele mit mehreren echten Spielern */
+  function groupRules(c) {
+    const pcs = [c.character].concat(Object.values(c.players || {}).map(p => p.character));
+    if (pcs.length < 2) return '';
+    const names = pcs.map(ch => ch.name).filter(Boolean);
+    return `GROUP GAME – ${pcs.length} player characters, each controlled by a different real player: ${names.join(', ')}.
+- Player messages start with the character's name ("Name: action"). All actions of one round arrive together; resolve them in a sensible order and react to every character.
+- Address the characters by name. Give every character something meaningful to do; do not let one character dominate.
+- EVERY check, opposed, sanity, attack, damage, heal, item_add, item_remove, condition and spend command MUST include "who":"<character name>". Only request a check from the character who attempts the action; you may request checks from several characters in one turn (max. one per character).
+- The "options" command offers 3 choices for the whole group; each player may pick one or write their own action.
+- Never decide what a player character says or does, even if their player did not act this round – they simply hold back.`;
+  }
+
+  /** Aufgabe: eine vom Spieler beschriebene Klasse in Spielwerte übersetzen (Antwort als JSON) */
+  function classTask(sysId, desc, lang) {
+    const sys = Rules.system(sysId);
+    const L = LANG_NAME[lang] || LANG_NAME.de;
+    const de = lang !== 'en';
+    const skills = sys.skills.map(([id, en, dn]) => `${id} (${de ? dn : en})`).join(', ');
+    const stats = sys.stats.map(k => `${k} (${sys.statNames[de ? 'de' : 'en'][k]})`).join(', ');
+    const examples = sys.occupations.map(o => o[de ? 'de' : 'en']).join(', ');
+    const schema = sysId === 'dsa'
+      ? `{"name":"<short class name>","description":"<1–2 sentences>","features":"<special abilities, 1 sentence>","attr":{"<attribute id>":1 or 2, ...max 4 points in total},"ap":"asp" for spellcasters | "kap" for blessed priests | null,"bonus":{"<skill id>":<1–10>, ...6 to 12 skills, sum at most 50},"equipment":["<item>", ...max 5]}`
+      : `{"name":"<short class name>","description":"<1–2 sentences>","features":"<special abilities, 1 sentence>","hd":<hit die 6, 8, 10 or 12>,"ac":<armor class 10–18 incl. typical armor>,"dexAc":<true if light/no armor so DEX adds to AC>,"cast":"INT"|"WIS"|"CHA"|null,"prio":[<all 6 ability ids, most important first>],"saves":[<2 ability ids>],"skills":[<up to 5 skill ids>],"equipment":["<item>", ...max 5]}`;
+    return [
+      { role: 'system', content: `You design balanced character classes for a solo tabletop game: ${SYSTEM_DESC[sysId]}. Reply with a single JSON object only – no explanation, no markdown.` },
+      { role: 'user', content: `CLASS TASK: The player describes their own class. Translate it into game values that fit the rules and are about as strong as the standard classes (${examples}).
+Player's description: """${String(desc).slice(0, 800)}"""
+Write "name", "description", "features" and "equipment" in ${L}.
+Attribute ids: ${stats}.
+Skill ids: ${skills}.
+Use only these ids. JSON format:
+${schema}` },
+    ];
   }
 
   function scenarioTask(c) {
@@ -297,11 +338,14 @@ ${transcript}
   function buildMessages(c, opts) {
     opts = opts || {};
     const msgs = [{ role: 'system', content: c.system === 'br' ? noirPrompt(c) : Rules.isFantasy(c.system) ? fantasyPrompt(c) : systemPrompt(c) }, { role: 'system', content: stateMessage(c) }];
+    const group = Object.keys(c.players || {}).length > 0;
+    const gr = groupRules(c);
+    if (gr) msgs[0].content += '\n\n' + gr;
     const hist = c.messages.filter(m => !m.summarized && (m.role === 'player' || m.role === 'gm' || m.role === 'engine'));
     const recent = hist.slice(-(opts.window || 30));
     for (const m of recent) {
       const role = m.role === 'gm' ? 'assistant' : 'user';
-      let content = m.role === 'gm' ? (m.raw || m.text) : m.role === 'engine' ? '[ENGINE] ' + m.text : m.text;
+      let content = m.role === 'gm' ? (m.raw || m.text) : m.role === 'engine' ? '[ENGINE] ' + m.text : (m.name && group ? `${m.name}: ${m.text}` : m.text);
       if (m.role === 'gm') content = stripThink(content).replace(/<secret>[\s\S]*?<\/secret>/i, '').trim();
       const prev = msgs[msgs.length - 1];
       if (prev.role === role && role === 'user') prev.content += '\n' + content;
@@ -318,7 +362,7 @@ ${transcript}
     return msgs;
   }
 
-  const api = { systemPrompt, stateMessage, scenarioTask, chronicleTask, parse, visible, buildMessages, stripThink };
+  const api = { systemPrompt, stateMessage, groupRules, classTask, scenarioTask, chronicleTask, parse, visible, buildMessages, stripThink };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Keeper = api;
 })(typeof window !== 'undefined' ? window : globalThis);
