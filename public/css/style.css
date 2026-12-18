@@ -588,3 +588,15 @@ details.alloc.show-rare .alloc-t tr.rare { display: table-row; }
 .dg-make .chip input { margin: 0 4px 0 0; }
 .dg-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 8px; }
 .dg-choice { margin: 6px 0; }
+/* Cyberpunk 2020: Schadensleiste und Panzerung je Trefferzone */
+.cp-state { margin: .4rem 0 .6rem; }
+.cp-wounds { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
+.cp-wbox { justify-content: center; }
+.cp-wbox { display: inline-flex; gap: 1px; padding: 2px; border: 1px solid var(--line, rgba(255,255,255,.25)); border-radius: 3px; }
+.cp-wbox.mortal { border-color: rgba(255, 60, 90, .55); }
+.cp-wbox i { width: 4px; height: 12px; background: rgba(255,255,255,.08); display: inline-block; }
+.cp-wbox i.on { background: var(--bad, #e0405a); }
+.cp-locs { display: grid; grid-template-columns: repeat(6, 1fr); gap: .3rem; margin-top: .25rem; }
+.cp-locs > .muted { grid-column: 1 / -1; }
+.cp-loc { display: inline-flex; flex-direction: column; align-items: center; font-size: .85em; text-align: center; line-height: 1.15; }
+.cp-loc input { width: 3.2em; }

@@ -31,12 +31,12 @@ function reply(messages) {
 Neonlicht flackert über dem Nudelstand unter der Hochstraße. Dein Fixer Dex Moreau schiebt dir einen Datenchip über die Theke. „Einfacher Job, Choom. Abholen, abliefern, fünftausend Eddies.“ Hinter ihm parkt ein schwarzer Van ohne Kennzeichen.
 <engine>[{"cmd":"scene","title":"Nudelstand unter der Hochstraße","time":"Nacht, Smog","mood":"night"},{"cmd":"npc","name":"Dex Moreau","note":"Fixer, hat den Job vermittelt"},{"cmd":"options","choices":[{"text":"Ich frage Dex, wer der Auftraggeber ist."},{"text":"Ich scanne den Van unauffällig.","skill":"Wahrnehmung","difficulty":"hard"},{"text":"Ich nehme den Chip und gehe sofort."}]}]</engine>`;
     }
-    if (/\[ENGINE\]/.test(last) && !/greift an|attacks|schießt|shoots|Nahkampf gegen|Close combat vs/.test(last)) {
+    if (/\[ENGINE\]/.test(last) && !/greift an|greift im Nahkampf an|attacks|attacks in melee|schießt|shoots|Nahkampf gegen|Close combat vs/.test(last)) {
       return `Im Van sitzen zwei Konzernschläger mit Smartguns. Einer springt heraus und legt auf dich an.
-<engine>[{"cmd":"clue","text":"Der Van gehört Halvorsen Dynamics."},{"cmd":"attack","npc":"Konzernschläger","bonus":12,"damage":"3d6","reason":"Feuerstoß aus der Smartgun."}]</engine>`;
+<engine>[{"cmd":"clue","text":"Der Van gehört Halvorsen Dynamics."},{"cmd":"attack","npc":"Konzernschläger","bonus":13,"damage":"3d6","ranged":true,"range":"close","reason":"Feuerstoß aus der Smartgun."},{"cmd":"ip","skill":"Wahrnehmung","amount":2}]</engine>`;
     }
     return `Dex grinst schief. „Frag nicht so viel. Das Geld ist echt.“
-<engine>[{"cmd":"options","choices":[{"text":"Ich lehne den Job ab."},{"text":"Ich drohe Dex.","skill":"Verhör & Einschüchtern"},{"text":"Ich hacke den Chip.","skill":"Netrunning","difficulty":"hard"}]}]</engine>`;
+<engine>[{"cmd":"options","choices":[{"text":"Ich lehne den Job ab."},{"text":"Ich drohe Dex.","skill":"Einschüchtern"},{"text":"Ich hacke den Chip.","skill":"Interface","difficulty":"hard"}]}]</engine>`;
   }
   if (/neo-noir science fiction/.test(sys)) {
     if (/SZENARIO-AUFGABE|SCENARIO TASK|OPENING TASK/.test(last)) {
@@ -45,7 +45,7 @@ Neonlicht flackert über dem Nudelstand unter der Hochstraße. Dein Fixer Dex Mo
 Säureregen läuft in Schlieren über die Frontscheibe deines Spinners. Unter dir flackert der Sektor 4 in Pink und Cyan. Dein Funkgerät knackt: „Inspektor, Leiche im Nudelmarkt. Augen entfernt. Sieht nach Replikantenarbeit aus.“
 <engine>[{"cmd":"scene","title":"Nudelmarkt, Sektor 4","time":"Nacht, Regen","mood":"rain"},{"cmd":"npc","name":"Sgt. Okafor","note":"Streifenpolizist am Tatort"},{"cmd":"options","choices":[{"text":"Ich befrage Sergeant Okafor."},{"text":"Ich untersuche die Leiche genauer.","skill":"Beobachtung","difficulty":"hard"},{"text":"Ich zapfe die Überwachungskameras an.","skill":"Technik","difficulty":"regular"}]}]</engine>`;
     }
-    if (/\[ENGINE\]/.test(last) && !/greift an|attacks|schießt|shoots|Nahkampf gegen|Close combat vs/.test(last)) {
+    if (/\[ENGINE\]/.test(last) && !/greift an|greift im Nahkampf an|attacks|attacks in melee|schießt|shoots|Nahkampf gegen|Close combat vs/.test(last)) {
       return `In den Kameradaten flackert ein Gesicht. Hinter dir löst sich ein Schatten aus dem Neonlicht und hebt eine Waffe.
 <engine>[{"cmd":"clue","text":"Die Täterin trägt eine Barkeeper-Uniform."},{"cmd":"attack","npc":"Unbekannte","npcAttr":10,"npcValue":10,"damage":"2","ranged":true,"reason":"Ein Schuss aus dem Dunkel."},{"cmd":"attack","npc":"Schläger","npcAttr":10,"npcValue":8,"damage":"1","reason":"Ein Faustschlag."},{"cmd":"stress","factor":2,"source":"Leiche ohne Augen"}]</engine>`;
     }
@@ -61,7 +61,7 @@ Säureregen läuft in Schlieren über die Frontscheibe deines Spinners. Unter di
 Regen trommelt auf das Schindeldach der Taverne „Zum Krummen Kessel“. Am Kamin sitzt eine Frau in nassem Reisemantel und mustert dich. „Du siehst aus, als könntest du ein Schwert halten“, sagt sie. „Drei Holzfäller sind im Grauwald verschwunden. Der Vogt zahlt gut.“
 <engine>[{"cmd":"scene","title":"Taverne Zum Krummen Kessel","time":"Abend","mood":"tavern"},{"cmd":"npc","name":"Merle","note":"Botin des Vogts"},{"cmd":"options","choices":[{"text":"Ich frage Merle nach den Holzfällern."},{"text":"Ich schleiche mich hinter den Tresen und belausche den Wirt.","skill":"${sneak}","difficulty":"hard"},{"text":"Ich klettere aufs Dach, um den Grauwald zu sehen.","skill":"${climb}","difficulty":"regular"}]}]</engine>`;
     }
-    if (/\[ENGINE\]/.test(last) && !/greift an|attacks|schießt|shoots|Nahkampf gegen|Close combat vs/.test(last)) {
+    if (/\[ENGINE\]/.test(last) && !/greift an|greift im Nahkampf an|attacks|attacks in melee|schießt|shoots|Nahkampf gegen|Close combat vs/.test(last)) {
       return `Der Wirt flüstert mit einem Fremden über „den Turm“. Plötzlich springt der Fremde auf und zieht ein Messer.
 <engine>[{"cmd":"clue","text":"Im Grauwald steht ein alter Wachturm."},{"cmd":"attack","npc":"Fremder","bonus":4,"damage":"1d4+2","reason":"Der Fremde sticht zu."}]</engine>`;
     }

@@ -336,20 +336,46 @@ test('Zauber: Plätze, Kosten, Rast', () => {
   assert.equal(R.spellsOf(rk, 'de')[0].name, 'Runenschild');
 });
 
-test('Cyberpunk-Stil: Probe, Panzerung, Glück', () => {
+test('Cyberpunk 2020: Probe, Trefferzone, Panzerung, BTM, Glück, IP', () => {
   const ch = R.createCharacter('cp', { occupation: 'solo', name: 'V' });
-  assert.equal(ch.hp.max, 10 + 5 * Math.ceil((ch.stats.BODY + ch.stats.WILL) / 2));
-  assert.equal(ch.armor.sp, 11);
+  assert.equal(ch.hp.max, 40); assert.equal(ch.v2020, true);
+  assert.equal(ch.skills.combatsense, 6);
+  assert.equal(Object.values(ch.skills).reduce((a, b) => a + b, 0) >= 40, true);
+  assert.equal(ch.armorLoc.torso, 18); assert.equal(ch.armorLoc.head, 14);
   const r = R.check(ch, { name: 'Pistole', difficulty: 'regular' }, 'de');
   assert.equal(r.system, 'cp'); assert.equal(r.base, ch.stats.REF + ch.skills.handgun); assert.equal(r.dv, 15);
-  const before = ch.hp.cur;
-  const d = R.damage(ch, 12, { armor: true });
-  assert.equal(d.amount, 1); assert.equal(ch.armor.sp, 10); assert.equal(ch.hp.cur, before - 1);
+  assert.equal(R.check(ch, { name: 'Pistole', range: 'long' }, 'de').dv, 25);
+  ch.stats.BODY = 8; R.derive(ch); assert.equal(ch.btm, 3);
+  const d = R.damage(ch, 18, { armor: true, location: 'torso' });
+  assert.equal(d.amount, 0); assert.equal(ch.armorLoc.torso, 18);
+  const d2 = R.damage(ch, 24, { armor: true, location: 'torso' });
+  assert.equal(d2.amount, 24 - 18 - 3); assert.equal(ch.armorLoc.torso, 17); assert.equal(ch.hp.cur, 40 - 3);
+  const d3 = R.damage(ch, 10, { armor: true, location: 'rleg' });
+  assert.equal(d3.amount, 7); assert.match(R.reportDamage(d3, 'de'), /rechtes Bein/);
+  const d4 = R.damage(ch, 20, { armor: true, location: 'head', ap: true });
+  assert.equal(d4.armor.sp, 7); assert.equal(d4.amount, 6 - 3);
   const f = { system: 'cp', canLuck: true, luckCost: 2, total: 13, ref: { kind: 'skill', id: 'handgun' } };
   assert.equal(R.spendLuck(ch, f), true); assert.equal(f.success, true); assert.equal(ch.luckPool.cur, ch.luckPool.max - 2);
-  assert.match(R.summary(ch, 'de'), /Rollenfähigkeit/);
+  ch.skills.handgun = 3; const ip = R.cpAddIP(ch, 'handgun', 30); assert.deepEqual(ip.ups, [4]); assert.equal(ip.ip, 0);
+  assert.match(R.summary(ch, 'de'), /Kampfgespür/);
 });
-
+test('Cyberpunk 2020: tödliche Wunden, Kopftreffer, alte Figuren umwandeln', () => {
+  const ch = R.createCharacter('cp', { occupation: 'netrunner', name: 'N' });
+  ch.armorLoc.head = 0; ch.stats.BODY = 6; R.derive(ch);
+  const h = R.damage(ch, 11, { armor: true, location: 'head' });
+  assert.ok(h.effects.includes('dead'));
+  const c2 = R.createCharacter('cp', { occupation: 'netrunner', name: 'M' });
+  c2.stats.BODY = 10; R.derive(c2); c2.hp.cur = 28;
+  const m = R.damage(c2, 8, { location: 'torso' });
+  assert.equal(m.wound, 'mortal0'); assert.ok(m.death);
+  const old = { system: 'cp', name: 'Alt', occupation: 'exec', age: 30, stats: { INT: 7, REF: 6, DEX: 8, TECH: 5, COOL: 6, WILL: 7, LUCK: 5, MOVE: 6, BODY: 6, EMP: 6 },
+    skills: { evasion: 4, perception: 5, handgun: 3, concentration: 2 }, hp: { cur: 20, max: 40 }, armor: { sp: 7 }, marks: {}, conditions: [], inventory: [], notes: '' };
+  R.derive(old);
+  assert.equal(old.v2020, true); assert.equal(old.occupation, 'corp'); assert.equal(old.stats.REF, 8); assert.equal(old.stats.COOL, 7);
+  assert.equal(old.skills.dodge, 4); assert.equal(old.skills.awareness, 5); assert.equal(old.skills.resisttorture, 2);
+  assert.equal(old.hp.cur, 20); assert.equal(old.armorLoc.torso, 7); assert.ok(old.skills.resources >= 4);
+  assert.equal(old.stats.DEX, undefined);
+});
 test('Inventar: alte Einträge, Waffe verbessern, Bonus in Probe und Schaden', () => {
   const ch = R.createCharacter('dnd', { name: 'X', occupation: 'fighter' });
   ch.inventory = ['Langschwert', '3 Heiltränke', 'Seil'];

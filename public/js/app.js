@@ -425,7 +425,7 @@
     if (ch.system === 'coc') return [['TP', ch.hp.max], [t('sheet.san'), ch.san.cur], [t('sheet.luck'), ch.luck], ['MP', ch.mp.max], [t('sheet.db'), ch.damageBonus]];
     if (ch.system === 'dg') return [['TP', ch.hp.max], [t('sheet.san'), ch.san.cur], ['BP', ch.san.bp], ['WP', ch.wp.max]];
     if (ch.system === 'br') return [[t('sheet.health'), ch.hp.max], [t('sheet.resolve'), ch.resolve.max]];
-    if (ch.system === 'cp') return [[t('sheet.hpcp'), ch.hp.max], [t('sheet.armor'), ch.armor.sp], [t('sheet.luckpool'), ch.luckPool.max], [t('sheet.humanity'), ch.hum.max]];
+    if (ch.system === 'cp') return [['BTM', '−' + ch.btm], [t('cp.run'), ch.run + ' m'], [t('sheet.armor'), Object.values(ch.armorLoc || {}).join('/')], [t('sheet.luckpool'), ch.luckPool.max], [t('sheet.humanity'), ch.hum.max]];
     if (ch.system === 'dsa') return [['LeP', ch.hp.max]].concat(ch.ap ? [[ch.ap.kind === 'asp' ? 'AsP' : 'KaP', ch.ap.max]] : []).concat([['SchiP', ch.fate.max], ['AT', ch.skills.attack], ['PA', ch.skills.parry], ['AW', ch.skills.dodge]]);
     return [['HP', ch.hp.max], [lang() === 'de' ? 'RK' : 'AC', ch.ac], ['Init', Rules.signed(Rules.abilityMod(ch.stats.DEX))], [t('sheet.prof'), '+' + Rules.profBonus(ch.level)]];
   }
@@ -531,7 +531,7 @@
     const res = derivedList(ch);
     const occ = (d.occupation === 'custom' && d.customOcc) || sys.occupations.find(o => o.id === d.occupation) || sys.occupations[0];
     const ownClass = d.system === 'dsa' || d.system === 'dnd';
-    const topIds = occ.keySkills ? occ.keySkills.concat(occ.extra || []) : occ.bonus ? Object.keys(occ.bonus) : occ.skills ? (Array.isArray(occ.skills) ? occ.skills : Object.keys(occ.skills)) : occ.prof.filter(id => !id.startsWith('save_'));
+    const topIds = occ.career ? occ.career.slice() : occ.keySkills ? occ.keySkills.concat(occ.extra || []) : occ.bonus ? Object.keys(occ.bonus) : occ.skills ? (Array.isArray(occ.skills) ? occ.skills : Object.keys(occ.skills)) : occ.prof.filter(id => !id.startsWith('save_'));
     const top = topIds.map(k => [Rules.skillLabel(d.system, k, L), ch.skills[k] || 0, k]).sort((a, b) => b[1] - a[1]).slice(0, 8);
     const heroLabel = d.system === 'br' || d.system === 'cp' ? 'new.character' : isF(d.system) ? 'new.hero' : d.system === 'dg' ? 'new.agent' : 'new.investigator';
     app.innerHTML = `${topBar(`<span>${esc(d.join ? t('mp.joinTitle', { title: S.campaign.title }) : t('new.title'))}</span>`)}
@@ -1703,7 +1703,7 @@
             if (cmd.cmd === 'stress') break;
             if (fantasy) {
               // Fantasy kennt keine Stabilität: Willensprobe statt Stabilitätswurf
-              c.pending.push({ id: uid(), cmd: { cmd: 'check', skill: c.system === 'dsa' ? 'selfcontrol' : c.system === 'cp' ? 'concentration' : c.system === 'br' ? 'insight' : 'save_wis', difficulty: 'regular', reason: cmd.source || '' }, state: 'open', who });
+              c.pending.push({ id: uid(), cmd: { cmd: 'check', skill: c.system === 'dsa' ? 'selfcontrol' : c.system === 'cp' ? 'COOL' : c.system === 'br' ? 'insight' : 'save_wis', difficulty: 'regular', reason: cmd.source || '' }, state: 'open', who });
               break;
             }
             c.pending.push({ id: uid(), cmd, state: 'open', who });
@@ -1796,6 +1796,26 @@
             }
             const r = Rules.restSpells(ch);
             if (r.slots || r.ap !== undefined) { const line = tag(restLine(ch, r, L)); engineLines.push(line); logRoll(line); }
+            break;
+          }
+          case 'ip': {
+            if (ch.system !== 'cp') break;
+            const ref = Rules.resolve(ch, cmd.skill || '', L); if (!ref || ref.kind !== 'skill') break;
+            const r = Rules.cpAddIP(ch, ref.id, cmd.amount || cmd.points || 0); if (!r) break;
+            const line = tag(t('cp.ipLine', { s: ref.label, n: parseInt(cmd.amount || cmd.points, 10) || 0, ip: r.ip, next: r.next }) + (r.ups.length ? ' ⇒ ' + t('cp.ipUp', { v: ch.skills[ref.id] }) : ''));
+            engineLines.push(line); logRoll(line);
+            break;
+          }
+          case 'death_save': {
+            if (ch.system !== 'cp') break;
+            const r = Rules.cpDeathSave(ch); if (!r) break;
+            const line = tag(t(r.ok ? 'cp.deathOk' : 'cp.deathFail', { r: r.roll, t: r.target }));
+            engineLines.push(line); logRoll(line);
+            break;
+          }
+          case 'stabilize': {
+            if (ch.system !== 'cp') break;
+            Rules.cpStabilize(ch); const line = tag(t('cp.stabilized')); engineLines.push(line); logRoll(line);
             break;
           }
           case 'humanity': {
@@ -2006,6 +2026,7 @@
     } else if (cmd.cmd === 'attack') {
       p.result = ch.system === 'coc' || ch.system === 'dg' ? Rules.npcAttack(ch, Object.assign(cocAtkSpec(cmd), { reaction }), L)
         : ch.system === 'br' ? Rules.npcAttack(ch, { npc: cmd.npc, ranged: cocAtkSpec(cmd).ranged || /blaster|schie|shoot/i.test(String(cmd.weapon || '')), npcAttr: cmd.npcAttr || cmd.attr, npcValue: cmd.npcValue || cmd.skill, damage: cmd.damage, critDie: cmd.critDie || cmd.crit_die, dmgType: cmd.dmgType || cmd.damage_type, bonus: cmd.bonus }, L)
+        : ch.system === 'cp' ? Rules.npcAttack(ch, { npc: cmd.npc, bonus: cmd.bonus, ranged: cocAtkSpec(cmd).ranged || !!cmd.range, range: cmd.range, dv: cmd.dv, location: cmd.location }, L)
         : Rules.npcAttack(ch, { npc: cmd.npc, bonus: cmd.bonus, difficulty: cmd.difficulty }, L);
       applyAttackDamage(p);
     } else {
@@ -2022,7 +2043,7 @@
   function applyAttackDamage(p) {
     const ch = pc(p); const L = narrLang();
     if (p.cmd.cmd !== 'attack' || !p.result) return;
-    if (p.dmgApplied) { ch.hp.cur = p.dmgApplied.before; ch.conditions = p.dmgApplied.conditions; if (p.dmgApplied.crits) ch.crits = p.dmgApplied.crits; if (ch.armor && p.dmgApplied.armor !== undefined) ch.armor.sp = p.dmgApplied.armor; p.dmgApplied = null; p.dmgReport = ''; }
+    if (p.dmgApplied) { ch.hp.cur = p.dmgApplied.before; ch.conditions = p.dmgApplied.conditions; if (p.dmgApplied.crits) ch.crits = p.dmgApplied.crits; if (ch.armor && p.dmgApplied.armor !== undefined) ch.armor.sp = p.dmgApplied.armor; if (p.dmgApplied.armorLoc) ch.armorLoc = p.dmgApplied.armorLoc; p.dmgApplied = null; p.dmgReport = ''; }
     if (ch.system === 'br') {
       if (!p.result.hit || !p.result.brDmg) return;
       p.dmgApplied = { before: ch.hp.cur, conditions: ch.conditions.slice(), crits: (ch.crits || []).slice() };
@@ -2035,7 +2056,14 @@
     if (p.result.crit && ch.system === 'dnd') amount = amount.replace(/(\d+)d(\d+)/i, (m, n, d) => `${n * 2}d${d}`);
     if (p.result.extreme && ch.system === 'coc') amount = Rules.cocExtremeDamage(amount, p.result.impale);
     const dg = ch.system === 'dg';
-    const r = Rules.damage(ch, amount, { source: p.cmd.npc, lang: L, armor: ch.system === 'cp' || dg, crit: (ch.system === 'cp' || dg) && p.result.crit, lethality: dg ? parseInt(p.cmd.lethality, 10) || 0 : 0, ap: dg && (p.cmd.ap === true || p.cmd.armor_piercing === true) });
+    if (ch.system === 'cp') {
+      before.armorLoc = Object.assign({}, ch.armorLoc);
+      const r = Rules.damage(ch, amount, { source: p.cmd.npc, lang: L, armor: true, location: p.cmd.location, ap: p.cmd.ap === true || p.cmd.armor_piercing === true });
+      if (r.error) return;
+      p.dmgApplied = before; p.dmgReport = Rules.reportDamage(r, L);
+      return;
+    }
+    const r = Rules.damage(ch, amount, { source: p.cmd.npc, lang: L, armor: dg, crit: dg && p.result.crit, lethality: dg ? parseInt(p.cmd.lethality, 10) || 0 : 0, ap: dg && (p.cmd.ap === true || p.cmd.armor_piercing === true) });
     if (r.error) return;
     if (ch.armor) before.armor = r.armor ? r.armor.sp : ch.armor.sp;
     p.dmgApplied = before;
@@ -2384,6 +2412,14 @@
     $('#sessEnd').onclick = sessionEnd;
   }
 
+  /** Cyberpunk 2020: Wundzustand (40er-Schadensleiste) und Panzerung je Trefferzone */
+  function cpStateHtml(ch, ed) {
+    const L = lang(); const dmg = 40 - ch.hp.cur;
+    const boxes = Array.from({ length: 10 }, (_, i) => `<span class="cp-wbox ${dmg > i * 4 ? 'hit' : ''} ${i >= 4 ? 'mortal' : ''}" title="${esc(Rules.cpWoundText(Rules.cpWoundKey(i + 1), L))}">${Array.from({ length: 4 }, (_, j) => `<i class="${dmg > i * 4 + j ? 'on' : ''}"></i>`).join('')}</span>`).join('');
+    const locs = Rules.CP_LOCS.map(l => `<span class="cp-loc"><small>${esc(Rules.CP_LOC_TEXT[L === 'en' ? 'en' : 'de'][l])}</small>${ed ? `<input type="number" data-armorloc="${l}" value="${(ch.armorLoc || {})[l] | 0}" min="0" max="40">` : `<b>${(ch.armorLoc || {})[l] | 0}</b>`}</span>`).join('');
+    return `<div class="cp-state"><div class="cp-wounds">${boxes}</div><p class="small"><b>${esc(Rules.cpWoundText(Rules.cpWoundKey(Rules.cpWound(ch)), L))}</b> · ${esc(t('cp.damage'))} ${dmg}/40 · BTM −${ch.btm} · ${esc(t('cp.run'))} ${ch.run} m</p><div class="cp-locs"><span class="muted small">${esc(t('sheet.armor'))} (SP)</span>${locs}</div></div>`;
+  }
+
   function renderFantasySheet(el) {
     const c = S.campaign; const ch = viewChar(); const sys = Rules.system(c.system); const L = lang();
     const occ = Rules.occOf(ch);
@@ -2392,13 +2428,13 @@
     const skillRow = id => {
       const v = ch.skills[id] || 0;
       const def = sys.skills.find(x => x[0] === id);
-      const sub = br || cp ? def[3] + (cp ? ' ' + ch.stats[def[3]] + ' + ' + v : '') : dsa ? (def[4] ? def[4].join('/') : 'W20') : (ch.prof[id] ? t('sheet.proficient') : '');
+      const sub = br || cp ? def[3] + (cp ? ' ' + ch.stats[def[3]] + ' + ' + v + (ch.ip && ch.ip[id] ? ' · IP ' + ch.ip[id] + '/' + Math.max(1, v) * 10 * def[4] : '') + (def[4] > 1 ? ' · ×' + def[4] : '') : '') : dsa ? (def[4] ? def[4].join('/') : 'W20') : (ch.prof[id] ? t('sheet.proficient') : '');
       const cls = cp ? (v >= 6 ? 'high' : v === 0 ? 'zero' : '') : br ? (v >= 10 ? 'high' : v === 0 ? 'zero' : '') : dsa ? (v >= 10 ? 'high' : v === 0 ? 'zero' : '') : (ch.prof[id] ? 'high' : '');
       return `<button class="skill ${cls}" data-free="${id}" ${ed ? 'disabled' : ''}>
         <span class="sk-name">${ch.marks && ch.marks[id] ? '<i class="mark" title="' + esc(t('sheet.marked')) + '"></i>' : ''}${esc(Rules.skillLabel(c.system, id, L))}<small class="sk-sub">${esc(sub)}</small></span>
         ${ed && cp ? `<input type="number" data-skill="${id}" value="${v}" min="0" max="10">` : ed && br ? `<select data-skill="${id}">${[0, 6, 8, 10, 12].map(n => `<option value="${n}" ${n === v ? 'selected' : ''}>${n ? 'W' + n : '–'}</option>`).join('')}</select>` : ed && dsa ? `<input type="number" data-skill="${id}" value="${v}" min="0" max="25">` : ed && !dsa ? `<input type="checkbox" data-prof="${id}" ${ch.prof[id] ? 'checked' : ''} title="${esc(t('sheet.proficient'))}">` : `<span class="sk-v">${esc(skillValueText(ch, id))}</span>`}</button>`;
     };
-    const combat = cp ? ['handgun', 'rifle', 'melee', 'brawling', 'evasion'] : br ? ['closecombat', 'firearms', 'mobility'] : dsa ? ['attack', 'parry', 'ranged', 'dodge'] : ['attack_melee', 'attack_ranged', 'spell_attack'];
+    const combat = cp ? [occ && occ.career ? occ.career[0] : 'combatsense', 'handgun', 'rifle', 'smg', 'melee', 'brawling', 'dodge', 'awareness'] : br ? ['closecombat', 'firearms', 'mobility'] : dsa ? ['attack', 'parry', 'ranged', 'dodge'] : ['attack_melee', 'attack_ranged', 'spell_attack'];
     const saves = dsa || br || cp ? [] : sys.skills.filter(x => x[0].startsWith('save_')).map(x => x[0]);
     const talents = sys.skills.map(x => x[0]).filter(id => !combat.includes(id) && !saves.includes(id));
     el.innerHTML = `
@@ -2408,13 +2444,13 @@
           <p>${esc(occ ? occ[L] : ch.occupation)}${dsa || br || cp ? '' : `, ${esc(t('sheet.level'))} ${ch.level}`} · ${esc(ch.age)}</p>
           <button class="btn ghost small" id="editBtn">${esc(ed ? t('sheet.done') : t('sheet.edit'))}</button>
         </div>
-        ${bar(cp ? t('sheet.hpcp') : br ? t('sheet.health') : dsa ? t('sheet.lep') : t('sheet.hp'), ch.hp.cur, ch.hp.max, 'hp')}
+        ${cp ? '' : bar(br ? t('sheet.health') : dsa ? t('sheet.lep') : t('sheet.hp'), ch.hp.cur, ch.hp.max, 'hp')}
         ${ch.ap ? bar(t('sheet.' + ch.ap.kind), ch.ap.cur, ch.ap.max, 'mp') : ''}
-        ${cp ? bar(t('sheet.luckpool'), ch.luckPool.cur, ch.luckPool.max, 'luck') + bar(t('sheet.humanity'), ch.hum.cur, ch.hum.max, 'san') + bar(t('sheet.armor') + ' (SP)', ch.armor.sp, ch.armor.max, 'mp') : br ? bar(t('sheet.resolve'), ch.resolve.cur, ch.resolve.max, 'san') : bar(dsa ? t('sheet.fate') : t('sheet.insp'), ch.fate.cur, ch.fate.max, 'luck')}
+        ${cp ? bar(t('sheet.luckpool'), ch.luckPool.cur, ch.luckPool.max, 'luck') + bar(t('sheet.humanity'), ch.hum.cur, ch.hum.max, 'san') + cpStateHtml(ch, ed) : br ? bar(t('sheet.resolve'), ch.resolve.cur, ch.resolve.max, 'san') : bar(dsa ? t('sheet.fate') : t('sheet.insp'), ch.fate.cur, ch.fate.max, 'luck')}
         ${ed ? `<div class="grid3 small-inputs">
           <label>${esc(dsa ? 'LeP' : 'HP')}<input type="number" data-res="hp" value="${ch.hp.cur}"></label>
           ${ch.ap ? `<label>${ch.ap.kind === 'asp' ? 'AsP' : 'KaP'}<input type="number" data-res="ap" value="${ch.ap.cur}"></label>` : ''}
-          ${cp ? `<label>${esc(t('sheet.luckpool'))}<input type="number" data-res="luckpool" value="${ch.luckPool.cur}"></label><label>${esc(t('sheet.humanity'))}<input type="number" data-res="hum" value="${ch.hum.cur}"></label><label>SP<input type="number" data-res="sp" value="${ch.armor.sp}" min="0" max="25"></label>` : br ? `<label>${esc(t('sheet.resolve'))}<input type="number" data-res="resolve" value="${ch.resolve.cur}"></label>` : `<label>${esc(dsa ? 'SchiP' : t('sheet.insp'))}<input type="number" data-res="fate" value="${ch.fate.cur}"></label>`}
+          ${cp ? `<label>${esc(t('sheet.luckpool'))}<input type="number" data-res="luckpool" value="${ch.luckPool.cur}"></label><label>${esc(t('sheet.humanity'))}<input type="number" data-res="hum" value="${ch.hum.cur}"></label>` : br ? `<label>${esc(t('sheet.resolve'))}<input type="number" data-res="resolve" value="${ch.resolve.cur}"></label>` : `<label>${esc(dsa ? 'SchiP' : t('sheet.insp'))}<input type="number" data-res="fate" value="${ch.fate.cur}"></label>`}
           ${dsa || br || cp ? '' : `<label>${esc(t('sheet.level'))}<input type="number" data-res="level" value="${ch.level}" min="1" max="20"></label><label>${esc(t('sheet.ac'))}<input type="number" data-res="ac" value="${ch.ac}" min="5" max="30"></label>`}
         </div>` : ''}
         ${br && ch.replicant ? `<p class="muted small">${esc(t('sheet.replicant'))}</p>` : ''}
@@ -2480,7 +2516,8 @@
     const ch = viewChar();
     const num = (v, lo, hi) => Math.max(lo, Math.min(hi, parseInt(v, 10) || 0));
     if ($('#edName')) ch.name = $('#edName').value.trim().slice(0, 60);
-    $$('[data-stat]').forEach(i => (ch.stats[i.dataset.stat] = num(i.value, 1, ch.system === 'coc' ? 99 : isF(ch.system) ? 25 : 18)));
+    $$('[data-stat]').forEach(i => (ch.stats[i.dataset.stat] = num(i.value, ch.system === 'cp' ? 2 : 1, ch.system === 'coc' ? 99 : ch.system === 'cp' ? 15 : isF(ch.system) ? 25 : 18)));
+    $$('[data-armorloc]').forEach(i => { ch.armorLoc = ch.armorLoc || {}; ch.armorLoc[i.dataset.armorloc] = num(i.value, 0, 40); });
     $$('[data-skill]').forEach(i => (ch.skills[i.dataset.skill] = num(i.value, 0, ch.system === 'dsa' ? 25 : ch.system === 'br' ? 12 : ch.system === 'cp' ? 10 : ch.system === 'coc' ? 199 : 99)));
     $$('[data-prof]').forEach(i => { if (i.checked) ch.prof[i.dataset.prof] = true; else delete ch.prof[i.dataset.prof]; });
     $$('[data-res=level]').forEach(i => (ch.level = num(i.value, 1, 20)));

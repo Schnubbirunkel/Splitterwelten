@@ -12,12 +12,12 @@
     dg: 'modern-day conspiracy horror about federal agents secretly fighting the unnatural (percentile system in the style of Delta Green)',
     dsa: 'classic low-magic fantasy adventure in a richly detailed medieval world of gods, guilds, magic academies and dark forests (3d20 skill checks in the style of Das Schwarze Auge 5)',
     dnd: 'heroic high-fantasy adventure with dungeons, monsters, magic and treasure (d20 system in the style of D&D 5th edition)',
-    cp: 'gritty high-tech, low-life cyberpunk in a lawless corporate-run free city of the 2040s: chrome and street gangs, netrunners, fixers and mercenaries doing dangerous jobs for money, megacorporations above the law, cyberware that eats away at humanity (stat + skill + d10 system in the style of Cyberpunk RED)',
+    cp: 'gritty high-tech, low-life cyberpunk in a lawless corporate-run free city of the 2040s: chrome and street gangs, netrunners, fixers and mercenaries doing dangerous jobs for money, megacorporations above the law, cyberware that eats away at humanity (stat + skill + d10 system following the Cyberpunk 2020 rules)',
     br: 'neo-noir science fiction in a rain-soaked megacity of the near future, where artificial humans ("replicants") are hunted by special police detectives and the line between human and machine blurs (dice-pool system in the style of the Blade Runner roleplaying game)',
   };
 
   const DIFF_HELP = {
-    cp: '"veryeasy" (DV 9) | "easy" (DV 13) | "regular" (DV 15) | "hard" (DV 17) | "veryhard" (DV 21), or give "dv": <number> directly. "bonus": 1 / "penalty": 1 for clearly favourable/unfavourable circumstances (±2)',
+    cp: '"easy" (DV 10) | "regular" (DV 15, average) | "hard" (DV 20, difficult) | "veryhard" (DV 25) | "impossible" (DV 30, nearly impossible), or give "dv": <number> directly. Ranged attacks: give "range": "pointblank" (DV 10) | "close" (15) | "medium" (20) | "long" (25) | "extreme" (30) instead. "modifier": <number> for situational modifiers (e.g. aiming +1 per turn up to +3, moving target −3, called shot −4, darkness −4)',
     coc: '"regular" | "hard" | "extreme"  (bonus/penalty: 0–2 extra dice for favourable/unfavourable circumstances)',
     dg: '"easy" (+20%) | "regular" | "hard" (−20%) | "veryhard" (−40%)',
     dsa: '"veryeasy" (+3) | "easy" (+1) | "regular" | "hard" (−2) | "veryhard" (−4)  (modifier on the three attributes; you may give "modifier": -6..+3 instead)',
@@ -100,12 +100,17 @@ THE RULES ENGINE (mandatory)
 - NEVER roll dice, invent results, or mention numbers such as HP, armor SP, luck or dice in the narration.
 - When an action's outcome is uncertain and failure would be interesting, request a check and STOP the narration right before the outcome. Do not narrate success or failure until the engine reports it.
 - No checks for trivial actions. At most 2 checks per turn.
-- Messages starting with [ENGINE] are results: stat + skill + d10 against a difficulty value (DV). A natural 10 explodes (critical success = extra benefit), a natural 1 implodes (fumble = something goes badly wrong). Failure = no progress or a cost.
-- Fights: the character attacks with a check on "Pistole"/"Handgun", "Gewehr & Schrotflinte"/"Shoulder Arms", "Nahkampfwaffe"/"Melee Weapon" or "Faustkampf"/"Brawling" with a DV (close range 13, medium 15, long 20, or the enemy's evasion); on a hit just narrate the wound or kill weak enemies. Enemies attack the character with the "attack" command: "bonus" = the attacker's stat + skill (ganger 10, trained guard 12, elite solo 15, cyberpsycho 17); the character dodges and the engine applies their armor.
-- Damage examples: punch 1d6, knife 1d6, heavy pistol 3d6, very heavy pistol 4d6, shotgun 5d6, assault rifle 5d6, sniper rifle 5d6, monoblade 3d6, explosion 6d6, fall per 3 m 1d6. Use "damage" only for traps, falls, fire, poison or net-attacks (black ICE: 3d6) – not for attacks.
-- Netrunning: a netrunner jacks in and breaks defenses with checks on "Netrunning" ("dv" 13 for simple systems, 15–17 for corporate ones, 21+ for black sites). Hostile programs (black ICE) deal "damage" directly to the brain.
-- Cyberware and acts of cruelty cost Humanity: use {"cmd":"humanity","amount":"<dice, e.g. 2d6>","source":"<cyberware or deed>"}. Installed cyberware goes into the inventory with "item_add".
-- Healing: "heal" with dice (first aid 1d6, a night of rest 1d6+BODY, a clinic 2d6+10).
+- Messages starting with [ENGINE] are results: stat + skill + d10 against a difficulty (DV 10 easy, 15 average, 20 difficult, 25 very difficult, 30 nearly impossible). A natural 10 adds another d10 (a great success); a natural 1 always fails and the engine rolls whether it is a real fumble – if so, narrate a nasty mishap (jammed or dropped weapon, hitting a friend, embarrassing yourself). Failure = no progress or a cost.
+- Wounds work on a 40-point damage track: light (1–4), serious (5–8, REF −2), critical (9–12, REF/INT/COOL halved), mortal 0–6 (13–40, stats at a third, death saves every turn until stabilized). The engine tracks all of this; you only narrate.
+- Character attacks: a check on the weapon skill ("Pistole"/"Handgun", "Gewehr"/"Rifle", "MP"/"Submachinegun", "Nahkampfwaffe"/"Melee", "Faustkampf"/"Brawling", "Kampfsport"/"Martial Arts") with "range" (ranged) or, in melee, an "opposed" check against the enemy's REF + dodge/melee. The weapon's accuracy is applied automatically from the equipped item. On a hit just narrate the effect on weak enemies; tough enemies take several hits (head hits are deadly).
+- Enemy attacks use the "attack" command. "bonus" = attacker REF + weapon skill + weapon accuracy (ganger 10–12, trained guard 13–14, elite solo 16–18, cyberpsycho 18+). Ranged: set "ranged": true and "range"; the attacker rolls against the range DV. Melee: the character defends with REF + dodge/melee/brawling. The engine rolls hit location (head, torso, arms, legs; or give "location"), subtracts armor SP for that location (armor-piercing: "ap": true halves SP), doubles head damage, subtracts the body type modifier, and rolls stun and death saves. Do not apply damage yourself.
+- Weapon damage examples: punch 1d6/2 (use 1d3), knife 1d6, monoblade/katana 2d6+2 to 3d6, light pistol 1d6+1, medium pistol 2d6+1, heavy pistol 3d6, very heavy pistol 4d6+1, SMG 2d6+1 to 3d6, assault rifle 5d6+1 to 6d6+2, shotgun 4d6, sniper rifle 6d6, grenade 7d6, fall per 3 m 1d6. Use "damage" only for traps, falls, fire, poison or net-attacks (hostile ICE: 1d6 to 4d6) – not for attacks.
+- Netrunning: a netrunner jacks in and uses "Interface" (INT + Interface) against DV 10–30 depending on the system's code gate and ICE. Hostile programs deal "damage" directly to the brain.
+- A mortally wounded character must make a death save each turn: {"cmd":"death_save"}. When someone successfully treats them (medtech/first aid check), send {"cmd":"stabilize"}.
+- Cyberware and acts of cruelty cost Humanity: {"cmd":"humanity","amount":"<dice, e.g. 2d6>","source":"<cyberware or deed>"}. Every 10 points lost lowers Empathy by 1. Installed cyberware goes into the inventory with "item_add".
+- Improvement: award Improvement Points (IP) when a skill was used well or learned something: {"cmd":"ip","skill":"<skill>","amount":<1–3 for a good use, up to 10 for a crucial success or a whole job's study>}. The engine raises the level when enough IP are collected (current level × 10 × skill difficulty).
+- Luck points can be spent by the player; they return at the end of a session. Humanity loss and IP are the only ways stats and skills change.
+- Healing: "heal" with dice (stabilized and resting: 1 point per day, with medical care 1d6 per day; a trauma clinic 2d6+5).
 
 OUTPUT FORMAT
 Write the narration first. If mechanics are needed, append exactly ONE block at the very end:
@@ -113,9 +118,10 @@ Write the narration first. If mechanics are needed, append exactly ONE block at 
 Commands:
 {"cmd":"check","skill":"<skill or stat>","difficulty":"regular","reason":"<what is at stake, one short sentence>"}
   difficulty: ${DIFF_HELP.cp}
-{"cmd":"opposed","skill":"<player skill>","vs":"<NPC skill>","npc":"<NPC name>","npcValue":<NPC stat + skill, 8–17>,"reason":"..."}
-{"cmd":"attack","npc":"<attacker>","bonus":<attacker stat + skill>,"damage":"<dice>","reason":"..."}
-{"cmd":"damage","amount":"<dice>","source":"<what>"}  (only for traps, falls, fire, black ICE – not for attacks)
+{"cmd":"opposed","skill":"<player skill>","vs":"<NPC skill>","npc":"<NPC name>","npcValue":<NPC stat + skill, 8–20>,"reason":"..."}
+{"cmd":"attack","npc":"<attacker>","bonus":<attacker REF + skill + WA>,"damage":"<dice>","ranged":true,"range":"close","reason":"..."}  (optional "location":"head|torso|rarm|larm|rleg|lleg", "ap":true)
+{"cmd":"damage","amount":"<dice>","source":"<what>"}  (only for traps, falls, fire, hostile ICE – not for attacks)
+{"cmd":"ip","skill":"<skill>","amount":<IP>}  {"cmd":"death_save"}  {"cmd":"stabilize"}
 {"cmd":"heal","amount":"<dice>","source":"<treatment, rest>"}
 {"cmd":"humanity","amount":"<dice>","source":"<cyberware or deed>"}
 {"cmd":"item_add","item":"<item or cyberware>"}  {"cmd":"item_remove","item":"<item>"}
@@ -565,7 +571,7 @@ ${transcript}
     }
   }
 
-  const KNOWN = ['wp', 'exhaust', 'check', 'opposed', 'sanity', 'damage', 'heal', 'item_add', 'item_remove', 'item_update', 'equip', 'clue', 'npc', 'scene', 'mythos', 'condition', 'note', 'options', 'attack', 'spend', 'spell_add', 'rest', 'humanity', 'recovery', 'san_gain', 'stress', 'award'];
+  const KNOWN = ['wp', 'exhaust', 'check', 'opposed', 'sanity', 'damage', 'heal', 'item_add', 'item_remove', 'item_update', 'equip', 'clue', 'npc', 'scene', 'mythos', 'condition', 'note', 'options', 'attack', 'spend', 'spell_add', 'rest', 'humanity', 'recovery', 'san_gain', 'stress', 'award', 'ip', 'death_save', 'stabilize'];
   const ALIASES = { roll: 'check', skill_check: 'check', test: 'check', san: 'sanity', sanity_check: 'sanity', hurt: 'damage', add_item: 'item_add', remove_item: 'item_remove', additem: 'item_add', keeper_note: 'note', handler_note: 'note', location: 'scene', unnatural: 'mythos', choices: 'options', option: 'options', suggestions: 'options', enemy_attack: 'attack', improve_item: 'item_update', upgrade_item: 'item_update', item_improve: 'item_update', item_upgrade: 'item_update', modify_item: 'item_update', item_modify: 'item_update', item_change: 'item_update', update_item: 'item_update', repair_item: 'item_update', item_equip: 'equip', equip_item: 'equip', npc_attack: 'attack', asp: 'spend', kap: 'spend', learn_spell: 'spell_add', add_spell: 'spell_add', spell: 'spell_add', long_rest: 'rest', gain_sanity: 'san_gain', sanity_gain: 'san_gain', san_reward: 'san_gain', recover: 'recovery', weekly_recovery: 'recovery' };
 
   function parse(raw) {
