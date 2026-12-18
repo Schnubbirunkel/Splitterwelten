@@ -1,0 +1,36 @@
+{
+  "thumbnail": "/apps/io.github.schnubbirunkel.splitterwelten/assets/screenshot-spiel.webp",
+  "screenshot_link": [
+    "/apps/io.github.schnubbirunkel.splitterwelten/assets/screenshot-spiel.webp",
+    "/apps/io.github.schnubbirunkel.splitterwelten/assets/screenshot-uebersicht.webp",
+    "/apps/io.github.schnubbirunkel.splitterwelten/assets/screenshot-neue-kampagne.webp"
+  ],
+  "category": "Games",
+  "architectures": [
+    "amd64",
+    "arm64"
+  ],
+  "author": "Schnubbirunkel",
+  "developer": "Schnubbirunkel",
+  "website": "https://github.com/Schnubbirunkel/Splitterwelten",
+  "repo": "https://github.com/Schnubbirunkel/Splitterwelten",
+  "support": "https://github.com/Schnubbirunkel/Splitterwelten/issues",
+  "tagline": "Solo RPG with an AI game master and a real rules engine",
+  "description": "Solo roleplaying with an AI game master: horror in the style of Call of Cthulhu and Delta Green, fantasy in the style of The Dark Eye and D&D, neo-noir in the style of Blade Runner, cyberpunk in the style of Cyberpunk 2020. The AI narrates, a real rules engine rolls the dice. Multiplayer with friends via invite link, animated 3D dice, three suggested actions every turn and a music player with Internet Archive and YouTube.\n\nAccounts keep your campaigns on the server, so you can continue on any device. Bring your own AI through any OpenAI-compatible API (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude …). As admin you can share one server AI with all users.\n",
+  "tips": {
+    "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
+  },
+  "title": "Splitterwelten",
+  "release_note": "All six rule systems now follow their rulebooks: Delta Green, Blade Runner, Cyberpunk 2020 (replaces the RED style, old characters are converted), D&D monsters/encounters/XP and The Dark Eye 5. Plus a music player icon and scrolling to the start of new replies.",
+  "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
+  "id": "io.github.schnubbirunkel.splitterwelten",
+  "version": "1.17.0",
+  "categories": [
+    "games"
+  ],
+  "min_memory": 0,
+  "min_image_size": {
+    "amd64": 62727358,
+    "arm64": 62372593
+  }
+}
