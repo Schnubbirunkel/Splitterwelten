@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "Better support for reasoning models (DeepSeek, Qwen …) – new \"Thinking\" setting under Settings → AI, a thinking indicator and a clear error when the model runs out of tokens while thinking.",
+  "release_note": "The version number is now shown at the bottom of the settings, with a hint when a newer version is available.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62006430,
-    "arm64": 61651668
+    "amd64": 62014555,
+    "arm64": 61659792
   }
 }
