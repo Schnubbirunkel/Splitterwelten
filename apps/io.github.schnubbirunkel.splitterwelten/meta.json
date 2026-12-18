@@ -1,0 +1,36 @@
+{
+  "thumbnail": "/apps/io.github.schnubbirunkel.splitterwelten/assets/screenshot-spiel.webp",
+  "screenshot_link": [
+    "/apps/io.github.schnubbirunkel.splitterwelten/assets/screenshot-spiel.webp",
+    "/apps/io.github.schnubbirunkel.splitterwelten/assets/screenshot-uebersicht.webp",
+    "/apps/io.github.schnubbirunkel.splitterwelten/assets/screenshot-neue-kampagne.webp"
+  ],
+  "category": "Games",
+  "architectures": [
+    "amd64",
+    "arm64"
+  ],
+  "author": "Schnubbirunkel",
+  "developer": "Schnubbirunkel",
+  "website": "https://github.com/Schnubbirunkel/Splitterwelten",
+  "repo": "https://github.com/Schnubbirunkel/Splitterwelten",
+  "support": "https://github.com/Schnubbirunkel/Splitterwelten/issues",
+  "tagline": "Solo horror RPG with an AI game master and a real rules engine",
+  "description": "Solo horror roleplaying in the style of Call of Cthulhu and Delta Green: an AI narrates, a real d100 rules engine rolls the dice.\n\nAccounts keep your campaigns on the server, so you can continue on any device. Bring your own AI through any OpenAI-compatible API (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude …). As admin you can share one server AI with all users.\n",
+  "tips": {
+    "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
+  },
+  "title": "Splitterwelten",
+  "release_note": "First version in the app store. Updates are delivered through this store source from now on.",
+  "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
+  "id": "io.github.schnubbirunkel.splitterwelten",
+  "version": "1.0.0",
+  "categories": [
+    "games"
+  ],
+  "min_memory": 0,
+  "min_image_size": {
+    "amd64": 62005283,
+    "arm64": 61650519
+  }
+}

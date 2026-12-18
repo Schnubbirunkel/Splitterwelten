@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "store_id": "splitterwelten",
+  "name": "Splitterwelten",
+  "description": "Self-hosted solo horror RPG with an AI game master and a real d100 rules engine.",
+  "maintainer": "Schnubbirunkel",
+  "url": "https://github.com/Schnubbirunkel/Splitterwelten"
+}

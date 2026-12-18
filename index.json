@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "updated_at": "2026-12-18T01:28:43Z",
+  "app_count": 1,
+  "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
+  "apps": [
+    {
+      "id": "io.github.schnubbirunkel.splitterwelten",
+      "title": "Splitterwelten",
+      "tagline": "Solo horror RPG with an AI game master and a real rules engine",
+      "category": "Games",
+      "categories": [
+        "games"
+      ],
+      "author": "Schnubbirunkel",
+      "developer": "Schnubbirunkel",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "icon": "/apps/io.github.schnubbirunkel.splitterwelten/assets/icon.svg",
+      "thumbnail": "/apps/io.github.schnubbirunkel.splitterwelten/assets/screenshot-spiel.webp",
+      "compose_url": "/apps/io.github.schnubbirunkel.splitterwelten/docker-compose.yml",
+      "meta_url": "/apps/io.github.schnubbirunkel.splitterwelten/meta.json",
+      "content_hash": "9f2d378f",
+      "version": "1.0.0"
+    }
+  ]
+}
