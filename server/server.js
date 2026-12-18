@@ -722,7 +722,17 @@ function serveStatic(req, res, pathname) {
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404, SECURITY_HEADERS); return res.end('Not found'); }
     const ext = path.extname(file);
-    res.writeHead(200, Object.assign({ 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300' }, SECURITY_HEADERS));
+    if (ext === '.html') {
+      // CSS/JS mit Versionsnummer verlinken, damit nach einem Update nie alte Dateien aus dem Browser-Cache kommen
+      return fs.readFile(file, 'utf8', (e2, html) => {
+        if (e2) { res.writeHead(500, SECURITY_HEADERS); return res.end(); }
+        html = html.replace(/(href|src)="((?:css|js)\/[^"?]+\.(?:css|js))"/g, (m, a, f) => `${a}="${f}?v=${APP_VERSION}"`);
+        res.writeHead(200, Object.assign({ 'Content-Type': MIME[ext], 'Cache-Control': 'no-cache' }, SECURITY_HEADERS));
+        res.end(html);
+      });
+    }
+    const versioned = /[?&]v=/.test(req.url || '');
+    res.writeHead(200, Object.assign({ 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': versioned ? 'public, max-age=31536000, immutable' : 'public, max-age=300' }, SECURITY_HEADERS));
     fs.createReadStream(file).pipe(res);
   });
 }

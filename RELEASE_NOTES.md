@@ -1,3 +1,2 @@
-- Delta Green: Taschenlampenkegel suchen den Raum ab, ein Camcorder nimmt auf (REC), ab und zu zieht ein UFO vorbei, ein TOP-SECRET-Stempel knallt auf die Akte, Zigarettenrauch, Polaroid und Filmkörnung.
-- DSA: flackerndes Kerzenlicht mit Kerze, eine Reiseroute zeichnet sich auf der Karte, die Kompassnadel pendelt, Feder, Staub im Licht und fallende Blätter.
-- D&D: Fackeln mit Funkenflug, ein langsam drehender Runenkreis, ab und zu fliegt der Schatten eines Drachen über die Seite, Magiepartikel und Lichtschimmer.
+- Nach einem Update lädt der Browser jetzt garantiert die neuen Dateien (CSS/JS mit Versionsnummer). Vorher konnten bis zu fünf Minuten lang alte Themes aus dem Browser-Cache kommen.
+- Enthält alle animierten Dekorationen aus 1.4.0 für Delta Green, DSA und D&D.

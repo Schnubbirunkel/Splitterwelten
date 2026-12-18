@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "Delta Green, The Dark Eye and D&D themes now have animated decorations too: flashlights, camcorder, UFO and stamps; candle light, a route drawing itself on the map and falling leaves; torches, a rune circle and a passing dragon shadow."
-    de_DE: "Auch Delta Green, DSA und D&D haben jetzt animierte Dekorationen: Taschenlampen, Camcorder, UFO und Stempel; Kerzenlicht, eine Reiseroute auf der Karte und fallende Blätter; Fackeln, Runenkreis und ein vorbeiziehender Drachenschatten."
+    en_US: "After an update the browser now always loads the new files (versioned CSS/JS). Includes the animated decorations for Delta Green, The Dark Eye and D&D from 1.4.0."
+    de_DE: "Nach einem Update lädt der Browser jetzt immer die neuen Dateien (CSS/JS mit Versionsnummer). Enthält die animierten Dekorationen für Delta Green, DSA und D&D aus 1.4.0."
