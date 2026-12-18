@@ -1,9 +1,9 @@
 {
   "id": "io.github.schnubbirunkel.splitterwelten",
   "title": "Splitterwelten",
+  "release_note": "Nach einem Update lädt der Browser jetzt immer die neuen Dateien (CSS/JS mit Versionsnummer). Enthält die animierten Dekorationen für Delta Green, DSA und D&D aus 1.4.0.",
   "description": "Solo-Rollenspiel mit KI-Spielleitung: Horror im Stil von Cthulhu und Delta Green, Fantasy im Stil von DSA und D&D, Neo-Noir im Stil von Blade Runner. Die KI erzählt, eine echte Regel-Engine würfelt. Mehrspieler mit Freunden per Einladungslink, animierte 3D-Würfel, drei Handlungsoptionen pro Zug und ein Musik-Player mit Internet Archive und YouTube.\n\nMit Konten liegen deine Kampagnen auf dem Server, du spielst auf jedem Gerät weiter. Eigene KI über jede OpenAI-kompatible Schnittstelle (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude …). Als Admin kannst du eine Server-KI für alle freigeben.\n",
   "tagline": "Solo-Rollenspiel mit KI-Spielleitung und echter Regel-Engine",
-  "release_note": "Auch Delta Green, DSA und D&D haben jetzt animierte Dekorationen: Taschenlampen, Camcorder, UFO und Stempel; Kerzenlicht, eine Reiseroute auf der Karte und fallende Blätter; Fackeln, Runenkreis und ein vorbeiziehender Drachenschatten.",
   "tips": {
     "before_install": "Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.\n"
   }
