@@ -1,7 +1,7 @@
 {
   "id": "io.github.schnubbirunkel.splitterwelten",
   "title": "Splitterwelten",
-  "release_note": "Erste Version im App-Store. Updates kommen ab jetzt über diese Store-Quelle.",
+  "release_note": "Bessere Unterstützung für Reasoning-Modelle (DeepSeek, Qwen …) – neue Einstellung „Nachdenken“ unter Einstellungen → KI, Anzeige „Die KI denkt nach …“ und eine klare Fehlermeldung, wenn das Modell beim Nachdenken das Tokenlimit erreicht.",
   "tagline": "Solo-Horrorrollenspiel mit KI-Spielleitung und echter Regel-Engine",
   "description": "Solo-Horrorrollenspiel im Stil von Cthulhu und Delta Green: Eine KI erzählt, eine echte d100-Regel-Engine würfelt.\n\nMit Konten liegen deine Kampagnen auf dem Server, du spielst auf jedem Gerät weiter. Eigene KI über jede OpenAI-kompatible Schnittstelle (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude …). Als Admin kannst du eine Server-KI für alle freigeben.\n",
   "tips": {
