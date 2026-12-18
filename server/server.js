@@ -533,6 +533,29 @@ route('POST', '/api/campaigns/:id/live', {}, (req, res, body, user, p) => {
   broadcast(p.id, 'stream', { by: user.id, text: String(body.text || '').slice(0, 20000), done: !!body.done }, user.id);
   send(res, 200, { ok: true });
 });
+// Gruppenchat zum Absprechen (geht nicht an die KI)
+const chatRow = r => ({ id: r.id, by: r.user_id, name: r.name, text: r.text, t: r.created_at });
+route('GET', '/api/campaigns/:id/chat', {}, (req, res, body, user, p) => {
+  if (!campaignAccess(p.id, user)) return fail(res, 404, 'not_found');
+  const rows = db.prepare('SELECT * FROM campaign_chat WHERE campaign_id = ? ORDER BY id DESC LIMIT 150').all(p.id).reverse();
+  send(res, 200, { messages: rows.map(chatRow) });
+});
+const chatRate = new Map(); // userId -> [timestamps]
+route('POST', '/api/campaigns/:id/chat', {}, (req, res, body, user, p) => {
+  if (!campaignAccess(p.id, user)) return fail(res, 404, 'not_found');
+  const text = String(body.text || '').replace(/\s+$/, '').slice(0, 1000);
+  if (!text.trim()) return fail(res, 400, 'empty');
+  const recent = (chatRate.get(user.id) || []).filter(x => x > now() - 10e3);
+  if (recent.length >= 8) return fail(res, 429, 'too_fast');
+  recent.push(now()); chatRate.set(user.id, recent);
+  const name = String(body.name || user.username).slice(0, 60);
+  const r = db.prepare('INSERT INTO campaign_chat (campaign_id, user_id, name, text, created_at) VALUES (?, ?, ?, ?, ?)').run(p.id, user.id, name, text, now());
+  db.prepare('DELETE FROM campaign_chat WHERE campaign_id = ? AND id <= ?').run(p.id, Number(r.lastInsertRowid) - 500);
+  const msg = { id: Number(r.lastInsertRowid), by: user.id, name, text, t: now() };
+  broadcast(p.id, 'chat', msg);
+  send(res, 200, { message: msg });
+});
+
 // Nur ein Gerät darf gleichzeitig den Spielleiter-Zug ausführen
 const turnLocks = new Map(); // campaignId -> { userId, until }
 route('POST', '/api/campaigns/:id/lock', {}, (req, res, body, user, p) => {

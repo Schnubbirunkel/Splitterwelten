@@ -1,2 +1,2 @@
-- Browser-Tab meldet sich: Wenn die Geschichte auf dich wartet (deine Handlung oder deine Probe) und der Tab gerade nicht offen ist, blinkt im Tab-Titel „● Du bist dran“ und das Symbol bekommt einen roten Punkt. Sobald du zurück bist, verschwindet der Hinweis.
-- Der Tab-Titel zeigt jetzt den Namen der Kampagne.
+- Gruppenchat im Mehrspieler: Neuer Tab „Chat“ zum Absprechen untereinander. Die KI liest nicht mit. Neue Nachrichten zeigen einen Zähler am Tab, eine kurze Meldung und, wenn der Browser-Tab im Hintergrund ist, einen Hinweis im Tab-Titel.
+- Die KI behandelt Spielerfiguren im Mehrspieler jetzt als echte Mitspieler: Spricht oder handelt eine Figur gegenüber einer anderen, erzählt die KI nur die eigene Seite und lässt die Antwort dem anderen Spieler. Sie legt keine NPCs mehr mit dem Namen einer Spielerfigur an, bereits angelegte Doppelgänger werden entfernt.

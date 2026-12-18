@@ -628,6 +628,7 @@
   /** Teile der Spielansicht neu zeichnen, ohne das Eingabefeld zu verlieren */
   function refreshGame() {
     if (S.view !== 'game' || !S.campaign) return;
+    if (MP() !== !!$('[data-side=chat]') && !S.editSheet) return renderGame(); // Chat-Tab erscheint, sobald jemand beitritt
     const gt = $('.game-title'); if (gt && gt.textContent !== S.campaign.title) { gt.textContent = S.campaign.title; gt.title = S.campaign.title; }
     renderScene(); renderLog(); renderPending(); renderParty(); updateComposer();
     if (!S.editSheet) renderSide();
@@ -639,10 +640,10 @@
     disconnectLive();
     if (!S.campaignId || !window.EventSource) return;
     es = new EventSource('/api/campaigns/' + encodeURIComponent(S.campaignId) + '/events');
-    es.onopen = () => remoteUpdate(); // Änderungen während des Verbindungsaufbaus nachholen
+    es.onopen = () => { remoteUpdate(); loadChat(); }; // Änderungen während des Verbindungsaufbaus nachholen
     es.addEventListener('update', e => { const d = JSON.parse(e.data || '{}'); if (d.version > S.version) remoteUpdate(); });
     es.addEventListener('presence', e => { S.online = (JSON.parse(e.data || '{}').online) || []; renderParty(); });
-    es.addEventListener('members', e => { applyPeople(JSON.parse(e.data || '{}')); renderParty(); });
+    es.addEventListener('members', e => { applyPeople(JSON.parse(e.data || '{}')); renderParty(); if (MP() !== !!$('[data-side=chat]')) refreshGame(); });
     es.addEventListener('stream', e => {
       const d = JSON.parse(e.data || '{}');
       if (S.busy) return;
@@ -651,8 +652,61 @@
       if (el && S.remoteBusy) { el.innerHTML = S.remoteText ? md(S.remoteText) : '<p class="typing"><span></span><span></span><span></span></p>'; scrollLog(true); }
       else { renderLog(); updateComposer(); }
     });
+    es.addEventListener('chat', e => onChat(JSON.parse(e.data || '{}')));
     es.addEventListener('deleted', () => { toast(t('mp.deleted'), 'bad'); showHome(); });
   }
+  // ---------------------------------------------------------------- Gruppenchat (geht nicht an die KI)
+  function chatVisible() {
+    if (S.view !== 'game') return false;
+    const mobile = window.matchMedia('(max-width: 900px)').matches;
+    return mobile ? S.tab === 'chat' : S.sideTab === 'chat';
+  }
+  async function loadChat() {
+    if (!S.campaignId) return;
+    const id = S.campaignId;
+    try {
+      const r = await API.chatList(id); if (id !== S.campaignId) return;
+      const seen = new Set((S.chat || []).map(m => m.id));
+      const before = S.chatFor === id ? (S.chat || []).length : null;
+      S.chat = r.messages || []; S.chatFor = id;
+      if (before !== null) S.chatUnread = (S.chatUnread || 0) + S.chat.filter(m => !seen.has(m.id) && !sameId(m.by, meId())).length * (chatVisible() ? 0 : 1);
+      else S.chatUnread = 0;
+      renderChatBadge(); if (chatVisible()) renderSide();
+    } catch (e) { /* kein Chat */ }
+  }
+  function onChat(m) {
+    if (!m || !m.id || S.chatFor !== S.campaignId) return;
+    if ((S.chat || []).some(x => x.id === m.id)) return;
+    S.chat.push(m); if (S.chat.length > 300) S.chat.shift();
+    if (chatVisible()) { renderSide(); }
+    else if (!sameId(m.by, meId())) { S.chatUnread = (S.chatUnread || 0) + 1; renderChatBadge(); toast(t('chat.new', { name: m.name })); }
+    if (document.hidden && !sameId(m.by, meId())) startTabAlert('💬 ' + t('chat.new', { name: m.name }));
+  }
+  function renderChatBadge() {
+    $$('.chat-badge').forEach(b => { b.hidden = !S.chatUnread; b.textContent = S.chatUnread > 9 ? '9+' : String(S.chatUnread || ''); });
+  }
+  function renderChat(el) {
+    S.chatUnread = 0; renderChatBadge();
+    const list = S.chat || [];
+    const items = list.length ? list.map(m => `<div class="chat-msg ${sameId(m.by, meId()) ? 'me' : ''}"><div class="chat-meta"><b>${esc(m.name)}</b><time>${esc(new Date(m.t).toLocaleTimeString(lang(), { hour: '2-digit', minute: '2-digit' }))}</time></div><div class="chat-text">${esc(m.text)}</div></div>`).join('') : `<p class="muted small chat-empty">${esc(t('chat.empty'))}</p>`;
+    // Schon offen: nur den Verlauf erneuern, damit Eingabe und Fokus erhalten bleiben
+    const openLog = $('#chatLog', el);
+    if (openLog && $('#chatForm', el)) { if (openLog.dataset.n !== String(list.length)) { openLog.innerHTML = items; openLog.dataset.n = list.length; openLog.scrollTop = openLog.scrollHeight; } return; }
+    el.innerHTML = `<div class="chat">
+      <div class="chat-log" id="chatLog" data-n="${list.length}">${items}</div>
+      <form class="chat-form" id="chatForm"><input id="chatIn" maxlength="1000" autocomplete="off" placeholder="${esc(t('chat.ph'))}"><button class="btn primary small" type="submit">${esc(t('chat.send'))}</button></form>
+    </div>`;
+    const log = $('#chatLog', el); log.scrollTop = log.scrollHeight;
+    const inp = $('#chatIn', el);
+    $('#chatForm', el).onsubmit = async e => {
+      e.preventDefault();
+      const text = inp.value.trim(); if (!text) return;
+      inp.value = '';
+      try { const r = await API.chatSend(S.campaignId, text, myChar().name || ''); onChat(r.message); } catch (err) { inp.value = text; toast(errText(err), 'bad'); }
+      const ni = $('#chatIn'); if (ni) ni.focus();
+    };
+  }
+
   function disconnectLive() { if (es) { es.close(); es = null; } S.remoteBusy = false; S.remoteText = ''; }
 
   async function remoteUpdate() {
@@ -837,6 +891,7 @@
     const c = S.campaign; if (!c) return;
     const gm = Rules.system(c.system).gm[lang()];
     setTheme(c.system);
+    if (MP() && c.npcs.some(n => Keeper.isPcName(c, n.name))) { c.npcs = c.npcs.filter(n => !Keeper.isPcName(c, n.name)); S.dirty = true; }
     const tabLabel = k => t(k === 'file' && isF(c.system) ? 'tab.journal' : 'tab.' + k);
     const invBtn = isOwner() ? `<button class="icon-btn" id="inviteBtn" aria-label="${esc(t('mp.invite'))}" title="${esc(t('mp.invite'))}">${ICON_USERS}</button>` : '';
     app.innerHTML = `${topBar(`<span class="game-title" title="${esc(c.title)}">${esc(c.title)}</span><span id="sync" class="sync"></span>`, invBtn)}
@@ -859,18 +914,18 @@
       </section>
       <aside class="pane side-pane" id="sidePane">
         <div class="side-tabs" role="tablist">
-          ${['sheet', 'file', 'dice', 'sound'].map(k => `<button role="tab" data-side="${k}" class="${S.sideTab === k ? 'on' : ''}">${esc(tabLabel(k))}</button>`).join('')}
+          ${['sheet', 'file', 'dice', 'sound'].concat(MP() ? ['chat'] : []).map(k => `<button role="tab" data-side="${k}" class="${S.sideTab === k ? 'on' : ''}">${esc(tabLabel(k))}${k === 'chat' ? '<b class="chat-badge" hidden></b>' : ''}</button>`).join('')}
         </div>
         <div id="side" class="side"></div>
       </aside>
     </main>
     <nav class="mobtabs" role="tablist">
-      ${[['story', ICON_BOOK], ['sheet', ICON_USER], ['file', ICON_FOLDER], ['dice', ICON_DIE], ['sound', ICON_NOTE]].map(([k, ic]) => `<button role="tab" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${ic}<span>${esc(tabLabel(k))}</span></button>`).join('')}
+      ${[['story', ICON_BOOK], ['sheet', ICON_USER], ['file', ICON_FOLDER], ['dice', ICON_DIE], ['sound', ICON_NOTE]].concat(MP() ? [['chat', ICON_CHAT]] : []).map(([k, ic]) => `<button role="tab" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${ic}<span>${esc(tabLabel(k))}</span>${k === 'chat' ? '<b class="chat-badge" hidden></b>' : ''}</button>`).join('')}
     </nav>`;
     bindTopBar();
     if ($('#inviteBtn')) $('#inviteBtn').onclick = openInvite;
     renderSync();
-    renderScene(); renderParty(); renderLog(); renderPending(); renderSide();
+    renderScene(); renderParty(); renderLog(); renderPending(); renderSide(); renderChatBadge();
     $$('[data-side]').forEach(b => (b.onclick = () => { S.sideTab = b.dataset.side; $$('[data-side]').forEach(x => x.classList.toggle('on', x === b)); renderSide(); }));
     $$('[data-tab]').forEach(b => (b.onclick = () => {
       S.tab = b.dataset.tab; if (S.tab !== 'story') S.sideTab = S.tab;
@@ -953,10 +1008,11 @@
     tabState.alert = false; clearInterval(tabState.timer); tabState.timer = null;
     document.title = baseTitle(); if (tabState.baseIcon) setFavicon(null);
   }
-  function startTabAlert() {
-    if (tabState.alert) return;
-    tabState.alert = true;
-    const msg = `● ${t('tab.yourTurn')}`;
+  function startTabAlert(text) {
+    if (tabState.alert && (text || tabState.kind === 'turn')) return;
+    if (tabState.alert) stopTabAlert();
+    tabState.alert = true; tabState.kind = text ? 'chat' : 'turn';
+    const msg = text || `● ${t('tab.yourTurn')}`;
     let on = true; document.title = `${msg} · ${baseTitle()}`;
     alertIcon().then(ic => { if (tabState.alert && ic) setFavicon(ic); });
     tabState.timer = setInterval(() => { on = !on; document.title = on ? `${msg} · ${baseTitle()}` : baseTitle(); }, 1500);
@@ -964,7 +1020,7 @@
   function updateTab() {
     const need = needsInput();
     if (need && !tabState.need && document.hidden) startTabAlert();
-    if (!need && tabState.alert) stopTabAlert();
+    if (!need && tabState.alert && tabState.kind === 'turn') stopTabAlert();
     tabState.need = need;
     if (!tabState.alert) document.title = baseTitle();
   }
@@ -1210,7 +1266,7 @@
           case 'item_add': if (cmd.item && !ch.inventory.includes(cmd.item)) { ch.inventory.push(String(cmd.item).slice(0, 80)); pushMsg('sys', t('sys.item', { x: cmd.item })); } break;
           case 'item_remove': { const i = ch.inventory.findIndex(x => x.toLowerCase() === String(cmd.item || '').toLowerCase()); if (i >= 0) ch.inventory.splice(i, 1); break; }
           case 'clue': if (cmd.text && !c.clues.some(x => x.text === cmd.text)) { c.clues.push({ text: String(cmd.text).slice(0, 400), t: Date.now() }); pushMsg('sys', t('sys.clue', { x: cmd.text })); } break;
-          case 'npc': if (cmd.name) {
+          case 'npc': if (cmd.name && !(MP() && Keeper.isPcName(c, cmd.name))) {
             const n = c.npcs.find(x => x.name.toLowerCase() === String(cmd.name).toLowerCase());
             if (n) { if (cmd.note) n.note = String(cmd.note).slice(0, 300); } else c.npcs.push({ name: String(cmd.name).slice(0, 80), note: String(cmd.note || '').slice(0, 300) });
           } break;
@@ -1463,6 +1519,7 @@
     const el = $('#side'); if (!el) return;
     if (S.sideTab === 'sheet') { renderSheet(el); if (MP()) sheetPartyChips(el); return; }
     if (S.sideTab === 'file') return renderFile(el);
+    if (S.sideTab === 'chat') return MP() ? renderChat(el) : renderDice(el);
     if (S.sideTab === 'sound') return window.Sound ? window.Sound.render(el, { system: S.campaign.system, mood: S.campaign.scene && S.campaign.scene.mood, lang: lang(), toast }) : (el.innerHTML = '');
     return renderDice(el);
   }
@@ -1937,6 +1994,7 @@
   const ICON_USER = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>';
   const ICON_FOLDER = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M8 12h8M8 15h5"/></svg>';
   const ICON_USERS = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" class="ic"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.6c2.6.1 4.4 1.8 5 4.9"/></svg>';
+  const ICON_CHAT = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>';
   const ICON_NOTE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
   const ICON_TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
   const ICON_DOWN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>';

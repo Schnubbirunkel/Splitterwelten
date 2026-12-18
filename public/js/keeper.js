@@ -192,6 +192,15 @@ ${dsa ? 'Attributes' : 'Abilities'}: ${statNames(sys, lang)}.
 Skills: ${skillNames(sys, lang)}.`;
   }
 
+  /** Namen aller Spielerfiguren (für Gruppenspiele) */
+  function pcNames(c) {
+    return [c.character].concat(Object.values(c.players || {}).map(p => p.character)).map(ch => ch && ch.name).filter(Boolean);
+  }
+  function isPcName(c, name) {
+    const n = String(name || '').trim().toLowerCase(); if (!n) return false;
+    return pcNames(c).some(p => { const q = p.toLowerCase(); return q === n || q.split(/\s+/)[0] === n || n.split(/\s+/)[0] === q.split(/\s+/)[0] && n.split(/\s+/).length === 1; });
+  }
+
   function stateMessage(c) {
     const lang = c.settings.narrLang || 'de';
     const de = lang === 'de';
@@ -199,13 +208,14 @@ Skills: ${skillNames(sys, lang)}.`;
     parts.push('CURRENT STATE (from the rules engine – authoritative)');
     const others = Object.values(c.players || {});
     if (others.length) {
-      parts.push('PLAYER CHARACTERS (group game):');
-      parts.push(Rules.summary(c.character, lang));
-      others.forEach(p => parts.push(Rules.summary(p.character, lang)));
+      parts.push('PLAYER CHARACTERS (group game – these are real players, NOT NPCs):');
+      parts.push(`[PC, played by ${c.ownerName || 'player 1'}] ` + Rules.summary(c.character, lang));
+      others.forEach(p => parts.push(`[PC, played by ${p.name || 'another player'}] ` + Rules.summary(p.character, lang)));
     } else parts.push(Rules.summary(c.character, lang));
     if (c.scene && (c.scene.title || c.scene.time)) parts.push(`Scene: ${c.scene.title || ''}${c.scene.time ? ' – ' + c.scene.time : ''}`);
     if (c.clues.length) parts.push('Clues found: ' + c.clues.map(x => x.text).join(' | '));
-    if (c.npcs.length) parts.push('Known NPCs: ' + c.npcs.map(n => `${n.name}${n.note ? ' (' + n.note + ')' : ''}`).join('; '));
+    const npcs = others.length ? c.npcs.filter(n => !isPcName(c, n.name)) : c.npcs;
+    if (npcs.length) parts.push('Known NPCs: ' + npcs.map(n => `${n.name}${n.note ? ' (' + n.note + ')' : ''}`).join('; '));
     if (c.secret) parts.push('HIDDEN TRUTH (secret – never reveal directly, let it surface through clues):\n' + c.secret);
     if (c.notes.length) parts.push('Your private notes: ' + c.notes.slice(-15).join(' | '));
     if (c.chronicle) parts.push((de ? 'Chronicle of earlier events (written in German)' : 'Chronicle of earlier events') + ':\n' + c.chronicle);
@@ -222,7 +232,10 @@ Skills: ${skillNames(sys, lang)}.`;
 - Address the characters by name. Give every character something meaningful to do; do not let one character dominate.
 - EVERY check, opposed, sanity, attack, damage, heal, item_add, item_remove, condition and spend command MUST include "who":"<character name>". Only request a check from the character who attempts the action; you may request checks from several characters in one turn (max. one per character).
 - The "options" command offers 3 choices for the whole group; each player may pick one or write their own action.
-- Never decide what a player character says or does, even if their player did not act this round – they simply hold back.`;
+- Never decide what a player character says or does, even if their player did not act this round – they simply hold back.
+- ${names.join(', ')} are PLAYER CHARACTERS, never NPCs. When a player's action is directed at another player character (talking to them, asking, helping, giving something, touching, threatening or attacking them – by name or as "my companion"), it is an interaction between two players: narrate the acting character's words and deeds and their immediate effect, then leave the other character's answer or reaction to that character's player (e.g. end with the other character being addressed and the moment open for them).
+- Never invent an NPC with the name of a player character, never use the "npc" command for a player character, and never let an NPC answer in place of a player character. Dialogue between player characters is theirs – do not paraphrase it as an NPC conversation.
+- If one player character acts against another (e.g. a contest of strength or persuasion), request the check only from the acting character; the other character's player decides how to respond next round.`;
   }
 
   /** Aufgabe: eine vom Spieler beschriebene Klasse in Spielwerte übersetzen (Antwort als JSON) */
@@ -362,7 +375,7 @@ ${transcript}
     return msgs;
   }
 
-  const api = { systemPrompt, stateMessage, groupRules, classTask, scenarioTask, chronicleTask, parse, visible, buildMessages, stripThink };
+  const api = { pcNames, isPcName, systemPrompt, stateMessage, groupRules, classTask, scenarioTask, chronicleTask, parse, visible, buildMessages, stripThink };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Keeper = api;
 })(typeof window !== 'undefined' ? window : globalThis);

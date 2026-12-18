@@ -57,6 +57,15 @@ function open(dataDir) {
       PRIMARY KEY (campaign_id, user_id)
     );
     CREATE INDEX IF NOT EXISTS idx_members_user ON campaign_members(user_id);
+    CREATE TABLE IF NOT EXISTS campaign_chat (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      text TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_chat_campaign ON campaign_chat(campaign_id, id);
     CREATE TABLE IF NOT EXISTS campaign_invites (
       token TEXT PRIMARY KEY,
       campaign_id TEXT NOT NULL UNIQUE REFERENCES campaigns(id) ON DELETE CASCADE,

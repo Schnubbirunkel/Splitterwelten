@@ -113,6 +113,8 @@
     joinInfo: token => req('GET', '/api/join/' + encodeURIComponent(token)),
     join: token => req('POST', '/api/join/' + encodeURIComponent(token), {}),
     live: (id, text, done) => req('POST', '/api/campaigns/' + encodeURIComponent(id) + '/live', { text, done }),
+    chatList: id => req('GET', '/api/campaigns/' + encodeURIComponent(id) + '/chat'),
+    chatSend: (id, text, name) => req('POST', '/api/campaigns/' + encodeURIComponent(id) + '/chat', { text, name }),
     lock: (id, release) => req('POST', '/api/campaigns/' + encodeURIComponent(id) + '/lock', { release: !!release }),
     models: () => req('GET', '/api/llm/models'),
     adminUsers: () => req('GET', '/api/admin/users'),

@@ -216,3 +216,13 @@ test('Neo-Noir-Würfelpool und Pushen', () => {
     }
   }
 });
+
+test('Gruppenspiel: Spielerfiguren werden nicht als NPC geführt', () => {
+  const K = require('../public/js/keeper.js');
+  const c = { character: { name: 'Thalion Eichenfels' }, players: { 2: { name: 'freund', character: { name: 'Mira' } } } };
+  assert.equal(K.isPcName(c, 'Mira'), true);
+  assert.equal(K.isPcName(c, 'Thalion'), true);
+  assert.equal(K.isPcName(c, 'Merle'), false);
+  const g = K.groupRules(c);
+  assert.match(g, /PLAYER CHARACTERS, never NPCs/);
+});
