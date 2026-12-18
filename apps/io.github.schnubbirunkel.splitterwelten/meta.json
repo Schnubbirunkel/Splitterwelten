@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "New Spells tab for D&D and DSA casters: known spells with cost, free spell slots or AsP/KaP, a Cast button and long rest. New D&D classes Paladin and Sorcerer.",
+  "release_note": "New Splitterwelten look: animated start page with the lighthouse on a floating island surrounded by glowing shards of the five worlds, campaign list as animated world shards, new app icon.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62602635,
-    "arm64": 62247871
+    "amd64": 62610734,
+    "arm64": 62255969
   }
 }
