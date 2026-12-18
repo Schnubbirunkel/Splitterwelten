@@ -898,7 +898,7 @@
       const on = sameId(x.uid, meId()) || (S.online || []).some(u => sameId(u, x.uid));
       const done = !!acts[String(x.uid)];
       const hp = x.ch.hp ? `${x.ch.hp.cur}/${x.ch.hp.max}` : '';
-      return `<span class="pm ${on ? 'on' : ''} ${done ? 'done' : ''} ${sameId(x.uid, meId()) ? 'me' : ''}" title="${esc(x.user)}${on ? '' : ' · offline'}${done ? ' · ' + esc(t('mp.acted')) : ''}"><i class="dot"></i><span class="pm-n">${esc(x.ch.name || x.user)}</span>${done ? '<b class="pm-ok">✓</b>' : ''}<small>${esc(hp)}</small></span>`;
+      return `<span class="pm ${on ? 'on' : ''} ${done ? 'done' : ''} ${sameId(x.uid, meId()) ? 'me' : ''}" title="${esc(x.user)}${on ? '' : ' · offline'}${done ? ' · ' + esc(t('mp.acted')) : ''}"><i class="dot"></i>${avatar(x.ch, 'pm-ava')}<span class="pm-n">${esc(x.ch.name || x.user)}</span>${done ? '<b class="pm-ok">✓</b>' : ''}<small>${esc(hp)}</small></span>`;
     }).join('');
   }
   async function flushSave() { clearTimeout(S.saveTimer); if (S.dirty) await save(); }
@@ -1007,7 +1007,7 @@
       const other = m.by !== undefined && !sameId(m.by, meId());
       const dlg = Array.isArray(m.dialog) && m.dialog.length;
       const txt = esc(m.text).replace(/\n/g, '<br>').replace(/@([\p{L}\d][\p{L}\d_-]*)/gu, '<b class="at">@$1</b>');
-      return `<div class="msg player ${other ? 'other' : ''} ${dlg ? 'dialog' : ''}"><div class="bubble">${m.name && MP() ? `<span class="who">${esc(m.name)}${dlg ? ` <span class="to">→ ${esc(m.dialog.join(', '))}</span>` : ''}</span>` : ''}${txt}</div></div>`;
+      return `<div class="msg player ${other ? 'other' : ''} ${dlg ? 'dialog' : ''}"><div class="bubble">${m.name && MP() ? `<span class="who">${m.by !== undefined ? avatar(charOf(m.by), 'who-ava') : ''}${esc(m.name)}${dlg ? ` <span class="to">→ ${esc(m.dialog.join(', '))}</span>` : ''}</span>` : ''}${txt}</div></div>`;
     }
     if (m.role === 'ooc') {
       const gm = m.from === 'gm';
@@ -1731,7 +1731,51 @@
     return `<div class="res-bar ${cls}"><div class="rb-head"><span>${esc(label)}</span><b>${cur}<small>/${max}</small></b></div><div class="rb-track"><div style="width:${pct}%"></div>${extra || ''}</div></div>`;
   }
 
+  // ---------------------------------------------------------------- Charakterbild
+  const PORTRAIT_PX = 360;
+  function canEditView() { const uid = S.sheetUid !== null && S.sheetUid !== undefined ? S.sheetUid : meId(); return sameId(uid, meId()) || isOwner(); }
+  function avatar(ch, cls) { return ch && ch.portrait ? `<img class="${cls || 'ava'}" src="${esc(ch.portrait)}" alt="">` : ''; }
+  /** Bild verkleinern und quadratisch zuschneiden (Mitte), als kleines JPEG/WebP speichern */
+  async function shrinkImage(file) {
+    if (!file || !/^image\//.test(file.type)) throw new Error('bad_image');
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('bad_image')); i.src = url; });
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const sx = (img.naturalWidth - side) / 2, sy = Math.max(0, (img.naturalHeight - side) / 2 - side * 0.08); // leicht nach oben: Gesichter
+      const cv = document.createElement('canvas'); cv.width = cv.height = PORTRAIT_PX;
+      const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high';
+      g.drawImage(img, sx, Math.min(sy, img.naturalHeight - side), side, side, 0, 0, PORTRAIT_PX, PORTRAIT_PX);
+      let out = cv.toDataURL('image/webp', 0.82);
+      if (!out.startsWith('data:image/webp')) out = cv.toDataURL('image/jpeg', 0.82);
+      if (out.length > 200000) out = cv.toDataURL('image/jpeg', 0.6);
+      return out;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  function addPortrait(el) {
+    const head = $('.sheet-head', el); if (!head) return;
+    const ch = viewChar(); const edit = canEditView();
+    head.classList.add('has-portrait');
+    head.insertAdjacentHTML('afterbegin', `<div class="portrait ${ch.portrait ? '' : 'empty'}">
+      ${ch.portrait ? `<button type="button" class="pt-img" id="ptView" title="${esc(t('pt.view'))}">${avatar(ch, 'pt')}</button>` : edit ? `<button type="button" class="pt-add" id="ptAdd" title="${esc(t('pt.add'))}">${ICON_USER}<small>${esc(t('pt.addShort'))}</small></button>` : `<span class="pt-add">${ICON_USER}</span>`}
+      ${edit ? `<input type="file" id="ptFile" accept="image/*" hidden>${ch.portrait ? `<span class="pt-acts"><button type="button" class="icon-btn small" id="ptChange" title="${esc(t('pt.change'))}" aria-label="${esc(t('pt.change'))}">✎</button><button type="button" class="icon-btn small" id="ptDel" title="${esc(t('pt.remove'))}" aria-label="${esc(t('pt.remove'))}">✕</button></span>` : ''}` : ''}
+    </div>`);
+    const pick = () => $('#ptFile', el).click();
+    if ($('#ptAdd', el)) $('#ptAdd', el).onclick = pick;
+    if ($('#ptChange', el)) $('#ptChange', el).onclick = pick;
+    if ($('#ptDel', el)) $('#ptDel', el).onclick = () => { delete ch.portrait; markDirty(); if (MP()) saveNow(); renderSide(); renderParty(); renderLog(); };
+    if ($('#ptView', el)) $('#ptView', el).onclick = () => modal(ch.name || t('pt.view'), `<img class="pt-big" src="${esc(ch.portrait)}" alt="">`);
+    if ($('#ptFile', el)) $('#ptFile', el).onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      try { ch.portrait = await shrinkImage(f); markDirty(); if (MP()) saveNow(); renderSide(); renderParty(); renderLog(); toast(t('pt.saved')); }
+      catch (err) { toast(t('pt.bad'), 'bad'); }
+    };
+  }
+
   function renderSheet(el) {
+    renderSheetInner(el); addPortrait(el);
+  }
+  function renderSheetInner(el) {
     if (isF(S.campaign.system)) return renderFantasySheet(el);
     const c = S.campaign; const ch = viewChar(); const sys = Rules.system(c.system); const L = lang();
     const occ = Rules.occOf(ch);

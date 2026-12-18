@@ -456,3 +456,23 @@ body[data-view=game] .sndbar { left: auto; right: 12px; bottom: 12px; }
 .msg.ooc .ooc-who { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #7ff0d8; margin-bottom: 3px; }
 .msg.ooc.from-player .ooc-who { color: #c9b8ff; }
 .at-chips .chip.dm-chip, .chip.dm-chip { background: #0c1220; border-color: #7ff0d8; color: #7ff0d8; font-weight: 600; }
+
+/* Charakterbild */
+.sheet-head.has-portrait { grid-template-columns: auto minmax(0, 1fr) auto; }
+.sheet-head.has-portrait > h2, .sheet-head.has-portrait > .name-edit, .sheet-head.has-portrait > p { grid-column: 2; }
+.sheet-head.has-portrait > .btn { grid-column: 3; }
+.portrait { grid-column: 1; grid-row: 1 / span 2; position: relative; width: 84px; height: 84px; }
+.portrait .pt-img, .portrait .pt-add { display: grid; place-items: center; width: 100%; height: 100%; padding: 0; border: 2px solid var(--brass); border-radius: 12px; background: var(--bg3); color: var(--ink3); overflow: hidden; cursor: pointer; }
+.portrait .pt-add { border-style: dashed; border-color: var(--ink3); gap: 0; align-content: center; }
+.portrait .pt-add small { font-size: 11px; }
+.portrait .pt-add:hover { color: var(--ink); border-color: var(--brass); }
+.portrait img.pt { width: 100%; height: 100%; object-fit: cover; display: block; }
+.portrait .pt-acts { position: absolute; right: -8px; bottom: -8px; display: flex; gap: 2px; opacity: 0; transition: opacity .2s; }
+.portrait:hover .pt-acts, .portrait:focus-within .pt-acts { opacity: 1; }
+@media (pointer: coarse) { .portrait .pt-acts { opacity: 1; } }
+.portrait .pt-acts .icon-btn { width: 26px; height: 26px; min-width: 0; min-height: 0; background: var(--bg2); border: 1px solid var(--line); border-radius: 50%; font-size: 12px; }
+img.pt-big { display: block; width: min(360px, 100%); margin: 0 auto; border-radius: 12px; }
+.pm-ava { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; margin-right: 2px; }
+.who-ava { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 6px; }
+body[data-theme=br] .portrait .pt-img, body[data-theme=cp] .portrait .pt-img, body[data-theme=br] .portrait .pt-add, body[data-theme=cp] .portrait .pt-add { border-radius: 0; }
+body[data-theme=cp] .portrait .pt-img { border-color: #fcee0a; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }

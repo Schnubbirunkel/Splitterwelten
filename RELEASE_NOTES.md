@@ -1,6 +1,3 @@
-- Neues Regelsystem „Cyberpunk-Stil (2040er)“ im Stil von Cyberpunk RED: Attribut + Fertigkeit + W10 gegen einen Schwierigkeitswert (SW 9 bis 21). Eine 10 explodiert und bringt noch einen W10 dazu, eine 1 geht nach hinten los und zieht einen W10 ab.
-- Zehn Attribute (INT, REF, GES, TECH, COOL, WILLE, GLÜCK, BEW, KÖRPER, EMP) und zehn Rollen: Solo, Netrunner, Techie, Medtech, Media, Rockerboy, Nomade, Fixer, Exec und Lawman, jeweils mit Rollenfähigkeit, passenden Fertigkeiten und Ausrüstung.
-- Panzerung (SP) schluckt Schaden und nutzt sich bei Treffern ab. Glückspunkte retten knapp misslungene Proben. Cyberware und Grausamkeit kosten Menschlichkeit, bei 0 droht Cyberpsychose. Unter halben Trefferpunkten bist du schwer verwundet (−2).
-- Gegner greifen mit eigenem Wurf an, du weichst aus. Die KI-Spielleitung erzählt Jobs von Fixern, Netrunning, Konzerne und Gangs in einer eigenen Stadt.
-- Eigenes Theme in Schwarz, Warngelb, Cyan und Signalrot: Gefahrenstreifen, Neon-Gitterboden, Datenregen, flackernde Holo-Werbung, Überwachungsdrohne, Zielerfassung und Glitch-Effekte. Neuer Text erscheint mit einem Glitch.
-- Auf der Startseite treibt jetzt ein sechster Splitter mit der Cyberpunk-Welt.
+- Charakterbild: Im Charakterbogen kannst du jetzt ein eigenes Bild für deine Figur hochladen (Feld links neben dem Namen). Es wird automatisch quadratisch zugeschnitten und klein gespeichert, damit Speichern schnell bleibt.
+- Antippen zeigt das Bild groß, mit ✎ tauschst du es aus, mit ✕ entfernst du es.
+- Im Mehrspieler sehen alle die Bilder: in der Leiste mit den Mitspielern und neben den Namen im Verlauf.
