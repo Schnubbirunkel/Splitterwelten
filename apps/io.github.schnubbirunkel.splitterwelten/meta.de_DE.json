@@ -1,9 +1,9 @@
 {
   "id": "io.github.schnubbirunkel.splitterwelten",
   "title": "Splitterwelten",
+  "description": "Solo-Rollenspiel mit KI-Spielleitung: Horror im Stil von Cthulhu und Delta Green, Fantasy im Stil von DSA und D&D, Neo-Noir im Stil von Blade Runner, Cyberpunk im Stil von Cyberpunk RED. Die KI erzählt, eine echte Regel-Engine würfelt. Mehrspieler mit Freunden per Einladungslink, animierte 3D-Würfel, drei Handlungsoptionen pro Zug und ein Musik-Player mit Internet Archive und YouTube.\n\nMit Konten liegen deine Kampagnen auf dem Server, du spielst auf jedem Gerät weiter. Eigene KI über jede OpenAI-kompatible Schnittstelle (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude …). Als Admin kannst du eine Server-KI für alle freigeben.\n",
+  "release_note": "Neues Regelsystem Cyberpunk-Stil (Attribut + Fertigkeit + W10 gegen SW, explodierende 10, zehn Rollen, Panzerung, Glück, Menschlichkeit) mit eigenem animiertem Theme in Warngelb und Neon.",
   "tagline": "Solo-Rollenspiel mit KI-Spielleitung und echter Regel-Engine",
-  "description": "Solo-Rollenspiel mit KI-Spielleitung: Horror im Stil von Cthulhu und Delta Green, Fantasy im Stil von DSA und D&D, Neo-Noir im Stil von Blade Runner. Die KI erzählt, eine echte Regel-Engine würfelt. Mehrspieler mit Freunden per Einladungslink, animierte 3D-Würfel, drei Handlungsoptionen pro Zug und ein Musik-Player mit Internet Archive und YouTube.\n\nMit Konten liegen deine Kampagnen auf dem Server, du spielst auf jedem Gerät weiter. Eigene KI über jede OpenAI-kompatible Schnittstelle (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude …). Als Admin kannst du eine Server-KI für alle freigeben.\n",
-  "release_note": "Mit @dm sprichst du außerhalb der Geschichte mit der KI-Spielleitung. Sie antwortet außerhalb der Rolle und lenkt die Geschichte zu deinen Wünschen, die im Journal stehen.",
   "tips": {
     "before_install": "Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.\n"
   }

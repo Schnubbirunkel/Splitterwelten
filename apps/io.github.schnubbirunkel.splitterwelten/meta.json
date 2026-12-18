@@ -16,21 +16,21 @@
   "repo": "https://github.com/Schnubbirunkel/Splitterwelten",
   "support": "https://github.com/Schnubbirunkel/Splitterwelten/issues",
   "tagline": "Solo RPG with an AI game master and a real rules engine",
-  "description": "Solo roleplaying with an AI game master: horror in the style of Call of Cthulhu and Delta Green, fantasy in the style of The Dark Eye and D&D, neo-noir in the style of Blade Runner. The AI narrates, a real rules engine rolls the dice. Multiplayer with friends via invite link, animated 3D dice, three suggested actions every turn and a music player with Internet Archive and YouTube.\n\nAccounts keep your campaigns on the server, so you can continue on any device. Bring your own AI through any OpenAI-compatible API (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude …). As admin you can share one server AI with all users.\n",
+  "description": "Solo roleplaying with an AI game master: horror in the style of Call of Cthulhu and Delta Green, fantasy in the style of The Dark Eye and D&D, neo-noir in the style of Blade Runner, cyberpunk in the style of Cyberpunk RED. The AI narrates, a real rules engine rolls the dice. Multiplayer with friends via invite link, animated 3D dice, three suggested actions every turn and a music player with Internet Archive and YouTube.\n\nAccounts keep your campaigns on the server, so you can continue on any device. Bring your own AI through any OpenAI-compatible API (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude …). As admin you can share one server AI with all users.\n",
   "tips": {
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "Write @dm to talk to the AI game master outside the story. It answers out of character and steers the story towards your wishes, which are listed in the journal.",
+  "release_note": "New rule system: Cyberpunk style (stat + skill + d10 vs DV, exploding 10s, ten roles, armor, luck, humanity) with its own animated hazard-yellow neon theme.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62612687,
-    "arm64": 62257924
+    "amd64": 62625059,
+    "arm64": 62270296
   }
 }
