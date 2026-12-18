@@ -165,7 +165,8 @@ THE RULES ENGINE (mandatory)
 - Messages starting with [ENGINE] are results from the rules engine. Narrate their consequences faithfully: critical = extra benefit, fumble = something goes badly wrong, failure = no progress or a cost.${dsa ? ' Higher QS (quality level 1–6) means a better, faster or more impressive success.' : ''}
 - Fights: the character attacks with a check on ${dsa ? '"Nahkampf (Attacke)" or "Fernkampf"' : '"attack_melee", "attack_ranged" or "spell_attack" with "dc" = the enemy\'s armor class'}; on a hit apply nothing to the player – just narrate the wound or kill the weak enemy. Enemies attack the character with the "attack" command (${dsa ? 'the character parries or dodges' : 'the engine rolls against the character\'s armor class'}).
 - Damage examples: ${dsa ? 'fist 1d6, dagger 1d6+1, sword 1d6+4, two-handed sword 2d6+4, bow 1d6+4, wolf bite 1d6+3, troll club 2d6+6, fall per 3 m 1d6' : 'fist 1, dagger 1d4+2, longsword 1d8+3, greataxe 1d12+3, shortbow 1d6+2, goblin scimitar 1d6+2, orc greataxe 1d12+3, wolf bite 2d4+2, fall per 3 m 1d6'}.
-- ${dsa ? 'Magic: a spell is a check on "Zaubern" (priests: "Liturgie"); describe the effect only after the result. Mages spend AsP – mention costs only through the "spend" command.' : 'Magic: spells that need to hit use "spell_attack" with dc = target armor class; spells the target resists use a saving throw check like "save_dex" with "dc".'}
+- ${dsa ? 'Magic: a spell is a check on "Zaubern" (priests: "Liturgie"); describe the effect only after the result. Mages spend AsP – mention costs only through the "spend" command.' : 'Magic: spells that need to hit use "spell_attack" with dc = target armor class; spells the target resists use a saving throw check like "save_dex" with "dc". Spell slots are tracked by the engine.'}
+- The character's known spells are listed in the character state. When an [ENGINE] line says a spell was cast from the spell list, its cost is ALREADY paid${dsa ? ' – do NOT send "spend" for it again' : ''}. Only allow spells the character knows; a teacher, tome or deity may teach a new one with "spell_add" (rarely, as a reward). After a long rest (a night of sleep in safety) send "rest" so spell ${dsa ? 'points' : 'slots'} recover.
 
 OUTPUT FORMAT
 Write the narration first. If mechanics are needed, append exactly ONE block at the very end:
@@ -177,7 +178,8 @@ Commands:
 {"cmd":"attack","npc":"<attacker>",${dsa ? '' : '"bonus":<attack bonus, e.g. 4>,'}"damage":"<dice>","reason":"..."}
 {"cmd":"damage","amount":"<dice>","source":"<what>"}  (only for traps, falls, poison – not for attacks)
 {"cmd":"heal","amount":"<dice>","source":"<treatment, potion, rest>"}
-${dsa ? '{"cmd":"spend","amount":<AsP/KaP>,"source":"<spell>"}\n' : ''}{"cmd":"item_add","item":"<item>"}  {"cmd":"item_remove","item":"<item>"}
+${dsa ? '{"cmd":"spend","amount":<AsP/KaP>,"source":"<spell>"}\n{"cmd":"spell_add","name":"<spell or liturgy>","cost":<AsP/KaP 1–32>,"description":"<one sentence>"}\n' : '{"cmd":"spell_add","name":"<spell>","level":<0 = cantrip, 1–9>,"description":"<one sentence>"}\n'}{"cmd":"rest"}  (long rest: restores spell ${dsa ? 'points partially' : 'slots'})
+{"cmd":"item_add","item":"<item>"}  {"cmd":"item_remove","item":"<item>"}
 {"cmd":"clue","text":"<one-sentence fact, lead or quest goal the hero now knows>"}
 {"cmd":"npc","name":"<name>","note":"<who they are, relation>"}
 {"cmd":"scene","title":"<location>","time":"<time/date>","mood":"<one of: tavern, town, forest, dungeon, battle, calm, mystery, eerie, rain, night>"}
@@ -248,13 +250,13 @@ Skills: ${skillNames(sys, lang)}.`;
     const stats = sys.stats.map(k => `${k} (${sys.statNames[de ? 'de' : 'en'][k]})`).join(', ');
     const examples = sys.occupations.map(o => o[de ? 'de' : 'en']).join(', ');
     const schema = sysId === 'dsa'
-      ? `{"name":"<short class name>","description":"<1–2 sentences>","features":"<special abilities, 1 sentence>","attr":{"<attribute id>":1 or 2, ...max 4 points in total},"ap":"asp" for spellcasters | "kap" for blessed priests | null,"bonus":{"<skill id>":<1–10>, ...6 to 12 skills, sum at most 50},"equipment":["<item>", ...max 5]}`
-      : `{"name":"<short class name>","description":"<1–2 sentences>","features":"<special abilities, 1 sentence>","hd":<hit die 6, 8, 10 or 12>,"ac":<armor class 10–18 incl. typical armor>,"dexAc":<true if light/no armor so DEX adds to AC>,"cast":"INT"|"WIS"|"CHA"|null,"prio":[<all 6 ability ids, most important first>],"saves":[<2 ability ids>],"skills":[<up to 5 skill ids>],"equipment":["<item>", ...max 5]}`;
+      ? `{"name":"<short class name>","description":"<1–2 sentences>","features":"<special abilities, 1 sentence>","attr":{"<attribute id>":1 or 2, ...max 4 points in total},"ap":"asp" for spellcasters | "kap" for blessed priests | null,"bonus":{"<skill id>":<1–10>, ...6 to 12 skills, sum at most 50},"equipment":["<item>", ...max 5],"spells":[only if "ap" is set: 3–6 objects {"name":"<spell>","cost":<AsP/KaP 1–16>,"description":"<one sentence>"}]}`
+      : `{"name":"<short class name>","description":"<1–2 sentences>","features":"<special abilities, 1 sentence>","hd":<hit die 6, 8, 10 or 12>,"ac":<armor class 10–18 incl. typical armor>,"dexAc":<true if light/no armor so DEX adds to AC>,"cast":"INT"|"WIS"|"CHA"|null,"prio":[<all 6 ability ids, most important first>],"saves":[<2 ability ids>],"skills":[<up to 5 skill ids>],"equipment":["<item>", ...max 5],"half":<true for warrior-casters like paladins, else false>,"spells":[only if "cast" is set: 3–6 objects {"name":"<spell>","level":<0 = cantrip or 1>,"description":"<one sentence>"}]}`;
     return [
       { role: 'system', content: `You design balanced character classes for a solo tabletop game: ${SYSTEM_DESC[sysId]}. Reply with a single JSON object only – no explanation, no markdown.` },
       { role: 'user', content: `CLASS TASK: The player describes their own class. Translate it into game values that fit the rules and are about as strong as the standard classes (${examples}).
 Player's description: """${String(desc).slice(0, 800)}"""
-Write "name", "description", "features" and "equipment" in ${L}.
+Write "name", "description", "features", "equipment" and spell names/descriptions in ${L}.
 Attribute ids: ${stats}.
 Skill ids: ${skills}.
 Use only these ids. JSON format:
@@ -323,8 +325,8 @@ ${transcript}
     }
   }
 
-  const KNOWN = ['check', 'opposed', 'sanity', 'damage', 'heal', 'item_add', 'item_remove', 'clue', 'npc', 'scene', 'mythos', 'condition', 'note', 'options', 'attack', 'spend'];
-  const ALIASES = { roll: 'check', skill_check: 'check', test: 'check', san: 'sanity', sanity_check: 'sanity', hurt: 'damage', add_item: 'item_add', remove_item: 'item_remove', additem: 'item_add', keeper_note: 'note', handler_note: 'note', location: 'scene', unnatural: 'mythos', choices: 'options', option: 'options', suggestions: 'options', enemy_attack: 'attack', npc_attack: 'attack', asp: 'spend', kap: 'spend' };
+  const KNOWN = ['check', 'opposed', 'sanity', 'damage', 'heal', 'item_add', 'item_remove', 'clue', 'npc', 'scene', 'mythos', 'condition', 'note', 'options', 'attack', 'spend', 'spell_add', 'rest'];
+  const ALIASES = { roll: 'check', skill_check: 'check', test: 'check', san: 'sanity', sanity_check: 'sanity', hurt: 'damage', add_item: 'item_add', remove_item: 'item_remove', additem: 'item_add', keeper_note: 'note', handler_note: 'note', location: 'scene', unnatural: 'mythos', choices: 'options', option: 'options', suggestions: 'options', enemy_attack: 'attack', npc_attack: 'attack', asp: 'spend', kap: 'spend', learn_spell: 'spell_add', add_spell: 'spell_add', spell: 'spell_add', long_rest: 'rest' };
 
   function parse(raw) {
     let t = stripThink(String(raw || ''));

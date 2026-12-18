@@ -1,3 +1,7 @@
-- Dialoge zwischen Spielern: Schreibst du im Mehrspieler @Name (z. B. „@Mira gehst du links rum?“), ist das ein Gespräch zwischen den Figuren. Es zählt nicht als Zug, die KI schreibt nichts dazu und erzählt erst weiter, wenn niemand mehr mit @Name schreibt und alle gehandelt haben. Was ihr besprochen habt, fließt danach in die Geschichte ein.
-- Über dem Eingabefeld stehen die Namen der Mitspieler zum Antippen. Gespräche sind im Verlauf hervorgehoben. Mit „Gespräch beenden“ geht es sofort weiter, nach zwei Minuten Stille auch von selbst.
-- Die Einblend-Effekte der Themes laufen nur noch bei neuen Texten, nicht mehr bei jedem Neuzeichnen.
+- Neuer Tab „Zauber“ (bei DSA-Geweihten „Liturgien“) für alle Zauberkundigen in D&D und DSA. Er zeigt jeden bekannten Zauber mit kurzer Beschreibung und Kosten.
+- D&D: Zaubertricks gehen beliebig oft, alle anderen Zauber verbrauchen einen Zauberplatz. Die freien Plätze je Grad stehen oben als Punkte und wachsen mit der Stufe. „Lange Rast“ füllt alle Plätze wieder auf.
+- DSA: Jeder Zauber und jede Liturgie zeigt die AsP- oder KaP-Kosten. Beim Wirken werden die Punkte direkt abgezogen, eine Rast bringt 1W6+2 zurück.
+- „Wirken“ zieht die Kosten ab, schreibt sie ins Protokoll und schickt „Ich wirke …“ samt optionalem Ziel an die Spielleitung. Die KI rechnet die Kosten nicht noch einmal ab.
+- Neue D&D-Klassen: Paladin (Halbzauberer mit Charisma) und Zauberer (Sorcerer).
+- Eigene KI-Klassen bekommen passende Startzauber. Die KI kann im Spiel neue Zauber beibringen und nach einer Nachtruhe die Zauberplätze auffrischen.
+- Fehler behoben: Ein Klick irgendwo im Spiel hat die Seitenleiste neu gezeichnet. Dadurch gingen dort Eingaben verloren.

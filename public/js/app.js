@@ -669,7 +669,9 @@
     if (MP() !== !!$('[data-side=chat]') && !S.editSheet) return renderGame(); // Chat-Tab erscheint, sobald jemand beitritt
     const gt = $('.game-title'); if (gt && gt.textContent !== S.campaign.title) { gt.textContent = S.campaign.title; gt.title = S.campaign.title; }
     renderScene(); renderLog(); renderPending(); renderParty(); updateComposer();
-    if (!S.editSheet) renderSide();
+    const ae = document.activeElement;
+    const typing = S.sideTab === 'spells' && ae && ae.tagName === 'INPUT' && ae.closest('#side');
+    if (!S.editSheet && !typing) renderSide();
   }
 
   // ---------------------------------------------------------------- Live-Verbindung (Mehrspieler)
@@ -933,7 +935,7 @@
     const gm = Rules.system(c.system).gm[lang()];
     setTheme(c.system);
     if (MP() && c.npcs.some(n => Keeper.isPcName(c, n.name))) { c.npcs = c.npcs.filter(n => !Keeper.isPcName(c, n.name)); S.dirty = true; }
-    const tabLabel = k => t(k === 'file' && isF(c.system) ? 'tab.journal' : 'tab.' + k);
+    const tabLabel = k => t(k === 'file' && isF(c.system) ? 'tab.journal' : k === 'spells' ? spellTabKey(myChar()) : 'tab.' + k);
     const invBtn = isOwner() ? `<button class="icon-btn" id="inviteBtn" aria-label="${esc(t('mp.invite'))}" title="${esc(t('mp.invite'))}">${ICON_USERS}</button>` : '';
     app.innerHTML = `${topBar(`<span class="game-title" title="${esc(c.title)}">${esc(c.title)}</span><span id="sync" class="sync"></span>`, invBtn)}
     <main class="game sys-${c.system}" data-tab="${S.tab}">
@@ -956,22 +958,22 @@
       </section>
       <aside class="pane side-pane" id="sidePane">
         <div class="side-tabs" role="tablist">
-          ${['sheet', 'file', 'dice', 'sound'].concat(MP() ? ['chat'] : []).map(k => `<button role="tab" data-side="${k}" class="${S.sideTab === k ? 'on' : ''}">${esc(tabLabel(k))}${k === 'chat' ? '<b class="chat-badge" hidden></b>' : ''}</button>`).join('')}
+          ${['sheet'].concat(Rules.isCaster(myChar()) ? ['spells'] : [], ['file', 'dice', 'sound'], MP() ? ['chat'] : []).map(k => `<button role="tab" data-side="${k}" class="${S.sideTab === k ? 'on' : ''}">${esc(tabLabel(k))}${k === 'chat' ? '<b class="chat-badge" hidden></b>' : ''}</button>`).join('')}
         </div>
         <div id="side" class="side"></div>
       </aside>
     </main>
     <nav class="mobtabs" role="tablist">
-      ${[['story', ICON_BOOK], ['sheet', ICON_USER], ['file', ICON_FOLDER], ['dice', ICON_DIE], ['sound', ICON_NOTE]].concat(MP() ? [['chat', ICON_CHAT]] : []).map(([k, ic]) => `<button role="tab" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${ic}<span>${esc(tabLabel(k))}</span>${k === 'chat' ? '<b class="chat-badge" hidden></b>' : ''}</button>`).join('')}
+      ${[['story', ICON_BOOK], ['sheet', ICON_USER]].concat(Rules.isCaster(myChar()) ? [['spells', ICON_SPARK]] : [], [['file', ICON_FOLDER], ['dice', ICON_DIE], ['sound', ICON_NOTE]], MP() ? [['chat', ICON_CHAT]] : []).map(([k, ic]) => `<button role="tab" data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${ic}<span>${esc(tabLabel(k))}</span>${k === 'chat' ? '<b class="chat-badge" hidden></b>' : ''}</button>`).join('')}
     </nav>`;
     bindTopBar();
     if ($('#inviteBtn')) $('#inviteBtn').onclick = openInvite;
     renderSync();
     renderScene(); renderParty(); renderLog(); renderPending(); renderSide(); renderChatBadge();
     $$('[data-side]').forEach(b => (b.onclick = () => { S.sideTab = b.dataset.side; $$('[data-side]').forEach(x => x.classList.toggle('on', x === b)); renderSide(); }));
-    $$('[data-tab]').forEach(b => (b.onclick = () => {
+    $$('.mobtabs [data-tab]').forEach(b => (b.onclick = () => {
       S.tab = b.dataset.tab; if (S.tab !== 'story') S.sideTab = S.tab;
-      $('.game').dataset.tab = S.tab; $$('[data-tab]').forEach(x => x.classList.toggle('on', x === b));
+      $('.game').dataset.tab = S.tab; $$('.mobtabs [data-tab]').forEach(x => x.classList.toggle('on', x === b));
       $$('[data-side]').forEach(x => x.classList.toggle('on', x.dataset.side === S.sideTab));
       renderSide(); if (S.tab === 'story') scrollLog();
     }));
@@ -1280,6 +1282,8 @@
     const c = S.campaign; const L = narrLang();
     const engineLines = [];
     const fantasy = isF(c.system);
+    let needTabs = false;
+    setTimeout(() => { if (needTabs && S.campaign === c) renderGame(); }, 0);
     for (const cmd of cmds) {
       const who = whoOf(cmd); const ch = charOf(who);
       const tag = line => (MP() ? `${ch.name}: ${line}` : line);
@@ -1321,6 +1325,17 @@
           case 'heal': {
             const r = Rules.heal(ch, cmd.amount);
             if (!r.error) { const line = `${L === 'de' ? 'Heilung' : 'Healing'}${cmd.source ? ' (' + cmd.source + ')' : ''}: +${r.amount} → ${r.after}/${ch.hp.max}`; engineLines.push(tag(line)); logRoll(tag(line)); }
+            break;
+          }
+          case 'spell_add': {
+            const had = Rules.isCaster(ch);
+            const sp = Rules.learnSpell(ch, cmd);
+            if (sp) { pushMsg('sys', t('sys.spell', { x: sp.name }) + (MP() ? ` (${ch.name})` : '')); if (!had && ch === myChar()) needTabs = true; }
+            break;
+          }
+          case 'rest': {
+            const r = Rules.restSpells(ch);
+            if (r.slots || r.ap !== undefined) { const line = tag(restLine(ch, r, L)); engineLines.push(line); logRoll(line); }
             break;
           }
           case 'item_add': if (cmd.item && !ch.inventory.includes(cmd.item)) { ch.inventory.push(String(cmd.item).slice(0, 80)); pushMsg('sys', t('sys.item', { x: cmd.item })); } break;
@@ -1579,9 +1594,73 @@
     const el = $('#side'); if (!el) return;
     if (S.sideTab === 'sheet') { renderSheet(el); if (MP()) sheetPartyChips(el); return; }
     if (S.sideTab === 'file') return renderFile(el);
+    if (S.sideTab === 'spells') return Rules.isCaster(myChar()) ? renderSpells(el) : renderDice(el);
     if (S.sideTab === 'chat') return MP() ? renderChat(el) : renderDice(el);
     if (S.sideTab === 'sound') return window.Sound ? window.Sound.render(el, { system: S.campaign.system, mood: S.campaign.scene && S.campaign.scene.mood, lang: lang(), toast }) : (el.innerHTML = '');
     return renderDice(el);
+  }
+
+  // ---------------------------------------------------------------- Zauber
+  function spellTabKey(ch) { return ch && ch.system === 'dsa' && ch.ap && ch.ap.kind === 'kap' && !(ch.extraSpells || []).some(x => x.kind === 'asp') ? 'tab.liturgies' : 'tab.spells'; }
+  function restLine(ch, r, L) {
+    const de = L !== 'en';
+    if (r.slots) return de ? 'Lange Rast: alle Zauberplätze wieder frei' : 'Long rest: all spell slots restored';
+    const k = ch.ap.kind === 'kap' ? 'KaP' : 'AsP';
+    return `${de ? 'Rast' : 'Rest'}: ${k} +${r.ap} → ${ch.ap.cur}/${ch.ap.max}`;
+  }
+  function spellBusy() { return S.busy || S.remoteBusy || blocking() || gmPendingOpen(); }
+  function renderSpells(el) {
+    const ch = myChar(); const L = lang();
+    const list = Rules.spellsOf(ch, L);
+    const dsa = ch.system === 'dsa';
+    const slots = dsa ? [] : Rules.slotState(ch);
+    let head = '';
+    if (dsa && ch.ap) head = bar(ch.ap.kind === 'kap' ? t('spell.kap') : t('spell.asp'), ch.ap.cur, ch.ap.max, 'mp');
+    else if (slots.length) head = `<div class="slots"><div class="slots-h">${esc(t('spell.slots'))}</div>${slots.map(x => `<div class="slot-row"><span>${esc(t('spell.grade', { n: x.level }))}</span><span class="pips">${Array.from({ length: x.max }, (_, i) => `<i class="${i < x.left ? 'on' : ''}"></i>`).join('')}</span><b>${x.left}/${x.max}</b></div>`).join('')}</div>`;
+    const once = sp => !dsa && sp.extra && sp.level && !slots.length;
+    const cost = sp => dsa ? `${sp.cost} ${sp.kind === 'kap' ? 'KaP' : 'AsP'}`
+      : !sp.level ? t('spell.cantrip') : once(sp) ? t('spell.once') : t('spell.grade', { n: sp.level });
+    const can = sp => dsa ? !!ch.ap && ch.ap.cur >= sp.cost
+      : !sp.level || (once(sp) ? !(ch.spellUses || {})[sp.id] : slots.some(x => x.level >= sp.level && x.left > 0));
+    el.innerHTML = `<div class="spelltab">
+      ${head}
+      <p class="muted small">${esc(t(dsa ? 'spell.helpDsa' : 'spell.helpDnd'))}</p>
+      <div class="spell-list">${list.map(sp => `<details class="spell ${can(sp) ? '' : 'spent'}" data-sp="${esc(sp.id)}" ${S.spellOpen === sp.id ? 'open' : ''}>
+        <summary><span class="sp-name">${esc(Rules.spellName(sp, L))}${sp.extra ? ' <small>✦</small>' : ''}</span><span class="sp-cost">${esc(cost(sp))}</span></summary>
+        <p class="sp-desc">${esc(sp.desc || '')}</p>
+        <form class="sp-cast"><input maxlength="200" value="${esc((S.spellTgt || {})[sp.id] || '')}" placeholder="${esc(t('spell.target'))}" aria-label="${esc(t('spell.target'))}"><button class="btn primary small" ${can(sp) ? '' : 'disabled'}>${esc(t('spell.cast'))}</button></form>
+      </details>`).join('') || `<p class="muted">${esc(t('spell.none'))}</p>`}</div>
+      <button class="btn ghost small" id="restBtn">${esc(t('spell.rest'))}</button>
+    </div>`;
+    $$('.sp-cast input', el).forEach(i => (i.oninput = () => { S.spellTgt = S.spellTgt || {}; S.spellTgt[i.closest('[data-sp]').dataset.sp] = i.value; }));
+    $$('.spell > summary', el).forEach(sm => (sm.onclick = () => { const d = sm.parentElement; S.spellOpen = d.open ? null : d.dataset.sp; }));
+    $$('.sp-cast', el).forEach(f => (f.onsubmit = e => {
+      e.preventDefault();
+      if (spellBusy()) return toast(t('spell.wait'), 'bad');
+      const id = f.closest('[data-sp]').dataset.sp;
+      const r = Rules.castSpell(ch, id, L);
+      if (!r.ok) return toast(t(r.error === 'no_points' ? 'spell.noPoints' : 'spell.noSlot'), 'bad');
+      const nde = narrLang() !== 'en';
+      const nm = Rules.spellName(r.spell, narrLang());
+      let line = dsa ? `${r.spell.kind === 'kap' ? (nde ? 'Liturgie' : 'Liturgy') : (nde ? 'Zauber' : 'Spell')} „${nm}“: ${r.spell.kind === 'kap' ? 'KaP' : 'AsP'} −${r.paid} → ${ch.ap.cur}/${ch.ap.max} (${nde ? 'bereits bezahlt' : 'already paid'})`
+        : !r.slot ? (r.once ? `${nde ? 'Zauber' : 'Spell'} „${nm}“ (${nde ? 'einmal pro Rast, verbraucht' : 'once per rest, used'})` : `${nde ? 'Zaubertrick' : 'Cantrip'} „${nm}“`)
+        : `${nde ? 'Zauber' : 'Spell'} „${nm}“: ${nde ? 'Zauberplatz Grad' : 'level'} ${r.slot} ${nde ? 'verbraucht, noch' : 'slot used,'} ${r.left}${nde ? ' frei' : ' left'}`;
+      if (MP()) line = `${ch.name}: ${line}`;
+      pushMsg('engine', line); logRoll(line);
+      const tgt = $('input', f).value.trim(); if (S.spellTgt) delete S.spellTgt[id];
+      renderSide();
+      if (S.tab === 'spells') { const b = $('.mobtabs [data-tab="story"]'); if (b) b.click(); }
+      act((nde ? `Ich wirke „${nm}“` : `I cast "${nm}"`) + (tgt ? `: ${tgt}` : '.'));
+    }));
+    $('#restBtn').onclick = () => {
+      if (spellBusy()) return toast(t('spell.wait'), 'bad');
+      const r = Rules.restSpells(ch);
+      const line = (MP() ? ch.name + ': ' : '') + restLine(ch, r, narrLang());
+      pushMsg('engine', line); logRoll(line);
+      renderSide();
+      if (S.tab === 'spells') { const b = $('.mobtabs [data-tab="story"]'); if (b) b.click(); }
+      act(narrLang() === 'en' ? 'I take a long rest.' : 'Ich lege eine lange Rast ein.');
+    };
   }
 
   function sheetPartyChips(el) {
@@ -2054,6 +2133,7 @@
   const ICON_USER = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>';
   const ICON_FOLDER = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M8 12h8M8 15h5"/></svg>';
   const ICON_USERS = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" class="ic"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.6c2.6.1 4.4 1.8 5 4.9"/></svg>';
+  const ICON_SPARK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="M19 3v4M17 5h4"/></svg>';
   const ICON_CHAT = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>';
   const ICON_NOTE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
   const ICON_TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';

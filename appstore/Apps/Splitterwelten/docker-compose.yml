@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "In-character dialogue between players: write @Name to talk to another character. The AI waits until the conversation is over, does not write lines for you and weaves what was said into the story."
-    de_DE: "Dialoge zwischen Spielern: Mit @Name sprichst du eine andere Figur an. Die KI wartet, bis das Gespräch vorbei ist, schreibt keine Dialogzeilen für euch und lässt das Besprochene in die Geschichte einfließen."
+    en_US: "New Spells tab for D&D and DSA casters: known spells with cost, free spell slots or AsP/KaP, a Cast button and long rest. New D&D classes Paladin and Sorcerer."
+    de_DE: "Neuer Zauber-Tab für Zauberkundige in D&D und DSA: bekannte Zauber mit Kosten, freie Zauberplätze bzw. AsP/KaP, Wirken-Knopf und lange Rast. Neue D&D-Klassen Paladin und Zauberer."

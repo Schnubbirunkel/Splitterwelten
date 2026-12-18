@@ -226,3 +226,32 @@ test('Gruppenspiel: Spielerfiguren werden nicht als NPC geführt', () => {
   const g = K.groupRules(c);
   assert.match(g, /PLAYER CHARACTERS, never NPCs/);
 });
+
+test('Zauber: Plätze, Kosten, Rast', () => {
+  const wiz = R.createCharacter('dnd', { occupation: 'wizard', name: 'A' });
+  assert.equal(R.isCaster(wiz), true);
+  assert.deepEqual(R.slotState(wiz).map(x => [x.level, x.max]), [[1, 2]]);
+  const mm = R.spellsOf(wiz, 'de').find(x => x.id === 'magic_missile');
+  assert.ok(mm);
+  assert.equal(R.castSpell(wiz, mm.id, 'de').ok, true);
+  assert.equal(R.castSpell(wiz, mm.id, 'de').ok, true);
+  assert.equal(R.castSpell(wiz, mm.id, 'de').error, 'no_slot');
+  const cantrip = R.spellsOf(wiz, 'de').find(x => x.level === 0);
+  assert.equal(R.castSpell(wiz, cantrip.id, 'de').ok, true);
+  R.restSpells(wiz); assert.equal(R.slotState(wiz)[0].left, 2);
+  wiz.level = 5; assert.deepEqual(R.slotState(wiz).map(x => x.max), [4, 3, 2]);
+  const pal = R.createCharacter('dnd', { occupation: 'paladin' });
+  assert.ok(R.spellsOf(pal, 'de').every(x => x.level > 0));
+  assert.equal(R.isCaster(R.createCharacter('dnd', { occupation: 'fighter' })), false);
+  const mage = R.createCharacter('dsa', { occupation: 'mage' });
+  const sp = R.spellsOf(mage, 'de')[0];
+  const before = mage.ap.cur; R.castSpell(mage, sp.id, 'de'); assert.equal(mage.ap.cur, before - sp.cost);
+  const ftr = R.createCharacter('dnd', { occupation: 'fighter' });
+  assert.ok(R.learnSpell(ftr, { name: 'Funkenschlag', level: 1 }));
+  assert.equal(R.isCaster(ftr), true);
+  assert.equal(R.castSpell(ftr, ftr.extraSpells[0].id, 'de').ok, true);
+  assert.equal(R.castSpell(ftr, ftr.extraSpells[0].id, 'de').ok, false);
+  const occ = R.customOccupation('dnd', { name: 'Runenritter', cast: 'INT', half: true, spells: [{ name: 'Runenschild', level: 1 }] });
+  const rk = R.createCharacter('dnd', { occupation: 'custom', customOcc: occ });
+  assert.equal(R.spellsOf(rk, 'de')[0].name, 'Runenschild');
+});

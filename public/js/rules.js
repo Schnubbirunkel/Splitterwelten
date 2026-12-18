@@ -234,7 +234,158 @@
       prof: ['save_str', 'save_dex', 'survival', 'nature', 'perception', 'stealth', 'attack_melee', 'attack_ranged'] },
     { id: 'bard', en: 'Bard', de: 'Barde/Bardin', hd: 8, ac: 13, cast: 'CHA', prio: ['CHA', 'DEX', 'CON', 'WIS', 'INT', 'STR'],
       prof: ['save_dex', 'save_cha', 'performance', 'persuasion', 'deception', 'insight', 'attack_melee', 'spell_attack'] },
+    { id: 'paladin', en: 'Paladin', de: 'Paladin/Paladina', hd: 10, ac: 18, cast: 'CHA', half: true, prio: ['STR', 'CHA', 'CON', 'WIS', 'DEX', 'INT'],
+      prof: ['save_wis', 'save_cha', 'athletics', 'insight', 'religion', 'persuasion', 'attack_melee', 'attack_ranged', 'spell_attack'] },
+    { id: 'sorcerer', en: 'Sorcerer', de: 'Zauberer/Zauberin', hd: 6, ac: 12, cast: 'CHA', prio: ['CHA', 'CON', 'DEX', 'WIS', 'INT', 'STR'],
+      prof: ['save_con', 'save_cha', 'arcana', 'deception', 'persuasion', 'attack_ranged', 'spell_attack'] },
   ];
+
+  // ================================================================ Zauber
+  // D&D: Zauberplätze je Grad (SRD-Tabelle für Vollzauberer), Halbzauberer nutzen die Zeile der halben Stufe.
+  const DND_SLOTS = [null,
+    [2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2],
+    [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1],
+    [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]];
+  // [id, en, de, Grad, Klassen, Beschreibung de, Beschreibung en]  (Namen aus dem SRD 5.1, Texte eigene Kurzfassungen)
+  const DND_SPELLS = [
+    ['fire_bolt', 'Fire Bolt', 'Feuerpfeil', 0, 'wizard sorcerer', 'Zauberangriff auf ein Ziel in Reichweite, 1W10 Feuerschaden.', 'Spell attack against one target, 1d10 fire damage.'],
+    ['ray_of_frost', 'Ray of Frost', 'Froststrahl', 0, 'wizard sorcerer', 'Zauberangriff, 1W8 Kälteschaden, das Ziel wird langsamer.', 'Spell attack, 1d8 cold damage, the target slows down.'],
+    ['light', 'Light', 'Licht', 0, 'wizard sorcerer cleric bard', 'Ein Gegenstand leuchtet eine Stunde lang wie eine Fackel.', 'An object sheds torchlight for an hour.'],
+    ['mage_hand', 'Mage Hand', 'Magierhand', 0, 'wizard sorcerer bard', 'Eine geisterhafte Hand bewegt kleine Dinge auf Entfernung.', 'A spectral hand moves small objects at range.'],
+    ['sacred_flame', 'Sacred Flame', 'Heilige Flamme', 0, 'cleric', 'Rettungswurf Geschicklichkeit des Ziels, sonst 1W8 gleißender Schaden.', 'Target makes a Dexterity save or takes 1d8 radiant damage.'],
+    ['guidance', 'Guidance', 'Führung', 0, 'cleric', 'Eine verbündete Figur erhält +1W4 auf eine Probe.', 'An ally adds 1d4 to one check.'],
+    ['vicious_mockery', 'Vicious Mockery', 'Gehässiger Spott', 0, 'bard', 'Verzauberte Beleidigung: Rettungswurf Weisheit, sonst 1W4 psychischer Schaden und Nachteil.', 'Enchanted insult: Wisdom save or 1d4 psychic damage and disadvantage.'],
+    ['magic_missile', 'Magic Missile', 'Magisches Geschoss', 1, 'wizard sorcerer', 'Drei Geschosse treffen automatisch, je 1W4+1 Energieschaden.', 'Three darts hit automatically, 1d4+1 force damage each.'],
+    ['shield', 'Shield', 'Schild', 1, 'wizard sorcerer', 'Als Reaktion: +5 auf die Rüstungsklasse bis zum nächsten Zug.', 'Reaction: +5 to AC until your next turn.'],
+    ['burning_hands', 'Burning Hands', 'Brennende Hände', 1, 'wizard sorcerer', 'Flammenkegel: Rettungswurf Geschicklichkeit, sonst 3W6 Feuerschaden.', 'Cone of flame: Dexterity save or 3d6 fire damage.'],
+    ['sleep', 'Sleep', 'Schlaf', 1, 'wizard sorcerer bard', 'Kreaturen mit zusammen bis zu 5W8 Trefferpunkten schlafen ein.', 'Creatures with up to 5d8 hit points in total fall asleep.'],
+    ['charm_person', 'Charm Person', 'Person bezaubern', 1, 'wizard sorcerer bard', 'Rettungswurf Weisheit, sonst sieht dich das Ziel als Freund.', 'Wisdom save or the target regards you as a friend.'],
+    ['detect_magic', 'Detect Magic', 'Magie entdecken', 1, 'wizard cleric bard paladin ranger', 'Du spürst Magie in deiner Nähe und ihre Schule.', 'You sense magic nearby and its school.'],
+    ['cure_wounds', 'Cure Wounds', 'Wunden heilen', 1, 'cleric bard paladin ranger', 'Berührung heilt 1W8 + Zaubermodifikator Trefferpunkte.', 'A touch heals 1d8 + spellcasting modifier hit points.'],
+    ['healing_word', 'Healing Word', 'Heilendes Wort', 1, 'cleric bard', 'Aus der Ferne: heilt 1W4 + Zaubermodifikator Trefferpunkte.', 'At range: heals 1d4 + spellcasting modifier hit points.'],
+    ['bless', 'Bless', 'Segnen', 1, 'cleric paladin', 'Bis zu drei Verbündete erhalten +1W4 auf Angriffe und Rettungswürfe.', 'Up to three allies add 1d4 to attacks and saves.'],
+    ['guiding_bolt', 'Guiding Bolt', 'Lenkendes Geschoss', 1, 'cleric', 'Zauberangriff, 4W6 gleißender Schaden, der nächste Angriff auf das Ziel hat Vorteil.', 'Spell attack, 4d6 radiant damage, next attack on the target has advantage.'],
+    ['shield_of_faith', 'Shield of Faith', 'Schild des Glaubens', 1, 'cleric paladin', 'Eine Kreatur erhält +2 auf die Rüstungsklasse.', 'A creature gains +2 AC.'],
+    ['divine_favor', 'Divine Favor', 'Göttliche Gunst', 1, 'paladin', 'Deine Waffenangriffe verursachen zusätzlich 1W4 gleißenden Schaden.', 'Your weapon attacks deal an extra 1d4 radiant damage.'],
+    ['thunderous_smite', 'Thunderous Smite', 'Donnernder Schlag', 1, 'paladin', 'Dein nächster Treffer verursacht zusätzlich 2W6 Schallschaden und stößt das Ziel zurück.', 'Your next hit deals an extra 2d6 thunder damage and pushes the target.'],
+    ['hunters_mark', "Hunter's Mark", 'Mal des Jägers', 1, 'ranger', 'Markiertes Ziel: deine Treffer verursachen +1W6 Schaden, du findest es leichter.', 'Marked target: your hits deal +1d6 damage and you track it more easily.'],
+    ['fog_cloud', 'Fog Cloud', 'Nebelwolke', 1, 'wizard sorcerer ranger', 'Dichter Nebel füllt eine Kugel und versperrt die Sicht.', 'Thick fog fills a sphere and blocks vision.'],
+    ['misty_step', 'Misty Step', 'Nebelschritt', 2, 'wizard sorcerer', 'Du teleportierst dich bis zu 9 m weit an einen sichtbaren Ort.', 'You teleport up to 30 feet to a place you can see.'],
+    ['scorching_ray', 'Scorching Ray', 'Sengender Strahl', 2, 'wizard sorcerer', 'Drei Feuerstrahlen, je ein Zauberangriff mit 2W6 Feuerschaden.', 'Three rays of fire, each a spell attack for 2d6 fire damage.'],
+    ['hold_person', 'Hold Person', 'Person festhalten', 2, 'wizard sorcerer cleric bard', 'Rettungswurf Weisheit, sonst ist ein Humanoider gelähmt.', 'Wisdom save or a humanoid is paralysed.'],
+    ['invisibility', 'Invisibility', 'Unsichtbarkeit', 2, 'wizard sorcerer bard', 'Eine Kreatur wird unsichtbar, bis sie angreift oder zaubert.', 'A creature turns invisible until it attacks or casts a spell.'],
+    ['spiritual_weapon', 'Spiritual Weapon', 'Spirituelle Waffe', 2, 'cleric', 'Eine schwebende Waffe greift für dich an, 1W8 + Zaubermodifikator.', 'A floating weapon attacks for you, 1d8 + modifier.'],
+    ['lesser_restoration', 'Lesser Restoration', 'Schwache Genesung', 2, 'cleric bard paladin ranger', 'Beendet eine Krankheit oder einen Zustand wie Vergiftung oder Blindheit.', 'Ends a disease or a condition like poisoned or blinded.'],
+    ['pass_without_trace', 'Pass without Trace', 'Spurloses Gehen', 2, 'ranger cleric', 'Die Gruppe bewegt sich fast unbemerkt und hinterlässt keine Spuren.', 'The group moves almost unseen and leaves no tracks.'],
+    ['fireball', 'Fireball', 'Feuerball', 3, 'wizard sorcerer', 'Explosion: Rettungswurf Geschicklichkeit, sonst 8W6 Feuerschaden.', 'Explosion: Dexterity save or 8d6 fire damage.'],
+    ['lightning_bolt', 'Lightning Bolt', 'Blitz', 3, 'wizard sorcerer', 'Blitzlinie: Rettungswurf Geschicklichkeit, sonst 8W6 Blitzschaden.', 'Line of lightning: Dexterity save or 8d6 lightning damage.'],
+    ['counterspell', 'Counterspell', 'Gegenzauber', 3, 'wizard sorcerer', 'Als Reaktion unterbrichst du einen Zauber.', 'Reaction: you interrupt a spell being cast.'],
+    ['hypnotic_pattern', 'Hypnotic Pattern', 'Hypnotisches Muster', 3, 'wizard sorcerer bard', 'Rettungswurf Weisheit, sonst sind Kreaturen gebannt.', 'Wisdom save or creatures are entranced.'],
+    ['spirit_guardians', 'Spirit Guardians', 'Geisterwächter', 3, 'cleric', 'Geister umkreisen dich und schaden Feinden in der Nähe, 3W8.', 'Spirits circle you and harm nearby foes, 3d8.'],
+    ['revivify', 'Revivify', 'Wiederbeleben', 3, 'cleric paladin ranger', 'Holt eine vor höchstens einer Minute gestorbene Kreatur zurück.', 'Returns a creature that died within the last minute.'],
+  ];
+  // DSA: eigene Zauber (AsP) und Liturgien (KaP) mit Kosten; gewirkt wird mit einer Probe auf Zaubern bzw. Liturgie
+  // [id, en, de, Kosten, Art (asp|kap), Beschreibung de, Beschreibung en]
+  const DSA_SPELLS = [
+    ['flamebeam', 'Flame Beam', 'Flammenstrahl', 8, 'asp', 'Ein Feuerstrahl trifft ein Ziel: 2W6 + QS Schaden.', 'A beam of fire hits one target: 2d6 + QL damage.'],
+    ['lightorb', 'Light Orb', 'Lichtkugel', 2, 'asp', 'Eine schwebende Kugel leuchtet eine Stunde lang.', 'A floating orb gives light for an hour.'],
+    ['stiffen', 'Stiffen', 'Starre', 8, 'asp', 'Ein Ziel erstarrt für QS Kampfrunden, wenn es nicht widersteht.', 'A target freezes for QL rounds unless it resists.'],
+    ['stoneskin', 'Stone Skin', 'Steinhaut', 6, 'asp', 'Deine Haut wird hart wie Stein: +2 Rüstung für eine Szene.', 'Your skin hardens: +2 armour for a scene.'],
+    ['woundbalm', 'Wound Balm', 'Wundbalsam', 6, 'asp', 'Heilt eine Berührte Person um 1W6 + 2×QS LeP.', 'Heals a touched person by 1d6 + 2×QL LP.'],
+    ['sensemagic', 'Sense Magic', 'Magie spüren', 4, 'asp', 'Du spürst Zauber und magische Gegenstände in der Nähe.', 'You sense spells and magic items nearby.'],
+    ['mindglance', 'Mind Glance', 'Gedankenblick', 8, 'asp', 'Du erhaschst oberflächliche Gedanken eines Gegenübers.', 'You catch surface thoughts of someone nearby.'],
+    ['levitate', 'Levitate', 'Schweben', 6, 'asp', 'Du schwebst langsam auf und ab, bis zu QS × 3 Schritt.', 'You float up or down slowly, up to QL × 3 paces.'],
+    ['minorblessing', 'Minor Blessing', 'Kleiner Segen', 1, 'kap', 'Ein kleines Wunder: Licht, Trost oder ein reines Getränk.', 'A small miracle: light, comfort or a clean drink.'],
+    ['healblessing', 'Healing Blessing', 'Heilsegen', 4, 'kap', 'Heilt eine Person um 1W6 + 2×QS LeP.', 'Heals a person by 1d6 + 2×QL LP.'],
+    ['wardblessing', 'Warding Blessing', 'Schutzsegen', 4, 'kap', 'Ein Kreis hält Untote und Dämonen eine Weile fern.', 'A circle keeps undead and demons away for a while.'],
+    ['banray', 'Banishing Ray', 'Bannstrahl', 8, 'kap', 'Göttliches Licht verletzt ein unheiliges Wesen: 3W6 + QS.', 'Divine light harms an unholy being: 3d6 + QL.'],
+    ['truthsight', 'Truth Sight', 'Wahrheitsblick', 4, 'kap', 'Du erkennst, ob dein Gegenüber lügt.', 'You see whether someone lies to you.'],
+    ['divinecourage', 'Divine Courage', 'Göttlicher Mut', 2, 'kap', 'Verbündete fassen Mut: Furcht endet, +1 auf die nächste Probe.', 'Allies take heart: fear ends, +1 to the next check.'],
+  ];
+
+  /** Kann die Figur zaubern? D&D: Zauberklasse, DSA: AsP oder KaP */
+  function isCaster(ch) {
+    if (!ch) return false;
+    if (ch.system === 'dsa') return !!ch.ap || !!(ch.extraSpells && ch.extraSpells.length);
+    if (ch.system === 'dnd') { const occ = occOf(ch); return !!(occ && occ.cast) || !!(ch.extraSpells && ch.extraSpells.length); }
+    return false;
+  }
+  /** Maximale Zauberplätze je Grad (Index 1–9) */
+  function slotMax(ch) {
+    const occ = occOf(ch); if (!occ || !occ.cast) return [];
+    const lvl = Math.max(1, Math.min(20, ch.level || 1));
+    const row = DND_SLOTS[occ.half ? Math.max(1, Math.ceil(lvl / 2)) : lvl] || [];
+    return [0].concat(row);
+  }
+  function slotState(ch) {
+    const max = slotMax(ch);
+    ch.slotsUsed = Array.isArray(ch.slotsUsed) ? ch.slotsUsed : [];
+    return max.map((m, i) => ({ level: i, max: m, used: Math.min(m, ch.slotsUsed[i] || 0), left: Math.max(0, m - (ch.slotsUsed[i] || 0)) })).filter(x => x.level > 0 && x.max > 0);
+  }
+  function spellName(sp, lang) { return typeof sp.name === 'string' ? sp.name : (sp.name[lang === 'en' ? 'en' : 'de'] || sp.name.de); }
+  /** Alle Zauber, die die Figur gerade kennt */
+  function spellsOf(ch, lang) {
+    if (!isCaster(ch)) return [];
+    const de = lang !== 'en';
+    const out = [];
+    const occ = occOf(ch);
+    if (ch.system === 'dnd') {
+      const maxLvl = slotMax(ch).length - 1;
+      if (occ && !occ.custom) for (const [id, en, dn, lvl, cls, dd, ed] of DND_SPELLS) if (cls.split(' ').includes(occ.id) && lvl <= maxLvl && !(occ.half && lvl === 0)) out.push({ id, name: { de: dn, en }, level: lvl, desc: de ? dd : ed });
+    } else if (ch.ap && occ && !occ.custom) {
+      for (const [id, en, dn, cost, kind, dd, ed] of DSA_SPELLS) if (kind === ch.ap.kind) out.push({ id, name: { de: dn, en }, cost, kind, desc: de ? dd : ed });
+    }
+    for (const x of ch.extraSpells || []) if (!out.some(o => norm(spellName(o, lang)) === norm(x.name))) out.push(Object.assign({ extra: true }, x, ch.system === 'dsa' ? { kind: x.kind || (ch.ap ? ch.ap.kind : 'asp') } : {}));
+    return out.sort((a, b) => (a.level ?? a.cost ?? 0) - (b.level ?? b.cost ?? 0));
+  }
+  /** Einen Zauber neu lernen (von der KI oder einer eigenen Klasse) */
+  function learnSpell(ch, raw) {
+    const name = String((raw && (raw.name || raw.spell)) || '').replace(/[<>]/g, '').trim().slice(0, 50);
+    if (!name) return null;
+    ch.extraSpells = ch.extraSpells || [];
+    if (spellsOf(ch, 'de').concat(spellsOf(ch, 'en')).some(o => norm(spellName(o, 'de')) === norm(name) || norm(spellName(o, 'en')) === norm(name))) return null;
+    const sp = { id: 'x' + Math.random().toString(36).slice(2, 8), name, desc: String(raw.description || raw.desc || '').slice(0, 240) };
+    if (ch.system === 'dsa') { sp.cost = Math.max(1, Math.min(32, parseInt(raw.cost, 10) || 4)); sp.kind = /kap|karma|lit/i.test(String(raw.kind || '')) ? 'kap' : (ch.ap ? ch.ap.kind : 'asp'); }
+    else sp.level = Math.max(0, Math.min(9, parseInt(raw.level, 10) || 0));
+    ch.extraSpells.push(sp);
+    if (ch.system === 'dsa' && !ch.ap) ch.ap = { kind: sp.kind, cur: 10, max: 10, base: 10 };
+    return sp;
+  }
+  /** Zauber wirken: Kosten bezahlen. Rückgabe { ok, paid, slot, error } */
+  function castSpell(ch, spellId, lang) {
+    const sp = spellsOf(ch, lang).find(x => x.id === spellId);
+    if (!sp) return { ok: false, error: 'unknown' };
+    if (ch.system === 'dsa') {
+      if (!ch.ap || ch.ap.cur < sp.cost) return { ok: false, error: 'no_points', spell: sp };
+      ch.ap.cur -= sp.cost;
+      return { ok: true, spell: sp, paid: sp.cost, left: ch.ap.cur };
+    }
+    if (!sp.level) return { ok: true, spell: sp, slot: 0 };
+    if (sp.extra && !slotMax(ch).length) {
+      // Nicht-Zauberer mit gelerntem Zauber: einmal pro Rast
+      ch.spellUses = ch.spellUses || {};
+      if (ch.spellUses[sp.id]) return { ok: false, error: 'no_slot', spell: sp };
+      ch.spellUses[sp.id] = 1;
+      return { ok: true, spell: sp, slot: 0, once: true };
+    }
+    const st = slotState(ch).find(x => x.level >= sp.level && x.left > 0);
+    if (!st) return { ok: false, error: 'no_slot', spell: sp };
+    ch.slotsUsed[st.level] = (ch.slotsUsed[st.level] || 0) + 1;
+    return { ok: true, spell: sp, slot: st.level, left: st.left - 1 };
+  }
+  /** Lange Rast: D&D alle Zauberplätze, DSA 1W6 + 2 AsP/KaP */
+  function restSpells(ch) {
+    if (ch.system === 'dnd') { ch.slotsUsed = []; ch.spellUses = {}; return { slots: true }; }
+    if (ch.system === 'dsa' && ch.ap) { const g = Dice.die(6) + 2; const before = ch.ap.cur; ch.ap.cur = Math.min(ch.ap.max, ch.ap.cur + g); return { ap: ch.ap.cur - before }; }
+    return {};
+  }
+  function spellSummary(ch, lang) {
+    const de = lang !== 'en';
+    const list = spellsOf(ch, lang); if (!list.length) return '';
+    if (ch.system === 'dsa') return `${de ? 'Zauber/Liturgien' : 'Spells/liturgies'}: ` + list.map(x => `${spellName(x, lang)} (${x.cost} ${x.kind === 'kap' ? 'KaP' : 'AsP'})`).join(', ');
+    const slots = slotState(ch).map(x => `${de ? 'Grad' : 'L'}${x.level} ${x.left}/${x.max}`).join(', ');
+    return `${de ? 'Zauber' : 'Spells'}: ` + list.map(x => `${spellName(x, lang)} (${x.level ? (de ? 'Grad ' : 'L') + x.level : (de ? 'Zaubertrick' : 'cantrip')})`).join(', ') + (slots ? `\n${de ? 'Freie Zauberplätze' : 'Spell slots left'}: ${slots}` : '');
+  }
 
   const DSA_MODS = { veryeasy: 3, easy: 1, regular: 0, hard: -2, veryhard: -4 };
   const DND_DC = { veryeasy: 5, easy: 10, regular: 15, hard: 20, veryhard: 25 };
@@ -268,7 +419,7 @@
       ch.level = ch.level || 1;
       const con = abilityMod(s.CON);
       ch.hp.max = Math.max(1, occ.hd + con + (ch.level - 1) * (Math.floor(occ.hd / 2) + 1 + con));
-      const dexAc = occ.custom ? occ.dexAc : (occ.id === 'rogue' || occ.id === 'ranger' || occ.id === 'wizard' || occ.id === 'bard');
+      const dexAc = occ.custom ? occ.dexAc : (occ.id === 'rogue' || occ.id === 'ranger' || occ.id === 'wizard' || occ.id === 'bard' || occ.id === 'sorcerer');
       ch.ac = ch.acOverride || (occ.ac + (dexAc ? Math.min(abilityMod(s.DEX), 3) : 0));
       ch.fate = ch.fate || { cur: 1, max: 1 };
       for (const [id] of DND_SKILLS) ch.skills[id] = dndSkillValue(ch, id);
@@ -316,6 +467,8 @@
     };
     const findStat = k => { const n = norm(k); return sys.stats.find(st => norm(st) === n || (FANTASY_STAT_ALIASES[st] || []).includes(n) || norm(sys.statNames.de[st]) === n || norm(sys.statNames.en[st]) === n) || null; };
     occ.equipment = (Array.isArray(raw.equipment) ? raw.equipment : []).map(x => String(x).slice(0, 60)).filter(Boolean).slice(0, 6);
+    occ.spells = (Array.isArray(raw.spells) ? raw.spells : []).filter(x => x && (x.name || x.spell)).slice(0, 8)
+      .map(x => ({ name: String(x.name || x.spell).replace(/[<>]/g, '').slice(0, 50), description: String(x.description || x.desc || '').slice(0, 240), level: x.level, cost: x.cost, kind: x.kind }));
     if (sysId === 'dsa') {
       // höchstens 4 Eigenschaftspunkte, je Eigenschaft max. 2
       occ.attr = {}; let pts = 0;
@@ -338,7 +491,8 @@
       occ.ac = Math.max(10, Math.min(18, parseInt(raw.ac, 10) || 13));
       occ.dexAc = raw.dexAc !== undefined ? !!raw.dexAc : occ.ac <= 15;
       const cast = findStat(raw.cast || raw.spellcasting || '');
-      occ.cast = cast && ['INT', 'WIS', 'CHA'].includes(cast) ? cast : null;
+      occ.cast = cast && ['INT', 'WIS', 'CHA'].includes(cast) ? cast : (Array.isArray(raw.spells) && raw.spells.length ? 'CHA' : null);
+      occ.half = !!raw.half || /half|halb/i.test(String(raw.caster || ''));
       const prio = (Array.isArray(raw.prio) ? raw.prio : []).map(findStat).filter(Boolean);
       occ.prio = [...new Set(prio.concat(sys.stats))].slice(0, 6);
       const saves = (Array.isArray(raw.saves) ? raw.saves : []).map(findStat).filter(Boolean).slice(0, 2);
@@ -367,6 +521,7 @@
       stats, skills: {}, hp: { cur: 0, max: 0 }, marks: {}, conditions: [], inventory: (occ.equipment || []).slice(), notes: '',
     };
     if (occ.custom) ch.customOcc = JSON.parse(JSON.stringify(occ));
+    if (occ.custom && occ.spells && occ.spells.length) for (const sp of occ.spells) learnSpell(ch, sp);
     if (sysId === 'dsa') {
       const base = Object.assign({}, stats);
       // Professions-Boni auf die Eigenschaften (nur beim Erschaffen, max. 16)
@@ -642,6 +797,7 @@
       lines.push(`HP ${ch.hp.cur}/${ch.hp.max}, ${de ? 'RK' : 'AC'} ${ch.ac}, ${de ? 'Übungsbonus' : 'proficiency'} +${profBonus(ch.level)}, ${de ? 'Inspiration' : 'inspiration'} ${ch.fate.cur}`);
       lines.push(`${de ? 'Geübt' : 'Proficient'}: ` + Object.keys(ch.prof || {}).map(id => `${skillLabel('dnd', id, lang)} ${signed(ch.skills[id])}`).join(', '));
     }
+    const spl = spellSummary(ch, lang); if (spl) lines.push(spl);
     if (ch.conditions.length) lines.push(`${de ? 'Zustände' : 'Conditions'}: ${ch.conditions.join(', ')}`);
     if (ch.inventory.length) lines.push(`${de ? 'Ausrüstung' : 'Inventory'}: ${ch.inventory.join(', ')}`);
     return lines.join('\n');
@@ -1445,7 +1601,7 @@
     reportCheck, reportSanity, reportDamage, summary, levelText, diffText, effectText,
     cocLevel, dgLevel,
     isFantasy, targetText, spendReroll, npcAttack, abilityMod, profBonus, signed, brPush, dieLabel,
-    occOf, customOccupation,
+    occOf, customOccupation, isCaster, spellsOf, spellName, slotState, castSpell, learnSpell, restSpells,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rules = api;

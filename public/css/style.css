@@ -424,3 +424,25 @@ body[data-view=game] .sndbar { left: auto; right: 12px; bottom: 12px; }
 .msg.player.dialog .bubble .who .to { font-style: normal; opacity: .75; font-weight: 400; }
 .msg .bubble b.at { font-style: normal; font-weight: 700; color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
 .dialog-hint { margin-bottom: 8px; }
+
+/* Zauber */
+.spelltab { display: flex; flex-direction: column; gap: 10px; }
+.slots { border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; background: var(--bg2); }
+.slots-h { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink3); margin-bottom: 4px; }
+.slot-row { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 8px; font-size: 14px; }
+.slot-row .pips { display: flex; gap: 5px; flex-wrap: wrap; }
+.slot-row .pips i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--brass); opacity: .45; }
+.slot-row .pips i.on { background: var(--brass); opacity: 1; box-shadow: 0 0 6px color-mix(in srgb, var(--brass) 60%, transparent); }
+.spell-list { display: flex; flex-direction: column; gap: 6px; }
+.spell { border: 1px solid var(--line); border-radius: var(--r); background: var(--bg2); }
+.spell summary { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 8px 10px; cursor: pointer; list-style: none; }
+.spell summary::-webkit-details-marker { display: none; }
+.spell .sp-name { font-weight: 600; }
+.spell .sp-name small { color: var(--brass); }
+.spell .sp-cost { font-size: 12px; color: var(--brass); white-space: nowrap; }
+.spell.spent { opacity: .55; }
+.spell[open] { border-color: var(--brass); }
+.spell .sp-desc { margin: 0 10px 8px; font-size: 14px; color: var(--ink2); }
+.spell .sp-cast { display: flex; gap: 6px; padding: 0 10px 10px; }
+.spell .sp-cast input { flex: 1; min-width: 0; }
+#restBtn { align-self: flex-start; }
