@@ -1527,7 +1527,8 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) stopTabAlert(); });
   window.addEventListener('focus', () => stopTabAlert());
 
-  function renderOptions() {
+  function renderOptions() { renderOptionsInner(); placePending(); }
+  function renderOptionsInner() {
     const el = $('#options'); if (!el) return;
     updateTab();
     const c = S.campaign; const msgs = c.messages;
@@ -1794,7 +1795,7 @@
   }
   function bindLogScroll() {
     const el = $('#log'); const b = $('#newMsgBtn'); if (!el) return;
-    el.addEventListener('scroll', () => { if ($('#pending') && $('#pending').classList.contains('waiting')) placePending(); }, { passive: true });
+    el.addEventListener('scroll', () => { if (document.querySelector('#storyPane > .held')) placePending(); }, { passive: true });
     el.addEventListener('scroll', () => { if (b && !b.hidden && el.scrollHeight - el.scrollTop - el.clientHeight < 60) b.hidden = true; }, { passive: true });
     // Vorschläge/Würfelkarten verkleinern den Verlauf nachträglich: dann den Anfang der neuen Antwort erneut ansteuern
     let lastH = el.clientHeight;
@@ -2507,29 +2508,40 @@
     const sp = el.querySelector('#logSpacer');
     return sp ? sp.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop : el.scrollHeight;
   }
+  /** Aktives Overlay: offene Würfelkarten haben Vorrang vor den Auswahlmöglichkeiten */
+  function activeOverlay() {
+    const pend = $('#pending'); const opt = $('#options');
+    if (pend && !pend.hidden) return pend;
+    if (opt && !opt.hidden) return opt;
+    return null;
+  }
   function placePending() {
-    const el = $('#pending'); const log = $('#log'); const pane = $('#storyPane');
-    if (!el || !log || !pane) return;
+    const log = $('#log'); const pane = $('#storyPane');
+    if (!log || !pane) return;
     pane.style.setProperty('--pend-b', Math.max(0, pane.getBoundingClientRect().bottom - log.getBoundingClientRect().bottom + 8) + 'px');
-    if (el.hidden) { el.classList.remove('waiting'); return; }
-    const key = S.campaign.pending.filter(p => p.state !== 'done').map(p => p.id).join(',');
-    // Höhe der Karten messen (ohne Zeichnen dazwischen), damit das Textende über ihnen stehen kann
-    const was = el.classList.contains('waiting'); el.classList.remove('waiting'); S.pendH = el.offsetHeight; if (was) el.classList.add('waiting');
+    const el = activeOverlay();
+    ['#pending', '#options'].forEach(s => { const x = $(s); if (x && x !== el) x.classList.remove('held'); });
+    if (!el) { S.pendH = 0; return; }
+    const isPend = el.id === 'pending';
+    let key;
+    if (isPend) key = 'p:' + S.campaign.pending.filter(p => p.state !== 'done').map(p => p.id).join(',');
+    else { const ms = S.campaign.messages; let g = null; for (let i = ms.length - 1; i >= 0; i--) if (ms[i].role === 'gm') { g = ms[i]; break; } key = 'o:' + (g ? g.id || ms.indexOf(g) : ''); }
+    // Höhe messen (ohne Zeichnen dazwischen), damit das Textende über dem Overlay stehen kann
+    const was = el.classList.contains('held'); el.classList.remove('held'); S.pendH = el.offsetHeight; if (was) el.classList.add('held');
     fitSpacer(log);
     const atEnd = log.scrollTop + log.clientHeight - S.pendH - 8 >= logContentEnd(log) - 6;
     if (atEnd || S.busy) S.pendSeen = key;
-    const wait = S.pendSeen !== key;
-    el.classList.toggle('waiting', wait);
-    let hint = $('#pendHint', el);
+    el.classList.toggle('held', S.pendSeen !== key);
+    let hint = el.querySelector(':scope > .pend-hint');
     if (!hint) {
-      hint = document.createElement('button'); hint.type = 'button'; hint.id = 'pendHint'; hint.className = 'pend-hint';
+      hint = document.createElement('button'); hint.type = 'button'; hint.className = 'pend-hint';
       hint.onclick = () => { smoothTo(log, logContentEnd(log) - log.clientHeight + (S.pendH || 0) + 30); };
       el.prepend(hint);
     }
-    hint.innerHTML = `${ICON_DIE} ${esc(t('roll.waitHint'))}`;
+    hint.innerHTML = `${ICON_DIE} ${esc(t(isPend ? 'roll.waitHint' : 'opt.waitHint'))}`;
     fitSpacer(log);
   }
-  const pendOverlayH = () => { const el = $('#pending'); return el && !el.hidden ? (S.pendH || 0) : 0; };
+  const pendOverlayH = () => (activeOverlay() ? S.pendH || 0 : 0);
 
   const findP = id => S.campaign.pending.find(p => p.id === id);
 

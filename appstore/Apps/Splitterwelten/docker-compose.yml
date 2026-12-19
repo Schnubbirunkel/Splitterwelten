@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "Dice checks appear as a small floating overlay above the text and no longer move it. The check only shows once you've read to the end (a small hint tells you one is waiting). Smooth scrolling is now done by the app itself, including the mouse wheel, regardless of browser settings."
-    de_DE: "Würfelproben erscheinen als kleines, schwebendes Overlay über dem Text und verschieben ihn nicht mehr. Die Probe wird erst eingeblendet, wenn du bis zum Ende gelesen hast (vorher zeigt ein kleiner Hinweis, dass eine Probe wartet). Sanftes Scrollen kommt jetzt von der App selbst, auch mit dem Mausrad, unabhängig von den Browser-Einstellungen."
+    en_US: "The action choices now also float as an overlay above the text and only appear once you've read to the end. Until then a small hint shows that choices are waiting."
+    de_DE: "Auch die Auswahlmöglichkeiten schweben jetzt als Overlay über dem Text und erscheinen erst, wenn du bis zum Ende gelesen hast. Vorher zeigt ein kleiner Hinweis, dass eine Auswahl wartet."
