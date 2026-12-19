@@ -1395,7 +1395,7 @@
       $$('[data-side]').forEach(x => x.classList.toggle('on', x.dataset.side === S.sideTab));
       renderSide(); if (S.tab === 'story') scrollLog();
     }));
-    bindLogScroll();
+    bindLogScroll(); smoothWheel($("#side"));
     const inp = $('#input');
     inp.addEventListener('keydown', e => {
       if (e.key !== 'Enter' || e.isComposing) return;
@@ -1708,7 +1708,41 @@
 
   // ---------------------------------------------------------------- Weiches Scrollen im Verlauf
   const LOG_NEAR = 220;
-  function jumpLog(el, top) { el.scrollTo({ top, behavior: 'instant' }); }
+  function jumpLog(el, top) { stopSmooth(el); el.scrollTo({ top, behavior: 'instant' }); }
+  /* Weiches Scrollen per Skript – unabhängig davon, ob der Browser weiches Scrollen eingeschaltet hat */
+  const reducedMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function stopSmooth(el) { if (el && el._raf) { cancelAnimationFrame(el._raf); el._raf = 0; el._goal = null; } }
+  function smoothTo(el, top, dur) {
+    if (!el) return;
+    top = Math.max(0, Math.min(el.scrollHeight - el.clientHeight, top));
+    stopSmooth(el);
+    const from = el.scrollTop; const dist = top - from;
+    if (Math.abs(dist) < 1) return;
+    if (reducedMotion()) { el.scrollTop = top; return; }
+    const d = dur || Math.min(750, 280 + Math.abs(dist) * 0.5);
+    const t0 = performance.now(); el._goal = top;
+    const step = now => {
+      const k = Math.min(1, (now - t0) / d); const e = 1 - Math.pow(1 - k, 3);
+      el.scrollTop = from + dist * e;
+      if (k < 1) el._raf = requestAnimationFrame(step); else { el._raf = 0; el._goal = null; }
+    };
+    el._raf = requestAnimationFrame(step);
+  }
+  /** Mausrad weich scrollen (Touchpads mit feinen Schritten bleiben nativ) */
+  function smoothWheel(el) {
+    if (!el || el._wheel) return; el._wheel = true;
+    el.addEventListener('wheel', e => {
+      if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || reducedMotion()) return;
+      const dy = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? el.clientHeight : 1);
+      if (e.deltaMode === 0 && Math.abs(dy) < 50) { stopSmooth(el); return; }
+      const max = el.scrollHeight - el.clientHeight;
+      const base = el._raf && el._goal != null ? el._goal : el.scrollTop;
+      if ((dy < 0 && base <= 0) || (dy > 0 && base >= max)) return;
+      e.preventDefault();
+      smoothTo(el, base + dy, 320);
+    }, { passive: false });
+    el.addEventListener('touchstart', () => stopSmooth(el), { passive: true });
+  }
   /** Ziel: ganz nach unten, aber nie über den Anfang der neuesten Erzählung hinaus (damit man sie von vorn liest) */
   /** Anfang der neuesten KI-Antwort nach der letzten eigenen Eingabe (auch wenn danach noch Würfel-/Systemzeilen folgen) */
   function logAnchor(el) {
@@ -1730,6 +1764,7 @@
       if (keepTop === undefined) return;
       S.spacerH = Math.max(S.spacerH || 0, Math.ceil(keepTop + el.clientHeight - content));
     } else S.spacerH = Math.max(0, Math.ceil(anchorTop(el, a) + el.clientHeight - content));
+    S.spacerH = Math.max(S.spacerH, pendOverlayH() + 16);
     const h = S.spacerH + 'px';
     if (sp.style.height !== h) sp.style.height = h;
   }
@@ -1745,11 +1780,11 @@
     const target = logTarget(el);
     if (Math.abs(target - el.scrollTop) < 2) return; // Anfang der neuen Antwort steht schon oben: dort bleiben
     if (soft && el.scrollHeight - el.scrollTop - el.clientHeight > LOG_NEAR && Date.now() - lastSmooth > 900) { showNewMsg(true); return; }
-    // Während des Streamens nur nachführen, nicht bei jedem Bild neu animieren
+    // Läuft schon eine Bewegung zum selben Ziel: weiterlaufen lassen, nicht neu starten
     const now = Date.now();
-    if (soft && now - lastSmooth < 350 && target > el.scrollTop && target - el.scrollTop < 80) { el.scrollTo({ top: target, behavior: 'instant' }); return; }
+    if (el._raf && el._goal != null && Math.abs(el._goal - target) < 2) { lastSmooth = now; return; }
     lastSmooth = now;
-    el.scrollTo({ top: target, behavior: 'smooth' });
+    smoothTo(el, target);
     showNewMsg(false);
   }
   function showNewMsg(on) {
@@ -1759,11 +1794,13 @@
   }
   function bindLogScroll() {
     const el = $('#log'); const b = $('#newMsgBtn'); if (!el) return;
+    el.addEventListener('scroll', () => { if ($('#pending') && $('#pending').classList.contains('waiting')) placePending(); }, { passive: true });
     el.addEventListener('scroll', () => { if (b && !b.hidden && el.scrollHeight - el.scrollTop - el.clientHeight < 60) b.hidden = true; }, { passive: true });
     // Vorschläge/Würfelkarten verkleinern den Verlauf nachträglich: dann den Anfang der neuen Antwort erneut ansteuern
     let lastH = el.clientHeight;
-    if (window.ResizeObserver) new ResizeObserver(() => { fitSpacer(el); const h = el.clientHeight; if (h < lastH && Date.now() - lastSmooth < 2500) { lastSmooth = 0; const tg = logTarget(el); el.scrollTo({ top: tg, behavior: 'instant' }); lastSmooth = Date.now(); } lastH = h; }).observe(el);
-    if (b) b.onclick = () => { el.scrollTo({ top: logTarget(el) > el.scrollTop ? logTarget(el) : el.scrollHeight, behavior: 'smooth' }); b.hidden = true; };
+    if (window.ResizeObserver) new ResizeObserver(() => { placePending(); fitSpacer(el); const h = el.clientHeight; if (h < lastH && Date.now() - lastSmooth < 2500) { lastSmooth = 0; const tg = logTarget(el); if (el._raf) smoothTo(el, tg); else el.scrollTo({ top: tg, behavior: 'instant' }); lastSmooth = Date.now(); } lastH = h; }).observe(el);
+    if (b) b.onclick = () => { smoothTo(el, logTarget(el) > el.scrollTop ? logTarget(el) : el.scrollHeight); b.hidden = true; };
+    smoothWheel(el);
   }
 
   function updateComposer() {
@@ -2462,8 +2499,37 @@
     $$('[data-push]', el).forEach(b => (b.onclick = () => { $('#push-' + b.dataset.push).classList.remove('hidden'); $('#push-' + b.dataset.push + ' input').focus(); }));
     $$('[data-dopush]', el).forEach(b => (b.onclick = () => doPush(b.dataset.dopush, $('#push-' + b.dataset.dopush + ' input').value.trim())));
     updateComposer();
-    if (S.tab === 'story') el.scrollIntoView({ block: 'nearest' });
+    placePending();
   }
+  /** Würfelkarten schweben über dem Ende des Verlaufs (verschieben nichts) und erscheinen erst,
+   *  wenn man unten am Text angekommen ist; bis dahin nur ein kleiner Hinweis. */
+  function logContentEnd(el) {
+    const sp = el.querySelector('#logSpacer');
+    return sp ? sp.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop : el.scrollHeight;
+  }
+  function placePending() {
+    const el = $('#pending'); const log = $('#log'); const pane = $('#storyPane');
+    if (!el || !log || !pane) return;
+    pane.style.setProperty('--pend-b', Math.max(0, pane.getBoundingClientRect().bottom - log.getBoundingClientRect().bottom + 8) + 'px');
+    if (el.hidden) { el.classList.remove('waiting'); return; }
+    const key = S.campaign.pending.filter(p => p.state !== 'done').map(p => p.id).join(',');
+    // Höhe der Karten messen (ohne Zeichnen dazwischen), damit das Textende über ihnen stehen kann
+    const was = el.classList.contains('waiting'); el.classList.remove('waiting'); S.pendH = el.offsetHeight; if (was) el.classList.add('waiting');
+    fitSpacer(log);
+    const atEnd = log.scrollTop + log.clientHeight - S.pendH - 8 >= logContentEnd(log) - 6;
+    if (atEnd || S.busy) S.pendSeen = key;
+    const wait = S.pendSeen !== key;
+    el.classList.toggle('waiting', wait);
+    let hint = $('#pendHint', el);
+    if (!hint) {
+      hint = document.createElement('button'); hint.type = 'button'; hint.id = 'pendHint'; hint.className = 'pend-hint';
+      hint.onclick = () => { smoothTo(log, logContentEnd(log) - log.clientHeight + (S.pendH || 0) + 30); };
+      el.prepend(hint);
+    }
+    hint.innerHTML = `${ICON_DIE} ${esc(t('roll.waitHint'))}`;
+    fitSpacer(log);
+  }
+  const pendOverlayH = () => { const el = $('#pending'); return el && !el.hidden ? (S.pendH || 0) : 0; };
 
   const findP = id => S.campaign.pending.find(p => p.id === id);
 
