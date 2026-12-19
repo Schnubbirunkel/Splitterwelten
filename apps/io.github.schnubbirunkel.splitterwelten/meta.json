@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "The choice and dice overlays collapse again when you scroll back up and reappear when you reach the end of the text.",
+  "release_note": "Proofreading no longer cuts off paragraphs: more room for the answer, and a shortened version or one that ends mid-sentence is discarded in favour of the original text.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.21.3",
+  "version": "1.21.4",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62792555,
-    "arm64": 62437778
+    "amd64": 62792935,
+    "arm64": 62438170
   }
 }
