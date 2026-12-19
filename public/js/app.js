@@ -1795,7 +1795,7 @@
   }
   function bindLogScroll() {
     const el = $('#log'); const b = $('#newMsgBtn'); if (!el) return;
-    el.addEventListener('scroll', () => { if (document.querySelector('#storyPane > .held')) placePending(); }, { passive: true });
+    el.addEventListener('scroll', () => { if (activeOverlay()) placePending(); }, { passive: true });
     el.addEventListener('scroll', () => { if (b && !b.hidden && el.scrollHeight - el.scrollTop - el.clientHeight < 60) b.hidden = true; }, { passive: true });
     // Vorschläge/Würfelkarten verkleinern den Verlauf nachträglich: dann den Anfang der neuen Antwort erneut ansteuern
     let lastH = el.clientHeight;
@@ -2529,8 +2529,11 @@
     // Höhe messen (ohne Zeichnen dazwischen), damit das Textende über dem Overlay stehen kann
     const was = el.classList.contains('held'); el.classList.remove('held'); S.pendH = el.offsetHeight; if (was) el.classList.add('held');
     fitSpacer(log);
-    const atEnd = log.scrollTop + log.clientHeight - S.pendH - 8 >= logContentEnd(log) - 6;
-    if (atEnd || S.busy) S.pendSeen = key;
+    // sichtbar nur am Textende; beim Hochscrollen wieder einklappen (mit etwas Spiel, damit nichts flackert)
+    const gap = logContentEnd(log) - (log.scrollTop + log.clientHeight - S.pendH - 8);
+    const shown = S.pendSeen === key && !was;
+    const atEnd = gap <= (shown ? 24 : 6);
+    if (atEnd || S.busy) S.pendSeen = key; else if (S.pendSeen === key) S.pendSeen = '';
     el.classList.toggle('held', S.pendSeen !== key);
     let hint = el.querySelector(':scope > .pend-hint');
     if (!hint) {
