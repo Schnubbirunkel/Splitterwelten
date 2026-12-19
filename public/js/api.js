@@ -88,6 +88,7 @@
       if (opts.onDelta) opts.onDelta(full);
     }
     // Nur nachgedacht und dann am Tokenlimit abgebrochen → verständliche Fehlermeldung statt leerer Antwort
+    if (opts.meta) opts.meta.finish = finish;
     if (!full.trim() && thinking && finish === 'length') { const err = new Error('thinking_limit'); throw err; }
     return full;
   }

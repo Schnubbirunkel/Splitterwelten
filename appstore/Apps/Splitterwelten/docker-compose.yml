@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "The choice and dice overlays collapse again when you scroll back up and reappear when you reach the end of the text."
-    de_DE: "Auswahl- und Würfelfenster klappen wieder ein, sobald du nach oben scrollst, und erscheinen wieder, wenn du unten beim Text ankommst."
+    en_US: "Proofreading no longer cuts off paragraphs: more room for the answer, and a shortened version or one that ends mid-sentence is discarded in favour of the original text."
+    de_DE: "Korrekturlesen schneidet keine Absätze mehr ab: mehr Platz für die Antwort, und eine gekürzte oder mitten im Satz endende Fassung wird verworfen, dann bleibt der Originaltext."

@@ -747,6 +747,7 @@ Deine Aufgabe: Schreib den Text so um, dass er klingt, als hätte ihn eine gute 
 
 ${germanStyleRules(true)}
 
+Gib den vollständigen Text bis zum letzten Satz zurück, nicht nur einen Teil.
 Antworte nur mit dem fertigen Text – ohne Vorbemerkung, ohne Kommentar, ohne Anführungszeichen oder Codeblock drumherum.`
       : `You are an editor for English tabletop role-playing narration written by an AI.
 Rewrite the text so it reads like it was written by a skilled native author: fix grammar, awkward or unidiomatic phrasing and sentences that make no sense (replace them with what is clearly meant, or cut them if that is unclear).
@@ -754,6 +755,7 @@ Keep every event, name, number, item and piece of information. Do not invent or 
 
 ${repetitionRules()}
 
+Return the complete text up to its last sentence, not just part of it.
 Reply with the finished text only: no preface, no comments, no quotes or code fences around it.`;
     let user = '';
     if (ctx.prev) user += (de ? 'Zum Zusammenhang – die vorige Antwort (nicht bearbeiten, nur zur Orientierung):\n' : 'For context – the previous reply (do not edit, context only):\n') + String(ctx.prev).slice(-1500) + '\n\n';
@@ -762,14 +764,20 @@ Reply with the finished text only: no preface, no comments, no quotes or code fe
     return [{ role: 'system', content: sys }, { role: 'user', content: user }];
   }
   /** Antwort des Korrekturdurchgangs prüfen; bei Unsinn bleibt der Originaltext */
-  function cleanProof(out, orig) {
+  function cleanProof(out, orig, repeats) {
     let t = stripThink(String(out || '')).trim();
     t = t.replace(/^```[a-z]*\s*\n?/i, '').replace(/\n?```\s*$/, '').trim();
     t = t.replace(/^(here is|here's|hier ist|hier der|korrigierte[rs]? text|corrected text)[^\n]*:\s*\n+/i, '').trim();
     if (/^["“„].*["”“]$/s.test(t) && !/^["“„]/.test(orig.trim())) t = t.slice(1, -1).trim();
     const o = String(orig || '').trim();
     t = t.replace(/^(ZU ÜBERARBEITENDER TEXT|TEXT TO EDIT)\s*:\s*/i, '').trim();
-    if (!t || t.length < o.length * 0.5 || t.length > o.length * 1.5 + 60) return o;
+    // gestrichene Wiederholungen dürfen fehlen, sonst muss im Wesentlichen alles da sein
+    const cut = (repeats || []).reduce((n, s) => n + String(s).length, 0);
+    const base = Math.max(o.length * 0.4, o.length - cut);
+    if (!t || t.length < base * 0.7 || t.length > o.length * 1.5 + 60) return o;
+    // endet das Original sauber, die Fassung aber mitten im Satz → abgeschnitten
+    const END = /[.!?…:;"“”»«'’*)\]–—-]\s*$/;
+    if (END.test(o) && !END.test(t)) return o;
     return t;
   }
 

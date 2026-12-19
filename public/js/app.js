@@ -1903,8 +1903,11 @@
     S.busy = true; S.proofing = true; S.streamText = S.holdText || text; S.holdText = ''; S.abort = new AbortController();
     renderLog(); updateComposer();
     try {
-      const out = await API.chat(Keeper.proofTask(text, narrLang(), ctx), { stream: false, temperature: 0.2, max_tokens: Math.min(6000, Math.ceil(text.length / 2) + 600), campaignId: S.campaignId, signal: S.abort.signal });
-      return Keeper.cleanProof(out, text);
+      // reichlich Platz: Modelle mit Nachdenken verbrauchen sonst das Limit und der Text endet mittendrin
+      const meta = {};
+      const out = await API.chat(Keeper.proofTask(text, narrLang(), ctx), { stream: false, temperature: 0.2, max_tokens: Math.min(8000, Math.ceil(text.length * 0.8) + 1500), campaignId: S.campaignId, signal: S.abort.signal, meta });
+      if (meta.finish === 'length') return text; // abgeschnitten: lieber das Original
+      return Keeper.cleanProof(out, text, ctx && ctx.repeats);
     } catch (e) { return text; }
     finally { S.busy = false; S.proofing = false; S.holdText = S.streamText; S.streamText = ''; S.abort = null; }
   }

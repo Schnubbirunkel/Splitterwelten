@@ -73,4 +73,10 @@ test('Stilregeln, Wiederholungen und Lektorat', () => {
   assert.ok(task[0].content.includes('Lektorin')); assert.ok(task[1].content.includes('ZU ÜBERARBEITENDER TEXT')); assert.ok(task[1].content.includes('- x y z'));
   assert.equal(K.cleanProof('```\n' + t + '\n```', t), t);
   assert.equal(K.cleanProof('kurz', t), t);
+  // abgeschnittene Fassung (mitten im Satz oder viel zu kurz) → Original bleibt
+  const long = 'Der Regen trommelt auf das Blechdach. Du stehst im Hauseingang und wartest. Gegenüber geht ein Licht an, dann ein zweites. Ein Mann tritt ans Fenster und sieht genau zu dir herüber.';
+  assert.equal(K.cleanProof('Der Regen trommelt auf das Blechdach. Du stehst im Hauseingang und wartest. Gegenüber geht ein Licht an, dann ein zweites. Ein Mann tritt ans Fenster und sieht', long), long);
+  assert.equal(K.cleanProof('Der Regen trommelt auf das Blechdach. Du wartest im Hauseingang.', long), long);
+  const ok = 'Regen trommelt aufs Blechdach. Du wartest im Hauseingang. Gegenüber geht ein Licht an, dann noch eins. Ein Mann tritt ans Fenster und blickt genau zu dir herüber.';
+  assert.equal(K.cleanProof(ok, long), ok);
 });

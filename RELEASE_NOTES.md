@@ -1,3 +1,3 @@
-# 1.21.3
+# 1.21.4
 
-- Auswahl- und Würfelfenster klappen wieder ein, sobald du nach oben scrollst, und erscheinen wieder, wenn du unten beim Text ankommst.
+- Korrekturlesen schneidet keine Absätze mehr ab. Die Korrektur bekommt mehr Platz, und eine gekürzte oder mitten im Satz endende Fassung wird verworfen; dann bleibt der Originaltext stehen.
