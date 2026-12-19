@@ -1001,6 +1001,7 @@
 
   // ---------------------------------------------------------------- Kampagne laden & speichern
   async function openCampaign(id, quiet) {
+    S.spacerH = 0;
     try {
       const r = await API.getCampaign(id);
       S.campaign = migrate(r.data); S.campaignId = r.id; S.version = r.version; S.base = clone(S.campaign);
@@ -1452,9 +1453,16 @@
     if (S.busy && S.oocStream) html += `<div class="msg ooc from-gm streaming"><div class="ooc-box" id="streamMsg">${S.streamText ? md(S.streamText) : `<p class="typing"><span></span><span></span><span></span></p>`}</div></div>`;
     else if (S.busy && S.proofing) html += `<div class="msg gm streaming proofing" id="streamMsg">${md(S.streamText)}<p class="proof-note"><span class="typing"><span></span><span></span><span></span></span><em>${esc(t('game.proofing'))}</em></p></div>`;
     else if (S.busy) html += `<div class="msg gm streaming" id="streamMsg">${S.streamText ? md(S.streamText) : `<p class="typing ${S.busyNote ? 'thinking' : ''}"><span></span><span></span><span></span>${S.busyNote ? `<em>${esc(S.busyNote)}</em>` : ''}</p>`}</div>`;
+    else if (S.holdText) html += `<div class="msg gm" id="streamMsg">${md(S.holdText)}</div>`; // fertig gestreamt, wird gleich als Nachricht übernommen
     else if (S.remoteBusy) html += `<div class="msg gm streaming" id="remoteMsg">${S.remoteText ? md(S.remoteText) : `<p class="typing"><span></span><span></span><span></span></p>`}</div>`;
+    html += `<div id="logSpacer" aria-hidden="true" style="height:${S.spacerH || 0}px"></div>`;
     el.innerHTML = html;
+    fitSpacer(el, prevTop);
+    if (el.dataset.ready) el.scrollTop = prevTop; // Neuzeichnen setzt die Position zurück: sofort wiederherstellen, sonst springt die Ansicht
     renderOptions();
+    // Vorschläge ein-/ausblenden ändert die Höhe des Verlaufs: Abstand anpassen und Position halten
+    fitSpacer(el, prevTop);
+    if (el.dataset.ready) el.scrollTop = prevTop;
     if (!el.dataset.ready) { el.dataset.ready = '1'; jumpLog(el, el.scrollHeight); return; }
     // Wer gerade weiter oben liest, bleibt dort; neue Nachrichten zeigt ein Knopf an
     const lastMsg = msgs[msgs.length - 1];
@@ -1702,16 +1710,34 @@
   const LOG_NEAR = 220;
   function jumpLog(el, top) { el.scrollTo({ top, behavior: 'instant' }); }
   /** Ziel: ganz nach unten, aber nie über den Anfang der neuesten Erzählung hinaus (damit man sie von vorn liest) */
-  function logTarget(el) {
-    const bottom = el.scrollHeight - el.clientHeight;
-    // Anfang der neuesten KI-Antwort nach der letzten eigenen Eingabe (auch wenn danach noch Würfel-/Systemzeilen folgen)
+  /** Anfang der neuesten KI-Antwort nach der letzten eigenen Eingabe (auch wenn danach noch Würfel-/Systemzeilen folgen) */
+  function logAnchor(el) {
     const msgs = [...el.querySelectorAll('.msg')];
     let i = msgs.length - 1;
     while (i >= 0 && !msgs[i].classList.contains('player') && !msgs[i].classList.contains('from-player')) i--;
-    const first = msgs.slice(i + 1).reverse().find(m => m.classList.contains('gm') || m.classList.contains('from-gm'));
+    return msgs.slice(i + 1).reverse().find(m => m.classList.contains('gm') || m.classList.contains('from-gm')) || null;
+  }
+  const anchorTop = (el, a) => el.scrollTop + a.getBoundingClientRect().top - el.getBoundingClientRect().top - 14;
+  /** Leerraum unter dem Verlauf, damit der Anfang der neuen Antwort von Beginn an oben stehen kann:
+   *  so muss beim Weiterschreiben, Korrigieren und Übernehmen nichts mehr scrollen. */
+  function fitSpacer(el, keepTop) {
+    const sp = el.querySelector('#logSpacer'); if (!sp) return;
+    const a = logAnchor(el);
+    // Inhaltshöhe ohne Abstandshalter (scrollHeight ist nie kleiner als die sichtbare Höhe, taugt hier also nicht)
+    const content = sp.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop + (parseFloat(getComputedStyle(el).paddingBottom) || 0);
+    if (!a) {
+      // eigene Eingabe ohne Antwort darunter: Abstand so lassen, dass die bisherige Position bleibt (sonst rutscht der Verlauf kurz nach unten)
+      if (keepTop === undefined) return;
+      S.spacerH = Math.max(S.spacerH || 0, Math.ceil(keepTop + el.clientHeight - content));
+    } else S.spacerH = Math.max(0, Math.ceil(anchorTop(el, a) + el.clientHeight - content));
+    const h = S.spacerH + 'px';
+    if (sp.style.height !== h) sp.style.height = h;
+  }
+  function logTarget(el) {
+    const bottom = el.scrollHeight - el.clientHeight;
+    const first = logAnchor(el);
     if (!first) return bottom;
-    const top = el.scrollTop + first.getBoundingClientRect().top - el.getBoundingClientRect().top - 14;
-    return Math.max(0, Math.min(bottom, top));
+    return Math.max(0, Math.min(bottom, anchorTop(el, first)));
   }
   let lastSmooth = 0;
   function scrollLog(soft) {
@@ -1736,7 +1762,7 @@
     el.addEventListener('scroll', () => { if (b && !b.hidden && el.scrollHeight - el.scrollTop - el.clientHeight < 60) b.hidden = true; }, { passive: true });
     // Vorschläge/Würfelkarten verkleinern den Verlauf nachträglich: dann den Anfang der neuen Antwort erneut ansteuern
     let lastH = el.clientHeight;
-    if (window.ResizeObserver) new ResizeObserver(() => { const h = el.clientHeight; if (h < lastH && Date.now() - lastSmooth < 2500) { lastSmooth = 0; const tg = logTarget(el); el.scrollTo({ top: tg, behavior: 'instant' }); lastSmooth = Date.now(); } lastH = h; }).observe(el);
+    if (window.ResizeObserver) new ResizeObserver(() => { fitSpacer(el); const h = el.clientHeight; if (h < lastH && Date.now() - lastSmooth < 2500) { lastSmooth = 0; const tg = logTarget(el); el.scrollTo({ top: tg, behavior: 'instant' }); lastSmooth = Date.now(); } lastH = h; }).observe(el);
     if (b) b.onclick = () => { el.scrollTo({ top: logTarget(el) > el.scrollTop ? logTarget(el) : el.scrollHeight, behavior: 'smooth' }); b.hidden = true; };
   }
 
@@ -1770,6 +1796,7 @@
     if (p.plan) c.plan = p.plan;
     c.started = true;
     if (p.narration && proofOn()) p.narration = await proofread(p.narration);
+    settleGm();
     pushMsg('gm', p.narration || raw, { raw: p.narration + (p.commands.length ? '\n<engine>' + JSON.stringify(p.commands) + '</engine>' : '') });
     applyCommands(p.commands);
     markDirty();
@@ -1834,15 +1861,24 @@
     if (!MP() || isOwner()) c.settings.proofread = !!S.settings.ui.proofread;
     return !!c.settings.proofread;
   }
-  async function proofread(text) {
-    S.busy = true; S.proofing = true; S.streamText = text; S.abort = new AbortController();
-    renderLog(); updateComposer(); scrollLog(true);
+  async function proofread(text, ctx) {
+    S.busy = true; S.proofing = true; S.streamText = S.holdText || text; S.holdText = ''; S.abort = new AbortController();
+    renderLog(); updateComposer();
     try {
-      const out = await API.chat(Keeper.proofTask(text, narrLang()), { stream: false, temperature: 0.2, max_tokens: Math.min(6000, Math.ceil(text.length / 2) + 600), campaignId: S.campaignId, signal: S.abort.signal });
+      const out = await API.chat(Keeper.proofTask(text, narrLang(), ctx), { stream: false, temperature: 0.2, max_tokens: Math.min(6000, Math.ceil(text.length / 2) + 600), campaignId: S.campaignId, signal: S.abort.signal });
       return Keeper.cleanProof(out, text);
     } catch (e) { return text; }
-    finally { S.busy = false; S.proofing = false; S.streamText = ''; S.abort = null; renderLog(); updateComposer(); }
+    finally { S.busy = false; S.proofing = false; S.holdText = S.streamText; S.streamText = ''; S.abort = null; }
   }
+  /** Nach der Antwort: Wiederholungen früherer Antworten erkennen; mit Korrektur umschreiben lassen, sonst streichen */
+  async function polishNarration(narration) {
+    const prev = S.campaign.messages.filter(m => m.role === 'gm' && m.text).slice(-6).map(m => m.text);
+    const repeats = Keeper.repeatedSentences(narration, prev);
+    if (proofOn()) return proofread(narration, { prev: prev[prev.length - 1] || '', repeats });
+    return repeats.length ? Keeper.dropRepeats(narration, prev) : narration;
+  }
+  /** Fertige Antwort übernehmen: ohne Einblend-Animation, an derselben Stelle wie der Live-Text */
+  function settleGm() { S.holdText = ''; S.quietUntil = Date.now() + 1500; }
 
   async function gmTurn() {
     const c = S.campaign;
@@ -1852,12 +1888,12 @@
     if (p.plan) c.plan = p.plan;
     let narration = p.narration || (p.commands.length ? '' : raw);
     let meta = Keeper.stripThink(raw).replace(/<secret>[\s\S]*?<\/secret>/i, '').replace(/<plan>[\s\S]*?(<\/plan>|(?=<engine)|$)/i, '').trim();
-    if (narration && proofOn()) {
-      const fixed = await proofread(narration);
+    if (narration) {
+      const fixed = await polishNarration(narration);
       if (fixed !== narration) { meta = meta.includes(narration) ? meta.replace(narration, () => fixed) : fixed + (p.commands.length ? '\n<engine>' + JSON.stringify(p.commands) + '</engine>' : ''); narration = fixed; }
     }
+    settleGm(); // schon live mitgelesen: nicht noch einmal einblenden
     if (narration || p.commands.length) pushMsg('gm', narration, { raw: meta });
-    S.quietUntil = Date.now() + 1500; // schon live mitgelesen: nicht noch einmal einblenden
     applyCommands(p.commands);
     markDirty();
     renderLog(); renderScene(); renderPending(); renderSide(); updateComposer();
@@ -1953,14 +1989,14 @@
   }
 
   async function streamGM(messages) {
-    S.busy = true; S.streamText = ''; S.abort = new AbortController(); S.remoteBusy = false;
+    S.busy = true; S.streamText = ''; S.holdText = ''; S.abort = new AbortController(); S.remoteBusy = false;
     renderLog(); updateComposer();
     liveSend('', false);
     let raw = '';
     let frame = 0;
     try {
       raw = await API.chat(messages, {
-        signal: S.abort.signal, campaignId: S.campaignId,
+        signal: S.abort.signal, campaignId: S.campaignId, presence_penalty: 0.4, frequency_penalty: 0.2,
         onDelta: full => {
           raw = full;
           liveSend(raw, false);
@@ -1969,7 +2005,7 @@
             frame = 0;
             S.streamText = Keeper.visible(raw);
             const el = $('#streamMsg');
-            if (el && S.streamText) { el.innerHTML = md(S.streamText); scrollLog(true); }
+            if (el && S.streamText) { el.innerHTML = md(S.streamText); fitSpacer($('#log')); scrollLog(true); }
           });
         },
         onThinking: n => {
@@ -1982,6 +2018,7 @@
         },
       });
       if (!raw.trim()) throw new Error('empty_reply');
+      if (!S.oocStream) S.holdText = Keeper.visible(raw); // bleibt stehen, bis die fertige Nachricht übernommen ist
       return raw;
     } catch (e) {
       if (e.name === 'AbortError') {

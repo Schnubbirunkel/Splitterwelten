@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "New setting: proofread the narration. Every game master reply is smoothed for grammar and phrasing in the campaign's narration language before it is shown (one extra AI request per turn)."
-    de_DE: "Neue Einstellung: Erzählung korrekturlesen lassen. Jede Antwort der Spielleitung wird vor der Anzeige in der Erzählsprache auf Grammatik und Satzbau geglättet (eine zusätzliche KI-Anfrage pro Zug)."
+    en_US: "Better German narration (style rules against literal translations, proofreading is now a real line edit), repetition detection, and calm scrolling: new replies stay anchored at their start."
+    de_DE: "Besseres Deutsch (Stilregeln gegen wörtliche Übersetzungen, Korrekturlesen als echtes Lektorat), Wiederholungen werden erkannt, und neue Antworten bleiben ruhig am Anfang stehen statt hin und her zu springen."

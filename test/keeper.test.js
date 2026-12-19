@@ -53,3 +53,24 @@ test('Welt-KI: Antwort lesen und Wiki-Kontext', () => {
   const m = K.buildMessages(c, { wiki: pages });
   assert.match(m[0].content, /<plan>/); assert.match(m[0].content, /WORLD MASTER DIRECTIVES/); assert.match(m[0].content, /YOUR PLAN/);
 });
+
+test('Stilregeln, Wiederholungen und Lektorat', () => {
+  const c = { system: 'dg', settings: { narrLang: 'de' }, character: R.createCharacter('dg', { name: 'X' }), scene: {}, clues: [], npcs: [], notes: [], secret: 's', chronicle: '',
+    messages: [{ role: 'gm', text: 'Der Wirt sagt: „Hier kommt niemand nach Einbruch der Dunkelheit her, Fremder.“' }, { role: 'player', text: 'Ich frage nach.' }] };
+  const m = K.buildMessages(c);
+  assert.ok(m[0].content.includes('DEUTSCHER STIL')); assert.ok(m[0].content.includes('NO REPETITION'));
+  assert.ok(m[m.length - 1].content.includes('Hier kommt niemand nach Einbruch der Dunkelheit her, Fremder.'));
+  c.settings.narrLang = 'en';
+  assert.ok(!K.buildMessages(c)[0].content.includes('DEUTSCHER STIL'));
+  // Wiederholte Sätze erkennen und streichen
+  const prev = ['Der Wirt wischt über den Tresen. „Hier kommt niemand nach Einbruch der Dunkelheit her, Fremder.“ Draußen heult der Wind.'];
+  const t = 'Der Alte sieht dich an und schweigt lange. „Hier kommt niemand nach Einbruch der Dunkelheit her, Fremder.“ Dann wendet er sich ab und geht zur Tür hinaus.';
+  assert.deepEqual(K.repeatedSentences(t, prev), ['„Hier kommt niemand nach Einbruch der Dunkelheit her, Fremder.“']);
+  assert.equal(K.dropRepeats(t, prev), 'Der Alte sieht dich an und schweigt lange. Dann wendet er sich ab und geht zur Tür hinaus.');
+  assert.deepEqual(K.repeatedSentences('Ganz neuer Text ohne jede Wiederholung hier drin.', prev), []);
+  // Lektorat: Kontext und Wiederholungen im Auftrag, Antwort wird gesäubert
+  const task = K.proofTask(t, 'de', { prev: prev[0], repeats: ['x y z'] });
+  assert.ok(task[0].content.includes('Lektorin')); assert.ok(task[1].content.includes('ZU ÜBERARBEITENDER TEXT')); assert.ok(task[1].content.includes('- x y z'));
+  assert.equal(K.cleanProof('```\n' + t + '\n```', t), t);
+  assert.equal(K.cleanProof('kurz', t), t);
+});

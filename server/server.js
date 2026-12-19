@@ -680,12 +680,19 @@ route('POST', '/api/llm/chat', {}, async (req, res, body, user) => {
   };
   // Nachdenken bei Reasoning-Modellen (Ollama, DeepSeek, Qwen …): nur senden, wenn eingestellt – manche Anbieter lehnen das Feld ab
   if (cfg.settings.reasoning) payload.reasoning_effort = cfg.settings.reasoning;
+  // Strafen gegen Wiederholungen (Spielleitung); lehnt der Anbieter sie ab, wird ohne sie erneut gefragt
+  for (const k of ['presence_penalty', 'frequency_penalty']) if (body[k] !== undefined && isFinite(+body[k])) payload[k] = Math.max(-2, Math.min(2, +body[k]));
 
   const ctrl = new AbortController();
   res.on('close', () => { if (!res.writableFinished) ctrl.abort(); });
   let upstream;
   try {
     upstream = await fetch(llmUrl(cfg.baseUrl, '/chat/completions'), { method: 'POST', headers: llmHeaders(cfg), body: JSON.stringify(payload), signal: ctrl.signal });
+    if ((upstream.status === 400 || upstream.status === 422) && ('presence_penalty' in payload || 'frequency_penalty' in payload)) {
+      await upstream.text().catch(() => '');
+      delete payload.presence_penalty; delete payload.frequency_penalty;
+      upstream = await fetch(llmUrl(cfg.baseUrl, '/chat/completions'), { method: 'POST', headers: llmHeaders(cfg), body: JSON.stringify(payload), signal: ctrl.signal });
+    }
   } catch (e) {
     if (ctrl.signal.aborted) return;
     return fail(res, 502, 'upstream_unreachable', { detail: String(e.message || e) });

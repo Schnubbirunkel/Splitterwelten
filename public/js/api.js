@@ -29,6 +29,8 @@
     if (opts.stream !== undefined) body.stream = opts.stream;
     if (opts.temperature !== undefined) body.temperature = opts.temperature;
     if (opts.max_tokens !== undefined) body.max_tokens = opts.max_tokens;
+    if (opts.presence_penalty !== undefined) body.presence_penalty = opts.presence_penalty;
+    if (opts.frequency_penalty !== undefined) body.frequency_penalty = opts.frequency_penalty;
     if (opts.campaignId) body.campaignId = opts.campaignId;
     let r;
     try {

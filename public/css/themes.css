@@ -121,7 +121,7 @@ body[data-theme=dg] .msg.gm em { color: #6b1a14; font-style: normal; background:
 body[data-theme=dg] .msg.gm strong { background: #1b1b1b; color: #1b1b1b; padding: 0 3px; }
 body[data-theme=dg] .msg.gm strong:hover { color: #f0e6c8; }
 body[data-theme=dg] .msg.gm:first-of-type p:first-child::first-letter { font-family: var(--type); color: var(--accent); font-size: 2.8em; }
-body[data-theme=dg] .msg.gm.streaming { transform: none; }
+/* Live-Text liegt genauso schief wie die fertige Nachricht: kein Sprung beim Übernehmen */
 body[data-theme=dg] .msg.player .bubble { background: #e9df9c; color: #1f1b12; border-radius: 1px; font-family: var(--serif); transform: rotate(.8deg); box-shadow: 2px 6px 14px rgba(0, 0, 0, .5); }
 body[data-theme=dg] .msg.player.other .bubble { background: #c9d6e6; transform: rotate(-.6deg); border: 0; color: #1a1f27; }
 body[data-theme=dg] .msg.engine { color: #1b2a1b; }

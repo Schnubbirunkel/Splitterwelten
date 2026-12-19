@@ -627,6 +627,8 @@ ${transcript}
     const group = Object.keys(c.players || {}).length > 0;
     const gr = groupRules(c);
     if (gr) msgs[0].content += '\n\n' + gr;
+    msgs[0].content += '\n\n' + repetitionRules();
+    if ((c.settings.narrLang || 'de') === 'de') msgs[0].content += '\n\n' + germanStyleRules(false);
     const hist = c.messages.filter(m => !m.summarized && (m.role === 'player' || m.role === 'gm' || m.role === 'engine'));
     const recent = hist.slice(-(opts.window || 30));
     for (const m of recent) {
@@ -645,23 +647,119 @@ ${transcript}
     }
     // Manche Anbieter verlangen, dass nach System-Nachrichten ein User folgt
     if (msgs[msgs.length - 1].role !== 'user') msgs.push({ role: 'user', content: c.settings.narrLang === 'en' ? '(continue)' : '(weiter)' });
+    const said = opts.noPlan ? [] : recentLines(c, 5);
+    if (said.length) msgs[msgs.length - 1].content += '\n\n[STYLE] Already said in recent replies – do not repeat these lines or close variants, move on:\n' + said.map(x => '- ' + x).join('\n');
     // Manche Anbieter vertragen nur eine System-Nachricht
     msgs.splice(0, 2, { role: 'system', content: msgs[0].content + '\n\n' + msgs[1].content });
     return msgs;
   }
 
-  /** Korrekturdurchgang: Erzählung sprachlich glätten, Inhalt und Form unverändert */
-  function proofTask(text, lang) {
+
+  // Typische Lehnübersetzungen aus dem Englischen, die Modelle ins Deutsche schleppen (falsch → besser)
+  const DE_CALQUES = [
+    ['Das macht Sinn.', 'Das ergibt Sinn. / Das leuchtet ein.'],
+    ['Er nimmt einen tiefen Atemzug.', 'Er atmet tief durch.'],
+    ['Du findest dich in einem Raum wieder.', 'Du stehst in einem Raum.'],
+    ['Ein Schauer läuft deinen Rücken hinunter.', 'Dir läuft ein Schauer über den Rücken.'],
+    ['Sie lässt einen Atem los, von dem sie nicht wusste, dass sie ihn angehalten hatte.', '(streichen – leere Floskel)'],
+    ['Er gibt dir einen Blick.', 'Er sieht dich an. / Er wirft dir einen Blick zu.'],
+    ['Du realisierst, dass …', 'Dir wird klar, dass …'],
+    ['Einmal mehr …', 'Wieder … / Erneut …'],
+    ['Am Ende des Tages …', 'Letztlich … / Unterm Strich …'],
+    ['Ich schätze, …', 'Wahrscheinlich … / Ich glaube, …'],
+    ['Lass uns gehen.', 'Gehen wir. / Komm.'],
+    ['Das Ding ist, …', 'Die Sache ist die: …'],
+    ['Was ist es, das du willst?', 'Was willst du?'],
+    ['Die Luft ist dick vor Spannung.', 'Die Spannung ist mit Händen zu greifen.'],
+    ['Er nickt, seine Augen schmal.', 'Er nickt. Seine Augen werden schmal.'],
+    ['Sich umdrehend sagt sie: …', 'Sie dreht sich um und sagt: …'],
+    ['Er ist nicht sicher.', 'Er weiß es nicht genau.'],
+    ['Sicher. (als Zustimmung)', 'Klar. / Natürlich.'],
+    ['Sie macht ein Foto.', 'Sie fotografiert.'],
+    ['Er verbringt Zeit damit, …', 'Er … (direkt das Verb)'],
+  ];
+  function germanStyleRules(forEditor) {
+    return `DEUTSCHER STIL (sehr wichtig – du schreibst für deutsche Muttersprachler):
+- Denke und formuliere direkt auf Deutsch. Übersetze niemals englische Redewendungen oder Satzmuster Wort für Wort.
+- Jeder Satz muss wörtlich genommen Sinn ergeben. Wenn du unsicher bist, wie man etwas auf Deutsch sagt, formuliere es einfacher.
+- Kurze, klare Hauptsätze; das Verb an die zweite Stelle. Keine englischen Partizipkonstruktionen („…, seine Stimme leise.“, „Sich umdrehend …“) – mach daraus eigene Sätze.
+- Figuren reden wie echte Menschen ihrer Herkunft: umgangssprachlich, knapp, mit Ecken. Keine steifen Lehrbuchsätze, keine Floskeln.
+- Keine englischen Wörter, außer es sind feste Begriffe der Spielwelt. Deutsche Anführungszeichen „…“.
+- Gleichbleibende Zeitform und Erzählperspektive; die Spielerfigur wird mit „du“ angesprochen.
+${forEditor ? 'Typische Fehler, die du ersetzen musst' : 'Vermeide diese typischen Fehler'} (falsch → richtig):
+${DE_CALQUES.map(([a, b]) => `  ✗ ${a} → ✓ ${b}`).join('\n')}`;
+  }
+  /** Regeln gegen Wiederholungen (für alle Sprachen) */
+  function repetitionRules() {
+    return `NO REPETITION
+- Never reuse sentences, descriptions or dialogue lines from your earlier replies, not even slightly changed. NPCs do not repeat what they or others already said; if a point has been made, move the conversation forward.
+- Do not restate what the player just did or said; continue from its consequences.
+- Vary sentence openings and imagery; every reply must add something new (information, change, tension).`;
+  }
+  /** Bereits gesagte Dialogzeilen der letzten Antworten (zur Erinnerung im letzten Prompt) */
+  function recentLines(c, n) {
+    const gms = (c.messages || []).filter(m => m.role === 'gm' && m.text).slice(-(n || 5));
+    const out = [];
+    for (const m of gms) {
+      const t = String(m.text);
+      const re = /[„“"»«]([^„“”"»«\n]{12,160})[“”"«»]/g; let x;
+      while ((x = re.exec(t))) out.push(x[1].trim());
+    }
+    return [...new Set(out)].slice(-14);
+  }
+  // Satzweise Wiederholungen gegenüber früheren Antworten erkennen (modellunabhängig)
+  const normSent = s => String(s).toLowerCase().normalize('NFKC').replace(/[„“”"»«'’*_()\[\]–—-]/g, ' ').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  function splitSentences(text) {
+    return String(text).split(/(?<=[.!?…]["“”«»]?)\s+|\n+/).map(s => s.trim()).filter(Boolean);
+  }
+  function shingles(words, k) { const out = new Set(); for (let i = 0; i + k <= words.length; i++) out.add(words.slice(i, i + k).join(' ')); return out; }
+  /** Sätze des neuen Texts, die (fast) wörtlich schon in früheren Antworten standen */
+  function repeatedSentences(text, prevTexts) {
+    const prev = (prevTexts || []).map(normSent).join(' \n ');
+    if (!prev) return [];
+    const prevSh = shingles(prev.split(' '), 6);
+    return splitSentences(text).filter(s => {
+      const n = normSent(s); const w = n.split(' ');
+      if (w.length < 6) return false;
+      if (prev.includes(n)) return true;
+      const sh = shingles(w, 6); let hit = 0; for (const x of sh) if (prevSh.has(x)) hit++;
+      return sh.size >= 2 && hit / sh.size >= 0.6;
+    });
+  }
+  /** Wörtliche Wiederholungen entfernen (ohne Korrekturdurchgang); lässt den Text unverändert, wenn sonst zu viel fehlen würde */
+  function dropRepeats(text, prevTexts) {
+    const rep = new Set(repeatedSentences(text, prevTexts));
+    if (!rep.size) return text;
+    const paras = String(text).split(/\n{2,}/).map(p => splitSentences(p).filter(s => !rep.has(s)).join(' ')).filter(Boolean);
+    const out = paras.join('\n\n');
+    return out.length >= String(text).length * 0.55 ? out : text;
+  }
+  /** Lektorat: Erzählung so umschreiben, dass sie wie von einem guten Muttersprachler klingt; Handlung bleibt gleich */
+  function proofTask(text, lang, ctx) {
+    ctx = ctx || {};
     const de = lang !== 'en';
-    const sys = [
-      `You are a meticulous copy editor for ${de ? 'German' : 'English'} fiction (a tabletop role-playing narration).`,
-      'Correct grammar, spelling, punctuation, inflection, word order and clumsy or translated-sounding phrasing so the text reads like it was written by a skilled native author.',
-      'Keep the meaning, every event, name, number, tense, perspective and the second-person address exactly as they are. Do not add, remove, shorten or summarize anything, and do not change what characters say beyond fixing language errors.',
-      'Keep paragraph breaks, Markdown (**bold**, *italics*, lists) and any @Name mentions unchanged. Never translate the text into another language.',
-      de ? 'German specifics: natural idiomatic German, no English sentence patterns or literal translations, correct cases and genders, consistent narrative tense, commas by German rules, German quotation marks „…“, du/ihr capitalised only at the start of a sentence.' : 'English specifics: natural idiomatic English, consistent narrative tense, correct punctuation of dialogue.',
-      'Reply with the corrected text only: no preface, no comments, no quotes or code fences around it. If nothing needs fixing, return the text unchanged.',
-    ].join('\n');
-    return [{ role: 'system', content: sys }, { role: 'user', content: String(text) }];
+    const sys = de ? `Du bist Lektorin für deutschsprachige Rollenspiel-Erzählungen. Der Text unten stammt von einer KI, die oft englisch denkt und dann wörtlich übersetzt.
+Deine Aufgabe: Schreib den Text so um, dass er klingt, als hätte ihn eine gute deutsche Autorin geschrieben.
+- Formuliere jeden Satz, der holprig, unidiomatisch oder wörtlich übersetzt klingt, frei neu. Sätze, die keinen Sinn ergeben, ersetzt du durch das, was offensichtlich gemeint ist; ist das nicht erkennbar, streichst du sie.
+- Handlung, Ereignisse, Namen, Zahlen, Gegenstände und Informationen bleiben vollständig erhalten. Nichts Neues erfinden, nichts Wichtiges weglassen. Die Spielerfigur bleibt „du“, die Zeitform bleibt.
+- Dialoge dürfen natürlicher klingen, aber die Figuren sagen inhaltlich dasselbe.
+- Absätze, Markdown (**fett**, *kursiv*) und @Namen bleiben erhalten. Übersetze nichts ins Englische.
+
+${germanStyleRules(true)}
+
+Antworte nur mit dem fertigen Text – ohne Vorbemerkung, ohne Kommentar, ohne Anführungszeichen oder Codeblock drumherum.`
+      : `You are an editor for English tabletop role-playing narration written by an AI.
+Rewrite the text so it reads like it was written by a skilled native author: fix grammar, awkward or unidiomatic phrasing and sentences that make no sense (replace them with what is clearly meant, or cut them if that is unclear).
+Keep every event, name, number, item and piece of information. Do not invent or drop anything important. Keep the second-person address, the tense, paragraph breaks, Markdown and any @Name mentions.
+
+${repetitionRules()}
+
+Reply with the finished text only: no preface, no comments, no quotes or code fences around it.`;
+    let user = '';
+    if (ctx.prev) user += (de ? 'Zum Zusammenhang – die vorige Antwort (nicht bearbeiten, nur zur Orientierung):\n' : 'For context – the previous reply (do not edit, context only):\n') + String(ctx.prev).slice(-1500) + '\n\n';
+    if (ctx.repeats && ctx.repeats.length) user += (de ? 'Diese Sätze wiederholen fast wörtlich frühere Antworten. Streiche sie oder sag inhaltlich Neues:\n' : 'These sentences repeat earlier replies almost verbatim. Cut them or say something new instead:\n') + ctx.repeats.map(s => '- ' + s).join('\n') + '\n\n';
+    user += (de ? 'ZU ÜBERARBEITENDER TEXT:\n' : 'TEXT TO EDIT:\n') + String(text);
+    return [{ role: 'system', content: sys }, { role: 'user', content: user }];
   }
   /** Antwort des Korrekturdurchgangs prüfen; bei Unsinn bleibt der Originaltext */
   function cleanProof(out, orig) {
@@ -670,11 +768,12 @@ ${transcript}
     t = t.replace(/^(here is|here's|hier ist|hier der|korrigierte[rs]? text|corrected text)[^\n]*:\s*\n+/i, '').trim();
     if (/^["“„].*["”“]$/s.test(t) && !/^["“„]/.test(orig.trim())) t = t.slice(1, -1).trim();
     const o = String(orig || '').trim();
-    if (!t || t.length < o.length * 0.7 || t.length > o.length * 1.4 + 40) return o;
+    t = t.replace(/^(ZU ÜBERARBEITENDER TEXT|TEXT TO EDIT)\s*:\s*/i, '').trim();
+    if (!t || t.length < o.length * 0.5 || t.length > o.length * 1.5 + 60) return o;
     return t;
   }
 
-  const api = { proofTask, cleanProof, pcNames, isPcName, systemPrompt, stateMessage, groupRules, oocTask, classTask, scenarioTask, openingTask, chronicleTask, parse, visible, buildMessages, stripThink, worldGenesisTask, worldUpdateTask, parseWorld, wikiContext, wikiSlug, WIKI_KINDS };
+  const api = { proofTask, cleanProof, repeatedSentences, dropRepeats, recentLines, germanStyleRules, pcNames, isPcName, systemPrompt, stateMessage, groupRules, oocTask, classTask, scenarioTask, openingTask, chronicleTask, parse, visible, buildMessages, stripThink, worldGenesisTask, worldUpdateTask, parseWorld, wikiContext, wikiSlug, WIKI_KINDS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Keeper = api;
 })(typeof window !== 'undefined' ? window : globalThis);
