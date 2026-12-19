@@ -1,1 +1,1 @@
-ghcr.io/schnubbirunkel/splitterwelten:1.21.1 sha256:7bb432689fc8a976f86666a4a87578fc3e0ae3c218b5c6560ee12405b5e9072f
+ghcr.io/schnubbirunkel/splitterwelten:1.21.2 sha256:b987e1195ed602ead6d6a54244ed1eb94d4d1eebaebf70a99457f0577de53358

@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "Dice checks appear as a small floating overlay above the text and no longer move it. The check only shows once you've read to the end (a small hint tells you one is waiting). Smooth scrolling is now done by the app itself, including the mouse wheel, regardless of browser settings.",
+  "release_note": "The action choices now also float as an overlay above the text and only appear once you've read to the end. Until then a small hint shows that choices are waiting.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.21.1",
+  "version": "1.21.2",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62791870,
-    "arm64": 62437107
+    "amd64": 62792453,
+    "arm64": 62437688
   }
 }
