@@ -1,7 +1,7 @@
 name: splitterwelten
 services:
   splitterwelten:
-    image: ghcr.io/schnubbirunkel/splitterwelten:1.21.4@sha256:c4c52fab0fafb76932938af4a79df8f50a449705a90e06fa0e23627be253381e
+    image: ghcr.io/schnubbirunkel/splitterwelten:1.21.5@sha256:7a7a40173aa63b4c2334c2edf31f40d0ba40eac57e40dfdc39005a07f43b42de
     container_name: splitterwelten
     restart: unless-stopped
     network_mode: bridge
@@ -30,7 +30,7 @@ x-casaos:
   port_map: "8090"
   scheme: http
   icon: https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages/apps/io.github.schnubbirunkel.splitterwelten/assets/icon.svg
-  version: "1.21.4"
+  version: "1.21.5"
   title:
     en_US: Splitterwelten
     de_DE: Splitterwelten
