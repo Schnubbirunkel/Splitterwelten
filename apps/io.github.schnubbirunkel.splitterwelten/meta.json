@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "New setting: proofread the narration. Every game master reply is smoothed for grammar and phrasing in the campaign's narration language before it is shown (one extra AI request per turn).",
+  "release_note": "Better German narration (style rules against literal translations, proofreading is now a real line edit), repetition detection, and calm scrolling: new replies stay anchored at their start.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.20.0",
+  "version": "1.21.0",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62785914,
-    "arm64": 62431150
+    "amd64": 62789976,
+    "arm64": 62435212
   }
 }
