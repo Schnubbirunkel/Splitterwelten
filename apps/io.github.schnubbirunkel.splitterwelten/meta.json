@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "Better German narration (style rules against literal translations, proofreading is now a real line edit), repetition detection, and calm scrolling: new replies stay anchored at their start.",
+  "release_note": "Dice checks appear as a small floating overlay above the text and no longer move it. The check only shows once you've read to the end (a small hint tells you one is waiting). Smooth scrolling is now done by the app itself, including the mouse wheel, regardless of browser settings.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.21.0",
+  "version": "1.21.1",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62789976,
-    "arm64": 62435212
+    "amd64": 62791870,
+    "arm64": 62437107
   }
 }
