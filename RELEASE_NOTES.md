@@ -1,3 +1,4 @@
-# 1.21.4
+# 1.21.5
 
-- Korrekturlesen schneidet keine Absätze mehr ab. Die Korrektur bekommt mehr Platz, und eine gekürzte oder mitten im Satz endende Fassung wird verworfen; dann bleibt der Originaltext stehen.
+- Nach dem Würfeln bleibt die Würfelkarte offen, und das Textende rückt von selbst über die Karte. Zum Übernehmen muss man nicht mehr nachscrollen.
+- Eingeklappt wird nur noch, wenn du selbst nach oben scrollst.
