@@ -1419,8 +1419,10 @@
   function renderScene() {
     const el = $('#sceneLine'); if (!el) return;
     const s = S.campaign.scene || {};
-    el.innerHTML = s.title || s.time ? `<span>${esc(s.title || '')}</span>${s.time ? `<span class="time">${esc(s.time)}</span>` : ''}` : '';
-    el.hidden = !(s.title || s.time);
+    const turns = S.campaign.messages.filter(m => m.role === 'gm').length;
+    const turn = turns ? `<span class="time turn-no" title="${esc(t('game.turnHint'))}">${esc(t('game.turn', { n: turns }))}</span>` : '';
+    el.innerHTML = (s.title || s.time ? `<span>${esc(s.title || '')}</span>${s.time ? `<span class="time">${esc(s.time)}</span>` : ''}` : '') + turn;
+    el.hidden = !(s.title || s.time || turns);
   }
 
   function msgHtml(m) {
@@ -1852,7 +1854,7 @@
     const p = Keeper.parse(raw);
     if (p.title && !made) c.title = p.title.slice(0, 120);
     if (p.secret && !made) c.secret = p.secret;
-    if (p.plan) c.plan = p.plan;
+    if (p.plan) { c.plan = p.plan; keepEnding(c, p.plan); }
     c.started = true;
     if (p.narration && proofOn()) p.narration = await proofread(p.narration);
     settleGm();
@@ -1933,6 +1935,14 @@
     } catch (e) { return text; }
     finally { S.busy = false; S.proofing = false; S.holdText = S.streamText; S.streamText = ''; S.abort = null; }
   }
+  /** Das Ende der Geschichte aus dem Plan übernehmen: einmal festgelegt, bleibt es (Details verfeinern ja, wegschieben nein) */
+  function keepEnding(c, plan) {
+    const m = /^\s*(?:ENDING|ENDE)\s*:\s*(.+(?:\n(?!\s*(?:\d+\.|<|$)).+)*)/im.exec(plan || '');
+    if (!m) return;
+    const e = m[1].trim().slice(0, 600);
+    if (e.length < 15 || /^<.*>$/.test(e)) return;
+    if (!c.ending) c.ending = e;
+  }
   /** Nach der Antwort: Wiederholungen früherer Antworten erkennen; mit Korrektur umschreiben lassen, sonst streichen */
   async function polishNarration(narration) {
     const prev = S.campaign.messages.filter(m => m.role === 'gm' && m.text).slice(-6).map(m => m.text);
@@ -1948,7 +1958,7 @@
     const raw = await streamGM(Keeper.buildMessages(c, { wiki: S.wiki }));
     if (raw === null) return;
     const p = Keeper.parse(raw);
-    if (p.plan) c.plan = p.plan;
+    if (p.plan) { c.plan = p.plan; keepEnding(c, p.plan); }
     let narration = p.narration || (p.commands.length ? '' : raw);
     let meta = Keeper.stripThink(raw).replace(/<secret>[\s\S]*?<\/secret>/i, '').replace(/<plan>[\s\S]*?(<\/plan>|(?=<engine)|$)/i, '').trim();
     if (narration) {

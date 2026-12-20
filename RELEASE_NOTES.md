@@ -1,6 +1,6 @@
-# 1.22.0
+# 1.22.1
 
-- Spielleitung mit klarer Haltung: Jede Geschichte hat von Anfang an ein geplantes, erreichbares Ende, auf das jede Szene hinarbeitet. Ist das Finale erreicht, wird es nicht weiter hinausgeschoben, sondern mit einem Epilog abgeschlossen.
-- Kein Im-Kreis-Drehen mehr: Tritt eine Szene drei Züge lang auf der Stelle, geht die Geschichte weiter. Keine immer neuen NPCs, die dasselbe sagen.
-- Echte Konsequenzen: Die Spielleitung entscheidet selbst wie ein echter Spielleiter. Fehler und Leichtsinn kosten etwas, bis hin zu schweren Wunden und dem Tod von Figuren und NPCs.
-- Handy: Die Ansicht springt bei neuen Texten und nach dem Korrekturlesen nicht mehr nach unten. Wer gerade mit dem Finger scrollt, wird nicht verschoben; die Tastatur schließt nach dem Senden sauber.
+- Kein Zuglimit: Die Geschichte darf sich Zeit nehmen und komplex sein. Wer erkundet, spielt länger; wer direkt aufs Ziel zugeht, erreicht das Ende früher, und dann endet sie auch.
+- Festes Ende: Die Spielleitung legt das Finale (Ort, Gegner, was auf dem Spiel steht) einmal fest und merkt es sich dauerhaft. Sie darf Details verfeinern, aber das Finale nie wegschieben oder neue Hürden davorsetzen. Laufende Kampagnen ohne Ende legen es beim nächsten Zug fest, nah am aktuellen Stand.
+- Ende in Sicht: Jeder Ort, jede Szene und jeder NPC hängt mit dem Hauptstrang zusammen. Keine zusammenhanglosen neuen Gebiete mehr.
+- Zuganzeige: In der Szenenzeile steht jetzt, im wievielten Zug die Kampagne ist.

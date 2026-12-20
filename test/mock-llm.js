@@ -103,6 +103,7 @@ Durch das beschlagene Fenster sehen Sie für einen Herzschlag eine Gestalt am Ka
 <plan>
 1. Der Wirt versteckt einen Zettel.
 2. Danach erscheint eine Gestalt am Kai.
+ENDING: Finale im Leuchtturm gegen den Kultführer; das Relikt zerstören oder die Tiefe erwacht.
 </plan>
 <engine>[{"cmd":"check","skill":"Verborgenes erkennen","difficulty":"regular","reason":"Was verbirgt der Wirt an der Theke?"}]</engine>`;
 }

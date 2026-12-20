@@ -338,7 +338,9 @@ Skills: ${skillNames(sys, lang)}.`;
     if (c.world && Array.isArray(c.world.directives) && c.world.directives.length) parts.push('WORLD MASTER DIRECTIVES (bring these in over the next scenes where it fits):\n' + c.world.directives.map(x => '- ' + x).join('\n'));
     if (c.plan) parts.push('YOUR PLAN (from your last turn – continue, adapt or replace it):\n' + c.plan);
     const turns = (c.messages || []).filter(m => m.role === 'gm').length;
-    parts.push(`STORY PROGRESS: game master turn ${turns + 1}.` + (turns >= 30 ? ' The story should be heading for its climax now – no new subplots.' : turns >= 20 ? ' Start building towards the climax.' : ''));
+    parts.push(`STORY PROGRESS: game master turn ${turns + 1}. There is no turn limit – the players set the pace.`);
+    if (c.ending) parts.push('THE ENDING (fixed – keep it in sight and steer towards it; you may refine details, but never move it further away):\n' + c.ending);
+    else if (turns > 0) parts.push('THE ENDING: not fixed yet. Fix it now in your plan ("ENDING:" line): derive it from the hidden truth and what has happened so far, close enough that the players can reach it from where they are – no new detours.');
     return parts.join('\n\n');
   }
 
@@ -455,7 +457,7 @@ Tasks:
 1. Record new or changed facts from the latest events: new people, places, items, what the characters learned or did, changed relationships, deaths, resolved or new plot threads. Update existing pages instead of duplicating them (use the exact existing title). Keep each page complete – "body" replaces the old body, so include the old facts that are still true.
 2. Let the world move on off-screen where it makes sense (antagonists, factions, timers). Record it on the relevant pages / timeline (mark as secret if the characters cannot know it).
 3. Give the game master 1–3 short directives: what the world brings into play in the next scenes (consequences, NPC moves, a ticking clock) – consistent with the wiki.
-   Directives move the story towards its ending (see the secret and the game master's plan): escalate, pay off clues, bring the antagonist closer. Never suggest new people just to fill the current scene, and never delay an ending the players are about to reach. Let consequences stick – injuries, deaths and losses stay in the wiki.
+   Directives move the story towards its ending (see the secret and the game master's plan): escalate, pay off clues, bring the antagonist closer. Never suggest new people just to fill the current scene, and never delay an ending the players are about to reach, and never point them to new, unconnected places. Let consequences stick – injuries, deaths and losses stay in the wiki.
 Write all text in ${LANG_NAME[lang]}. Only include pages that changed (0–6). Never invent facts that contradict the latest events – what was narrated is canon.
 JSON format:
 {"pages":[ page objects ],"remove":["<title of an obsolete page>"],"events":["<off-screen development>"],"directives":["<for the game master>"]}
@@ -499,7 +501,7 @@ Page object: ${WIKI_PAGE_SCHEMA}` },
 1. <next step: what happens next / how the world reacts to the likely player choices>
 2. <the step after that: where this leads, which clue, NPC or complication comes in>
 (optional 3.: longer arc)
-ENDING: <how this story ends: the climax and its possible outcomes – keep it, refine it, and steer towards it>
+ENDING: <how this story ends: the climax (place, opponent, what is at stake) and its possible outcomes – once fixed, keep it; refine details only>
 </plan>
 - The plan is never shown to the players. Update it every turn: keep what still fits, adapt it to what the players actually did – never force it on them. Your previous plan is given in the state as YOUR PLAN.
 ${hasWiki ? `- A separate WORLD MASTER keeps the world wiki and lets the world move off-screen. Use the wiki as canon for names, places, people and secrets, and follow the WORLD MASTER DIRECTIVES where it fits the scene. You focus on the current scene and the next steps; the world master records what happens.` : ''}`;
@@ -697,7 +699,9 @@ ${DE_CALQUES.map(([a, b]) => `  ✗ ${a} → ✓ ${b}`).join('\n')}`;
   /** Feste Spielleiter-Haltung für alle Kampagnen: Geschichte mit Ende, kein Kreisen, echte Konsequenzen */
   function storyRules() {
     return `STORY, PACE AND CONSEQUENCES (always – these override any urge to please)
-- Every story needs an ending. From the very first scene you know how it can end: the climax (the final confrontation or revelation) and its possible outcomes (victory, defeat, a bitter price). Keep the ending in your plan and steer every scene towards it. A typical story reaches its climax after roughly 20–40 turns.
+- Every story needs an ending. From the very first scene you know how it ends: the climax (the final confrontation or revelation, a concrete place and opponent) and its possible outcomes (victory, defeat, a bitter price). Once fixed, the ending stays where it is: you may sharpen its details and adapt it to what the players did, but you never move the finale further away, relocate it or put new obstacles or prerequisites in front of it.
+- There is no turn limit and no rush. The story may be rich, layered and take its time. The PLAYERS set the pace: if they explore, investigate side paths and dig deeper, the story takes longer and rewards them with depth; if they go straight for the goal, they reach the ending sooner – and then it ends. Never pad the story to make it longer.
+- The ending stays in sight. Every scene, place and NPC connects to the central mystery or conflict and gives the players something that brings them closer to the ending (a clue, an ally, a weakness of the opponent, a way in). Never send the players to new, unconnected places or invent errands that lead away from the main thread; when they travel, it is because the story leads there and they know why.
 - The ending must be reachable. When the players find the decisive clue, reach the antagonist or achieve the goal, let it count – do not push the ending further away, do not invent last-minute twists, extra layers or "but then…" to delay it. Once the climax is resolved, narrate a short epilogue and clearly say that this story is over; no new hooks unless the players ask for a sequel via @dm.
 - Never go in circles. If a scene has gone on for three turns without real progress (new information, a changed situation, a decision with consequences), end it: reveal a clue, let the antagonist or the world act, or cut to the next scene. Do not stretch situations out.
 - Do not keep adding new NPCs to the same scene. Reuse the NPCs who are already there; introduce a new one only when the story truly needs a new function (at most one new named NPC per scene). Every NPC has a distinct role, voice and agenda, and no two NPCs give the same information or say the same thing. An NPC who has nothing new to say leaves or falls silent.

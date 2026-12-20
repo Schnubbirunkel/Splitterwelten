@@ -154,6 +154,9 @@ body[data-view=game] { overflow: hidden; }
 .story-pane { display: flex; flex-direction: column; border-right: 1px solid var(--line); background: radial-gradient(ellipse at 50% 0%, #172320 0%, var(--bg) 70%); }
 .scene-line { display: flex; gap: 12px; justify-content: center; align-items: baseline; padding: 8px 16px; font-family: var(--type); font-size: 14px; color: var(--ink2); border-bottom: 1px solid var(--line); background: rgba(0, 0, 0, .2); }
 .scene-line .time { color: var(--ink3); font-family: var(--ui); font-size: 12px; }
+#storyPane > .scene-line { position: relative; }
+.scene-line .turn-no { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-variant-numeric: tabular-nums; letter-spacing: .04em; opacity: .85; white-space: nowrap; }
+@media (max-width: 600px) { .scene-line { padding-right: 64px; padding-left: 64px; } .scene-line .turn-no { right: 10px; font-size: 11px; } }
 .log { flex: 1; overflow-y: auto; padding: 22px 0 12px; overscroll-behavior: contain; overflow-anchor: none; }
 .msg { max-width: 720px; margin: 0 auto 18px; padding: 0 22px; }
 .msg.gm { font-family: var(--serif); font-size: var(--story-size); line-height: 1.6; color: var(--ink); }
