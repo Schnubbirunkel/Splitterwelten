@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "No turn limit: the players set the pace. The game master fixes an ending and keeps it in sight, no longer sends you to unconnected places and never pushes the finale further away. New: turn counter in the scene line.",
+  "release_note": "New: choose one-shot or campaign when creating a game, switchable any time in the journal. One-shots are self-contained adventures with a fixed ending (about 30–50 turns, no hard cut); campaigns run in chapters towards a grand finale. The scene line shows chapter and turn.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.22.1",
+  "version": "1.23.0",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62795843,
-    "arm64": 62441080
+    "amd64": 62798853,
+    "arm64": 62444093
   }
 }
