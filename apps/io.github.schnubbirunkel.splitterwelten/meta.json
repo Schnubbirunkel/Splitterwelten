@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "The game master now plans a reachable ending from the start, no longer goes in circles, stops adding new NPCs to the same scene and lets failure have real consequences, up to serious wounds and death. On phones the view no longer jumps on new text or after proofreading.",
+  "release_note": "No turn limit: the players set the pace. The game master fixes an ending and keeps it in sight, no longer sends you to unconnected places and never pushes the finale further away. New: turn counter in the scene line.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.22.0",
+  "version": "1.22.1",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62794976,
-    "arm64": 62440217
+    "amd64": 62795843,
+    "arm64": 62441080
   }
 }
