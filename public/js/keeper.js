@@ -337,10 +337,7 @@ Skills: ${skillNames(sys, lang)}.`;
     if (w) parts.push(w);
     if (c.world && Array.isArray(c.world.directives) && c.world.directives.length) parts.push('WORLD MASTER DIRECTIVES (bring these in over the next scenes where it fits):\n' + c.world.directives.map(x => '- ' + x).join('\n'));
     if (c.plan) parts.push('YOUR PLAN (from your last turn – continue, adapt or replace it):\n' + c.plan);
-    const turns = (c.messages || []).filter(m => m.role === 'gm').length;
-    parts.push(`STORY PROGRESS: game master turn ${turns + 1}. There is no turn limit – the players set the pace.`);
-    if (c.ending) parts.push('THE ENDING (fixed – keep it in sight and steer towards it; you may refine details, but never move it further away):\n' + c.ending);
-    else if (turns > 0) parts.push('THE ENDING: not fixed yet. Fix it now in your plan ("ENDING:" line): derive it from the hidden truth and what has happened so far, close enough that the players can reach it from where they are – no new detours.');
+    parts.push(progressState(c));
     return parts.join('\n\n');
   }
 
@@ -501,7 +498,7 @@ Page object: ${WIKI_PAGE_SCHEMA}` },
 1. <next step: what happens next / how the world reacts to the likely player choices>
 2. <the step after that: where this leads, which clue, NPC or complication comes in>
 (optional 3.: longer arc)
-ENDING: <how this story ends: the climax (place, opponent, what is at stake) and its possible outcomes – once fixed, keep it; refine details only>
+${modeOf(c) === 'campaign' ? 'CHAPTER ENDING: <climax of this chapter (place, opponent, what is at stake) and its outcomes>\nCAMPAIGN ENDING: <the grand finale of the whole campaign>' : 'ENDING: <how this story ends: the climax (place, opponent, what is at stake) and its possible outcomes>'}
 </plan>
 - The plan is never shown to the players. Update it every turn: keep what still fits, adapt it to what the players actually did – never force it on them. Your previous plan is given in the state as YOUR PLAN.
 ${hasWiki ? `- A separate WORLD MASTER keeps the world wiki and lets the world move off-screen. Use the wiki as canon for names, places, people and secrets, and follow the WORLD MASTER DIRECTIVES where it fits the scene. You focus on the current scene and the next steps; the world master records what happens.` : ''}`;
@@ -538,7 +535,8 @@ ${schema}` },
 Player's wishes: ${idea ? idea : 'none – surprise me with something atmospheric and original.'}
 Respond in this exact structure:
 <title>short evocative title in ${LANG_NAME[lang]}</title>
-<secret>The hidden truth in 4–8 sentences (${LANG_NAME[lang]}): what is really going on, who is behind it and why, the threat, three core clues and where to find them, what happens over time if the character does nothing, and how the story can end (the climax and its possible outcomes).</secret>
+<secret>The hidden truth in 4–8 sentences (${LANG_NAME[lang]}): what is really going on, who is behind it and why, the threat, three core clues and where to find them, what happens over time if the character does nothing, and ${c.settings.mode === 'campaign' ? 'how the first chapter ends and what the grand finale of the whole campaign is (the great threat behind everything)' : 'how the story can end (the climax and its possible outcomes)'}.</secret>
+Kind of game: ${c.settings.mode === 'campaign' ? 'a CAMPAIGN in chapters – start chapter 1, a self-contained adventure that is part of a bigger story' : 'a ONE-SHOT – one self-contained adventure with a tight plot'}.
 Then the opening scene (${LANG_NAME[lang]}): a strong hook with a concrete reason for the character to be involved, ending in an open situation.
 Then an <engine> block with at least a "scene" command (with "mood"), "npc" commands for introduced NPCs and an "options" command with 3 choices.`;
   }
@@ -598,7 +596,7 @@ ${transcript}
     }
   }
 
-  const KNOWN = ['ap', 'fate', 'wp', 'exhaust', 'check', 'opposed', 'sanity', 'damage', 'heal', 'item_add', 'item_remove', 'item_update', 'equip', 'clue', 'npc', 'scene', 'mythos', 'condition', 'note', 'options', 'attack', 'spend', 'spell_add', 'rest', 'humanity', 'recovery', 'san_gain', 'stress', 'award', 'ip', 'death_save', 'stabilize', 'encounter', 'encounter_end', 'xp', 'foe_damage'];
+  const KNOWN = ['chapter_end', 'story_end', 'ap', 'fate', 'wp', 'exhaust', 'check', 'opposed', 'sanity', 'damage', 'heal', 'item_add', 'item_remove', 'item_update', 'equip', 'clue', 'npc', 'scene', 'mythos', 'condition', 'note', 'options', 'attack', 'spend', 'spell_add', 'rest', 'humanity', 'recovery', 'san_gain', 'stress', 'award', 'ip', 'death_save', 'stabilize', 'encounter', 'encounter_end', 'xp', 'foe_damage'];
   const ALIASES = { roll: 'check', skill_check: 'check', test: 'check', san: 'sanity', sanity_check: 'sanity', hurt: 'damage', add_item: 'item_add', remove_item: 'item_remove', additem: 'item_add', keeper_note: 'note', handler_note: 'note', location: 'scene', unnatural: 'mythos', choices: 'options', option: 'options', suggestions: 'options', enemy_attack: 'attack', improve_item: 'item_update', upgrade_item: 'item_update', item_improve: 'item_update', item_upgrade: 'item_update', modify_item: 'item_update', item_modify: 'item_update', item_change: 'item_update', update_item: 'item_update', repair_item: 'item_update', item_equip: 'equip', equip_item: 'equip', npc_attack: 'attack', asp: 'spend', kap: 'spend', learn_spell: 'spell_add', add_spell: 'spell_add', spell: 'spell_add', long_rest: 'rest', gain_sanity: 'san_gain', sanity_gain: 'san_gain', san_reward: 'san_gain', recover: 'recovery', weekly_recovery: 'recovery' };
 
   function parse(raw) {
@@ -633,7 +631,7 @@ ${transcript}
     const group = Object.keys(c.players || {}).length > 0;
     const gr = groupRules(c);
     if (gr) msgs[0].content += '\n\n' + gr;
-    msgs[0].content += '\n\n' + storyRules() + '\n\n' + repetitionRules();
+    msgs[0].content += '\n\n' + storyRules(c) + '\n\n' + repetitionRules();
     if ((c.settings.narrLang || 'de') === 'de') msgs[0].content += '\n\n' + germanStyleRules(false);
     const hist = c.messages.filter(m => !m.summarized && (m.role === 'player' || m.role === 'gm' || m.role === 'engine'));
     const recent = hist.slice(-(opts.window || 30));
@@ -696,18 +694,47 @@ ${forEditor ? 'Typische Fehler, die du ersetzen musst' : 'Vermeide diese typisch
 ${DE_CALQUES.map(([a, b]) => `  ✗ ${a} → ✓ ${b}`).join('\n')}`;
   }
   /** Regeln gegen Wiederholungen (für alle Sprachen) */
-  /** Feste Spielleiter-Haltung für alle Kampagnen: Geschichte mit Ende, kein Kreisen, echte Konsequenzen */
-  function storyRules() {
+  /** Spielart: "oneshot" (ein abgeschlossenes Abenteuer) oder "campaign" (Kapitel mit großem Finale) */
+  const modeOf = c => (c && c.settings && c.settings.mode === 'campaign' ? 'campaign' : 'oneshot');
+  const gmTurns = c => (c.messages || []).filter(m => m.role === 'gm').length;
+  /** Feste Spielleiter-Haltung: Geschichte mit Ende, kein Kreisen, echte Konsequenzen – je nach Spielart */
+  function storyRules(c) {
+    const camp = modeOf(c) === 'campaign';
+    const shape = camp
+      ? `- This is a CAMPAIGN: a long story told in CHAPTERS. Each chapter is a self-contained adventure with its own conflict and its own fixed chapter ending (often around 20–40 turns, depending on the players). When a chapter's climax is resolved, narrate a short chapter epilogue and send {"cmd":"chapter_end","title":"<title of the finished chapter>"}; the next chapter grows out of the consequences and starts with a clear new hook.
+- Above all chapters stands the CAMPAIGN ENDING, fixed from the start: the great threat or truth behind everything and the grand finale. Every chapter reveals a piece of it and brings the players closer. The campaign can take its time, but it must head somewhere: no chapter is filler, and once the players are ready for the grand finale you do not postpone it. When the grand finale is resolved, narrate an epilogue and send {"cmd":"story_end"}.
+- Plan lines: "CHAPTER ENDING:" (this chapter's climax and outcomes) and "CAMPAIGN ENDING:" (the grand finale). Once fixed, neither moves further away – refine details only.`
+      : `- This is a ONE-SHOT: one self-contained adventure with a tight plot and a fixed ending. At a normal pace it reaches its climax after roughly 30–50 turns – a guideline, not a hard cut: players who explore may take longer, players who go straight for the goal finish sooner.
+- When the climax is resolved, narrate a short epilogue, say clearly that the story is over and send {"cmd":"story_end"}. No new hooks unless the players ask for more via @dm.
+- Plan line: "ENDING:" (the climax and its outcomes). Once fixed, it does not move further away – refine details only.`;
     return `STORY, PACE AND CONSEQUENCES (always – these override any urge to please)
-- Every story needs an ending. From the very first scene you know how it ends: the climax (the final confrontation or revelation, a concrete place and opponent) and its possible outcomes (victory, defeat, a bitter price). Once fixed, the ending stays where it is: you may sharpen its details and adapt it to what the players did, but you never move the finale further away, relocate it or put new obstacles or prerequisites in front of it.
-- There is no turn limit and no rush. The story may be rich, layered and take its time. The PLAYERS set the pace: if they explore, investigate side paths and dig deeper, the story takes longer and rewards them with depth; if they go straight for the goal, they reach the ending sooner – and then it ends. Never pad the story to make it longer.
-- The ending stays in sight. Every scene, place and NPC connects to the central mystery or conflict and gives the players something that brings them closer to the ending (a clue, an ally, a weakness of the opponent, a way in). Never send the players to new, unconnected places or invent errands that lead away from the main thread; when they travel, it is because the story leads there and they know why.
-- The ending must be reachable. When the players find the decisive clue, reach the antagonist or achieve the goal, let it count – do not push the ending further away, do not invent last-minute twists, extra layers or "but then…" to delay it. Once the climax is resolved, narrate a short epilogue and clearly say that this story is over; no new hooks unless the players ask for a sequel via @dm.
+${shape}
+- From the very first scene you know how the story ends: the climax (the final confrontation or revelation, a concrete place and opponent) and its possible outcomes (victory, defeat, a bitter price). You may sharpen it and adapt it to what the players did, but you never move the finale further away, relocate it or put new obstacles or prerequisites in front of it.
+- There is no hard turn limit and no rush. The story may be rich and layered. The PLAYERS set the pace: if they explore and dig deeper, it takes longer and rewards them with depth; if they go straight for the goal, they reach the ending sooner – and then it ends. Never pad the story to make it longer.
+- The ending stays in sight. Every scene, place and NPC connects to the central conflict and gives the players something that brings them closer to the ending (a clue, an ally, a weakness of the opponent, a way in). Never send the players to new, unconnected places or invent errands that lead away from the main thread; when they travel, it is because the story leads there and they know why.
 - Never go in circles. If a scene has gone on for three turns without real progress (new information, a changed situation, a decision with consequences), end it: reveal a clue, let the antagonist or the world act, or cut to the next scene. Do not stretch situations out.
 - Do not keep adding new NPCs to the same scene. Reuse the NPCs who are already there; introduce a new one only when the story truly needs a new function (at most one new named NPC per scene). Every NPC has a distinct role, voice and agenda, and no two NPCs give the same information or say the same thing. An NPC who has nothing new to say leaves or falls silent.
 - You are a fair but tough game master, not a yes-man. You decide what happens, like a real game master: the players' wishes or confident descriptions do not make an action succeed. Impossible or reckless actions fail or have a price; say no when something cannot work.
 - Consequences are real and stick. Failure, fumbles, bad decisions and ignored warnings lead to injuries, serious wounds, lost equipment, alerted enemies, missed chances, dead NPCs – and, when the rules and the situation call for it, the death of a player character. Never rescue characters with convenient coincidences, never soften a hit the dice or the fiction demand. Use the engine commands (attack, damage, sanity, stress …) so harm is applied by the rules. NPCs can be hurt and die permanently, including important ones.
 - Fairness: telegraph danger before it strikes, so players can make informed choices – then follow through.`;
+  }
+  /** Stand der Geschichte für den Zustandsblock */
+  function progressState(c) {
+    const turns = gmTurns(c); const out = [];
+    if (c.ended) out.push('THE STORY HAS ENDED (epilogue told). If the players keep playing, continue only with quiet aftermath scenes unless they ask for a sequel via @dm.');
+    if (modeOf(c) === 'campaign') {
+      const ch = c.chapter || { n: 1, start: 0 };
+      out.push(`CAMPAIGN PROGRESS: chapter ${ch.n || 1}, game master turn ${turns + 1} overall, turn ${turns - (ch.start || 0) + 1} of this chapter. No hard limit – the players set the pace.` + (Array.isArray(ch.done) && ch.done.length ? ' Finished chapters: ' + ch.done.map((x, i) => `${i + 1}. ${x}`).join('; ') + '.' : ''));
+      out.push(c.campaignEnding ? 'CAMPAIGN ENDING (fixed – every chapter leads towards it; refine details, never move it further away):\n' + c.campaignEnding
+        : 'CAMPAIGN ENDING: not fixed yet. Fix it now in your plan ("CAMPAIGN ENDING:" line), derived from the hidden truth and what has happened so far.');
+      out.push(ch.ending ? 'CHAPTER ENDING (fixed – keep it in sight and steer towards it; never move it further away):\n' + ch.ending
+        : 'CHAPTER ENDING: not fixed yet. Fix it now in your plan ("CHAPTER ENDING:" line): the climax of this chapter, reachable from where the players are – no new detours.');
+    } else {
+      out.push(`STORY PROGRESS: one-shot, game master turn ${turns + 1} (aim for the climax after roughly 30–50 turns at a normal pace – no hard limit, the players set the pace).`);
+      if (c.ending) out.push('THE ENDING (fixed – keep it in sight and steer towards it; you may refine details, but never move it further away):\n' + c.ending);
+      else if (turns > 0) out.push('THE ENDING: not fixed yet. Fix it now in your plan ("ENDING:" line): derive it from the hidden truth and what has happened so far, close enough that the players can reach it from where they are – no new detours.');
+    }
+    return out.join('\n\n');
   }
   function repetitionRules() {
     return `NO REPETITION
@@ -800,7 +827,7 @@ Reply with the finished text only: no preface, no comments, no quotes or code fe
     return t;
   }
 
-  const api = { storyRules, proofTask, cleanProof, repeatedSentences, dropRepeats, recentLines, germanStyleRules, pcNames, isPcName, systemPrompt, stateMessage, groupRules, oocTask, classTask, scenarioTask, openingTask, chronicleTask, parse, visible, buildMessages, stripThink, worldGenesisTask, worldUpdateTask, parseWorld, wikiContext, wikiSlug, WIKI_KINDS };
+  const api = { storyRules, progressState, modeOf, proofTask, cleanProof, repeatedSentences, dropRepeats, recentLines, germanStyleRules, pcNames, isPcName, systemPrompt, stateMessage, groupRules, oocTask, classTask, scenarioTask, openingTask, chronicleTask, parse, visible, buildMessages, stripThink, worldGenesisTask, worldUpdateTask, parseWorld, wikiContext, wikiSlug, WIKI_KINDS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Keeper = api;
 })(typeof window !== 'undefined' ? window : globalThis);

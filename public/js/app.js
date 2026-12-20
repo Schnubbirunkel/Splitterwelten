@@ -444,7 +444,7 @@
 
   function startNew() {
     const sys = 'coc';
-    S.draft = { system: sys, era: 0, eraCustom: '', tone: 0, idea: '', narrLang: S.settings.ui.narrLang || 'de', name: '', occupation: Rules.system(sys).occupations[0].id, age: defaultAge(sys), bonds: ['', ''] };
+    S.draft = { system: sys, mode: 'oneshot', era: 0, eraCustom: '', tone: 0, idea: '', narrLang: S.settings.ui.narrLang || 'de', name: '', occupation: Rules.system(sys).occupations[0].id, age: defaultAge(sys), bonds: ['', ''] };
     draftChar(S.draft, true);
     S.view = 'new'; render();
   }
@@ -829,6 +829,7 @@
           </div>
         </section>
         <section class="step" ${d.join ? 'hidden' : ''}><h2><span class="num">2</span>${esc(t('new.setting'))}</h2>
+          ${modePick(d.mode || 'oneshot', 'newMode')}
           <div class="grid2">
             <label>${esc(t('new.era'))}<select id="era">${ERAS[d.system].map((k, i) => `<option value="${i}" ${d.era == i ? 'selected' : ''}>${esc(t(k))}</option>`).join('')}<option value="custom" ${d.era === 'custom' ? 'selected' : ''}>${esc(t('new.custom'))}</option></select></label>
             <label>${esc(t('new.tone'))}<select id="tone">${TONES[d.system].map((k, i) => `<option value="${i}" ${d.tone == i ? 'selected' : ''}>${esc(t(k))}</option>`).join('')}</select></label>
@@ -875,7 +876,7 @@
     const keep = () => {
       d.era = $('#era').value === 'custom' ? 'custom' : +$('#era').value;
       d.eraCustom = $('#eraCustom').value; d.tone = +$('#tone').value; d.idea = $('#idea').value;
-      d.narrLang = $('#narr').value; d.name = $('#cname').value; d.age = +$('#age').value || defaultAge(d.system);
+      d.narrLang = $('#narr').value; d.name = $('#cname').value; const mp = $('[name=newMode]:checked'); if (mp) d.mode = mp.value; d.age = +$('#age').value || defaultAge(d.system);
       if ($('#occDesc')) d.occDesc = $('#occDesc').value;
       $$('[data-bond]').forEach(i => (d.bonds[+i.dataset.bond] = i.value));
     };
@@ -983,7 +984,7 @@
     const tone = I18N.t(L, TONES[d.system][d.tone]);
     const c = {
       v: 1, system: d.system, title: d.name ? `${d.name}` : 'Splitterwelten', createdAt: Date.now(),
-      settings: { era, tone, idea: d.idea.trim(), narrLang: L },
+      settings: { era, tone, idea: d.idea.trim(), narrLang: L, mode: d.mode === 'campaign' ? 'campaign' : 'oneshot' },
       character: ch, ownerId: S.user.id, ownerName: S.user.username, scene: { title: '', time: '' }, secret: '', notes: [], clues: [], npcs: [],
       chronicle: '', messages: [], pending: [], rollLog: [], started: false,
     };
@@ -1420,7 +1421,9 @@
     const el = $('#sceneLine'); if (!el) return;
     const s = S.campaign.scene || {};
     const turns = S.campaign.messages.filter(m => m.role === 'gm').length;
-    const turn = turns ? `<span class="time turn-no" title="${esc(t('game.turnHint'))}">${esc(t('game.turn', { n: turns }))}</span>` : '';
+    const camp = Keeper.modeOf(S.campaign) === 'campaign';
+    const label = S.campaign.ended ? t('game.turnEnd', { n: turns }) : camp ? t('game.turnCh', { c: (S.campaign.chapter || {}).n || 1, n: turns }) : t('game.turn', { n: turns });
+    const turn = turns ? `<span class="time turn-no" title="${esc(t(camp ? 'game.turnHintCh' : 'game.turnHint'))}">${esc(label)}</span>` : '';
     el.innerHTML = (s.title || s.time ? `<span>${esc(s.title || '')}</span>${s.time ? `<span class="time">${esc(s.time)}</span>` : ''}` : '') + turn;
     el.hidden = !(s.title || s.time || turns);
   }
@@ -1437,6 +1440,7 @@
       const gm = m.from === 'gm';
       return `<div class="msg ooc ${gm ? 'from-gm' : 'from-player'}"><div class="ooc-box"><span class="ooc-who">${gm ? esc(t('ooc.gm', { gm: Rules.system(S.campaign.system).gm[lang()] })) : `@DM${m.name && MP() ? ' · ' + esc(m.name) : ''}`}</span>${gm ? md(m.text) : esc(m.text).replace(/\n/g, '<br>')}</div></div>`;
     }
+    if (m.role === 'mark') return `<div class="msg mark"><span>${esc(m.text)}</span></div>`;
     if (m.role === 'engine') return `<div class="msg engine">${ICON_DIE}<div>${esc(m.text).replace(/\n/g, '<br>')}</div></div>`;
     if (m.role === 'error') return `<div class="msg error">${esc(m.text)}</div>`;
     return `<div class="msg sys">${esc(m.text)}</div>`;
@@ -1529,6 +1533,14 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) stopTabAlert(); });
   window.addEventListener('focus', () => stopTabAlert());
 
+  /** Auswahl der Spielart mit kurzer Erklärung */
+  function modePick(cur, name, disabled) {
+    return `<fieldset class="radio-row mode-pick"><legend>${esc(t('mode.head'))}</legend>` + ['oneshot', 'campaign'].map(m =>
+      `<label class="radio ${cur === m ? 'on' : ''}"><input type="radio" name="${name}" value="${m}" ${cur === m ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span><b>${esc(t('mode.' + m))}</b><small>${esc(t('mode.' + m + 'Desc'))}</small></span></label>`).join('') + '</fieldset>';
+  }
+  function bindModePick(root, name, onPick) {
+    $$(`[name=${name}]`, root).forEach(r => (r.onchange = () => { $$(`[name=${name}]`, root).forEach(x => x.closest('.radio').classList.toggle('on', x.checked)); onPick(r.value); }));
+  }
   function renderOptions() { renderOptionsInner(); placePending(); }
   function renderOptionsInner() {
     const el = $('#options'); if (!el) return;
@@ -1937,11 +1949,31 @@
   }
   /** Das Ende der Geschichte aus dem Plan übernehmen: einmal festgelegt, bleibt es (Details verfeinern ja, wegschieben nein) */
   function keepEnding(c, plan) {
-    const m = /^\s*(?:ENDING|ENDE)\s*:\s*(.+(?:\n(?!\s*(?:\d+\.|<|$)).+)*)/im.exec(plan || '');
-    if (!m) return;
-    const e = m[1].trim().slice(0, 600);
-    if (e.length < 15 || /^<.*>$/.test(e)) return;
-    if (!c.ending) c.ending = e;
+    const grab = label => {
+      const m = new RegExp('^\\s*' + label + '\\s*:\\s*(.+(?:\\n(?!\\s*(?:\\d+\\.|<|[A-Z ]+:|$)).+)*)', 'im').exec(plan || '');
+      if (!m) return '';
+      const e = m[1].trim().slice(0, 600);
+      return e.length < 15 || /^<.*>$/.test(e) ? '' : e;
+    };
+    if (Keeper.modeOf(c) === 'campaign') {
+      c.chapter = c.chapter || { n: 1, start: 0, ending: '', done: [] };
+      const big = grab('CAMPAIGN ENDING'); if (big && !c.campaignEnding) c.campaignEnding = big;
+      const chap = grab('CHAPTER ENDING') || grab('(?:ENDING|ENDE)'); if (chap && !c.chapter.ending) c.chapter.ending = chap;
+    } else {
+      const e = grab('(?:ENDING|ENDE)'); if (e && !c.ending) c.ending = e;
+    }
+  }
+  /** Spielart umstellen, ohne die Partie zu verlieren: das nächstliegende Ende wird übernommen */
+  function setMode(c, mode) {
+    if (Keeper.modeOf(c) === mode) return;
+    if (mode === 'campaign') {
+      c.chapter = { n: 1, start: 0, ending: c.ending || '', done: [] };
+      c.campaignEnding = c.campaignEnding || '';
+    } else {
+      const ch = c.chapter || {};
+      c.ending = ch.ending || c.campaignEnding || c.ending || '';
+    }
+    c.settings.mode = mode; c.ended = false;
   }
   /** Nach der Antwort: Wiederholungen früherer Antworten erkennen; mit Korrektur umschreiben lassen, sonst streichen */
   async function polishNarration(narration) {
@@ -2381,6 +2413,16 @@
             if (fantasy) break; const r = Rules.gainMythos(ch, cmd.amount); const line = `${Rules.skillLabel(c.system, r.skill, L)} +${r.amount} → ${r.value} (max. ${L === 'de' ? 'Stabilität' : 'SAN'} ${r.sanMax})`; engineLines.push(tag(line)); logRoll(tag(line)); break; }
           case 'condition': if (cmd.add) Rules.addCondition(ch, String(cmd.add).slice(0, 60)); if (cmd.remove) Rules.removeCondition(ch, String(cmd.remove)); break;
           case 'note': if (cmd.text) c.notes.push(String(cmd.text).slice(0, 500)); break;
+          case 'chapter_end': {
+            if (Keeper.modeOf(c) !== 'campaign') break;
+            const ch = c.chapter = c.chapter || { n: 1, start: 0, ending: '', done: [] };
+            const title = String(cmd.title || '').slice(0, 120) || (L === 'de' ? 'Kapitel ' + (ch.n || 1) : 'Chapter ' + (ch.n || 1));
+            ch.done = (ch.done || []).concat(title); ch.n = (ch.n || 1) + 1; ch.ending = '';
+            ch.start = c.messages.filter(m => m.role === 'gm').length;
+            pushMsg('mark', t('mode.chapterDone', { n: ch.n - 1, title, next: ch.n }));
+            break;
+          }
+          case 'story_end': if (!c.ended) { c.ended = true; pushMsg('mark', t('mode.storyDone')); } break;
         }
       } catch (e) { console.warn('Befehl fehlgeschlagen', cmd, e); }
     }
@@ -3323,6 +3365,9 @@
       ${c.npcs.length ? `<dl class="npcs">${c.npcs.map(n => `<dt>${esc(n.name)}</dt><dd>${esc(n.note || '')}</dd>`).join('')}</dl>` : `<p class="muted small">—</p>`}
       <h3>${esc(t('ooc.wishes'))} <span class="count">${(c.wishes || []).length}</span></h3>
       ${(c.wishes || []).length ? `<ol class="clues wishes">${c.wishes.map((x, i) => `<li><span>${x.name && MP() ? `<b>${esc(x.name)}:</b> ` : ''}${esc(x.text)}</span><button class="icon-btn small" data-unwish="${i}" aria-label="${esc(t('remove'))}">✕</button></li>`).join('')}</ol>` : `<p class="muted small">${esc(t('ooc.noWishes'))}</p>`}
+      <h3>${esc(t('mode.head'))}</h3>
+      ${modePick(Keeper.modeOf(c), 'campMode', !isOwner())}
+      <p class="muted small">${esc(t(isOwner() ? 'mode.switchHint' : 'mode.ownerOnly'))}</p>
       ${wikiHtml()}
       <h3>${esc(t('file.chronicle'))}</h3>
       <p class="chronicle">${c.chronicle ? esc(c.chronicle) : `<span class="muted small">${esc(t('file.noChronicle'))}</span>`}</p>
@@ -3340,6 +3385,7 @@
     if ($('#showSecret')) $('#showSecret').onclick = async () => { if (await confirmBox(t('file.revealQ'), t('file.revealGo'), true)) { S.showSecret = true; renderFile(el); } };
     if ($('#hideSecret')) $('#hideSecret').onclick = () => { S.showSecret = false; renderFile(el); };
     bindWiki(el);
+    if (isOwner()) bindModePick(el, 'campMode', m => { setMode(S.campaign, m); markDirty(); renderScene(); toast(t('mode.switched', { mode: t('mode.' + m) }), 'ok'); });
   }
 
   // ---------------------------------------------------------------- Welt-Wiki im Journal

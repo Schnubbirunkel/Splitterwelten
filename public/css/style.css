@@ -288,6 +288,11 @@ body[data-view=game] { overflow: hidden; }
 @media (max-width: 600px) { .radio-row { grid-template-columns: minmax(0, 1fr); } }
 .radio { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; margin: 0; color: var(--ink); }
 .radio.on { border-color: var(--accent); }
+.mode-pick legend { font-size: 13px; color: var(--ink2); margin-bottom: 6px; padding: 0; }
+.mode-pick small { line-height: 1.35; }
+.side .mode-pick { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 6px; } .side .mode-pick legend { display: none; } .side .mode-pick .radio { padding: 10px; }
+.msg.mark { display: flex; align-items: center; gap: 12px; margin: 18px auto; color: var(--brass); font-family: var(--type); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; text-align: center; }
+.msg.mark::before, .msg.mark::after { content: ''; flex: 1; height: 1px; background: currentColor; opacity: .4; }
 .radio span { display: grid; gap: 2px; } .radio small { color: var(--ink3); }
 .danger-zone { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 12px; }
 .danger-zone summary { cursor: pointer; color: var(--bad); }

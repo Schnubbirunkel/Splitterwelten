@@ -91,3 +91,16 @@ test('Spielleitung: Ende planen, nicht im Kreis drehen, echte Konsequenzen', () 
   }
   assert.ok(/yes-man/.test(K.storyRules()) && /three turns/.test(K.storyRules()));
 });
+
+test('Spielart: One-Shot und Kampagne', () => {
+  const base = system => ({ system, settings: { narrLang: 'de' }, character: R.createCharacter(system, { name: 'X' }), scene: {}, clues: [], npcs: [], notes: [], secret: 's', chronicle: '', messages: [{ role: 'gm', text: 'a' }, { role: 'player', text: 'p' }] });
+  const one = base('coc'); one.ending = 'Finale im Leuchtturm';
+  let all = K.buildMessages(one).map(x => x.content).join('\n');
+  assert.ok(all.includes('ONE-SHOT') && all.includes('30–50') && all.includes('Finale im Leuchtturm') && all.includes('ENDING:'));
+  const camp = base('dnd'); camp.settings.mode = 'campaign'; camp.chapter = { n: 2, start: 1, ending: 'Drachenhort', done: ['Die Mine'] }; camp.campaignEnding = 'Der Lich erwacht';
+  all = K.buildMessages(camp).map(x => x.content).join('\n');
+  assert.ok(all.includes('CAMPAIGN') && all.includes('chapter 2') && all.includes('Drachenhort') && all.includes('Der Lich erwacht') && all.includes('1. Die Mine') && all.includes('CHAPTER ENDING:'));
+  assert.equal(K.modeOf({ settings: {} }), 'oneshot');
+  const p = K.parse('Text.\n<engine>[{"cmd":"chapter_end","title":"Die Mine"},{"cmd":"story_end"}]</engine>');
+  assert.deepEqual(p.commands.map(x => x.cmd), ['chapter_end', 'story_end']);
+});
