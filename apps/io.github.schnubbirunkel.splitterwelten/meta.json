@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "New: choose one-shot or campaign when creating a game, switchable any time in the journal. One-shots are self-contained adventures with a fixed ending (about 30–50 turns, no hard cut); campaigns run in chapters towards a grand finale. The scene line shows chapter and turn.",
+  "release_note": "Completed stories are marked on the start page and can also be completed by hand in the journal. When creating a new story you can take a character from a completed story: with improved stats, equipment and experience, and the game master knows what they went through.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.23.0",
+  "version": "1.24.0",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62798853,
-    "arm64": 62444093
+    "amd64": 62801360,
+    "arm64": 62446595
   }
 }
