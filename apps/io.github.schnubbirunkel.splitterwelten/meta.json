@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "After rolling, the dice card stays open and the end of the text moves above it on its own. No more scrolling down to accept the result.",
+  "release_note": "The game master now plans a reachable ending from the start, no longer goes in circles, stops adding new NPCs to the same scene and lets failure have real consequences, up to serious wounds and death. On phones the view no longer jumps on new text or after proofreading.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.21.5",
+  "version": "1.22.0",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62793153,
-    "arm64": 62438389
+    "amd64": 62794976,
+    "arm64": 62440217
   }
 }
