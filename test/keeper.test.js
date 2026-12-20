@@ -80,3 +80,14 @@ test('Stilregeln, Wiederholungen und Lektorat', () => {
   const ok = 'Regen trommelt aufs Blechdach. Du wartest im Hauseingang. Gegenüber geht ein Licht an, dann noch eins. Ein Mann tritt ans Fenster und blickt genau zu dir herüber.';
   assert.equal(K.cleanProof(ok, long), ok);
 });
+
+test('Spielleitung: Ende planen, nicht im Kreis drehen, echte Konsequenzen', () => {
+  for (const system of ['coc', 'dg', 'dnd', 'dsa', 'br', 'cp']) {
+    const c = { system, settings: { narrLang: 'de' }, character: R.createCharacter(system, { name: 'X' }), scene: {}, clues: [], npcs: [], notes: [], secret: 's', chronicle: '', messages: [{ role: 'player', text: 'p' }] };
+    const m = K.buildMessages(c);
+    const all = m.map(x => x.content).join('\n');
+    assert.ok(all.includes('STORY, PACE AND CONSEQUENCES'), system);
+    assert.ok(all.includes('ENDING:') && all.includes('STORY PROGRESS'), system);
+  }
+  assert.ok(/yes-man/.test(K.storyRules()) && /three turns/.test(K.storyRules()));
+});

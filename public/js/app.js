@@ -1713,6 +1713,22 @@
   /* Weiches Scrollen per Skript – unabhängig davon, ob der Browser weiches Scrollen eingeschaltet hat */
   const reducedMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   function stopSmooth(el) { if (el && el._raf) { cancelAnimationFrame(el._raf); el._raf = 0; el._goal = null; } }
+  const coarse = () => window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  /** Handy-Tastatur geht zu (sichtbarer Bereich ändert sich): Seite zurück an den Anfang, Verlauf neu ausrichten */
+  if (window.visualViewport && !window._vvBound) {
+    window._vvBound = true;
+    let vvT = 0;
+    visualViewport.addEventListener('resize', () => {
+      clearTimeout(vvT);
+      vvT = setTimeout(() => {
+        if (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return; // Tastatur offen: nichts tun
+        if (window.scrollY) window.scrollTo(0, 0);
+        const el = $('#log'); if (!el || el._touch) return;
+        fitSpacer(el);
+        if (Date.now() - (S.sentAt || 0) < 8000 && logAnchor(el)) smoothTo(el, logTarget(el));
+      }, 120);
+    });
+  }
   function smoothTo(el, top, dur) {
     if (!el) return;
     top = Math.max(0, Math.min(el.scrollHeight - el.clientHeight, top));
@@ -1742,7 +1758,10 @@
       e.preventDefault();
       smoothTo(el, base + dy, 320);
     }, { passive: false });
-    el.addEventListener('touchstart', () => stopSmooth(el), { passive: true });
+    el.addEventListener('touchstart', () => { stopSmooth(el); el._touch = true; el._touchAt = Date.now(); }, { passive: true });
+    el.addEventListener('touchmove', () => { el._touchAt = Date.now(); }, { passive: true });
+    const up = () => { el._touch = false; el._touchAt = Date.now(); };
+    el.addEventListener('touchend', up, { passive: true }); el.addEventListener('touchcancel', up, { passive: true });
   }
   /** Ziel: ganz nach unten, aber nie über den Anfang der neuesten Erzählung hinaus (damit man sie von vorn liest) */
   /** Anfang der neuesten KI-Antwort nach der letzten eigenen Eingabe (auch wenn danach noch Würfel-/Systemzeilen folgen) */
@@ -1780,6 +1799,8 @@
     const el = $('#log'); if (!el) return;
     const target = logTarget(el);
     if (Math.abs(target - el.scrollTop) < 2) return; // Anfang der neuen Antwort steht schon oben: dort bleiben
+    // Handy: wer gerade mit dem Finger liest/scrollt (auch Nachschwung), wird nicht verschoben
+    if (soft && (el._touch || Date.now() - (el._touchAt || 0) < 1500)) return;
     if (soft && el.scrollHeight - el.scrollTop - el.clientHeight > LOG_NEAR && Date.now() - lastSmooth > 900) { showNewMsg(true); return; }
     // Läuft schon eine Bewegung zum selben Ziel: weiterlaufen lassen, nicht neu starten
     const now = Date.now();
@@ -1845,6 +1866,7 @@
     const inp = $('#input');
     const text = inp.value.trim();
     if (!text || S.busy) return;
+    if (coarse()) { inp.blur(); S.sentAt = Date.now(); }
     const ooc = oocText(text);
     if (ooc !== null) {
       if (S.remoteBusy) return toast(t('ooc.wait'), 'bad');
@@ -2515,7 +2537,7 @@
   function activeOverlay() {
     const pend = $('#pending'); const opt = $('#options');
     if (pend && !pend.hidden) return pend;
-    if (opt && !opt.hidden) return opt;
+    if (opt && !opt.hidden && !S.busy && !S.remoteBusy) return opt;
     return null;
   }
   function placePending(fromScroll) {
@@ -2540,7 +2562,7 @@
       // war schon offen (z. B. nach dem Würfeln: Ergebnis, nächste Probe, neue Zeile im Verlauf) → offen lassen
       // und das Textende sanft über die Karte holen, statt den Spieler selbst scrollen zu lassen
       S.pendSeen = key;
-      if (gap > 2 && gap < 600) smoothTo(log, log.scrollTop + gap + 2);
+      if (isPend && !S.busy && !S.proofing && key !== 'p:' && !log._touch && gap > 2 && gap < 600) smoothTo(log, log.scrollTop + gap + 2);
     } else if (gap <= (S.pendShown ? 24 : 6) || S.busy) S.pendSeen = key;
     else if (S.pendShown && !up) S.pendSeen = key; // nur beim Hochscrollen einklappen
     else if (S.pendSeen === key) S.pendSeen = '';

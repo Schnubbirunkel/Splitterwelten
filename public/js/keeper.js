@@ -337,6 +337,8 @@ Skills: ${skillNames(sys, lang)}.`;
     if (w) parts.push(w);
     if (c.world && Array.isArray(c.world.directives) && c.world.directives.length) parts.push('WORLD MASTER DIRECTIVES (bring these in over the next scenes where it fits):\n' + c.world.directives.map(x => '- ' + x).join('\n'));
     if (c.plan) parts.push('YOUR PLAN (from your last turn – continue, adapt or replace it):\n' + c.plan);
+    const turns = (c.messages || []).filter(m => m.role === 'gm').length;
+    parts.push(`STORY PROGRESS: game master turn ${turns + 1}.` + (turns >= 30 ? ' The story should be heading for its climax now – no new subplots.' : turns >= 20 ? ' Start building towards the climax.' : ''));
     return parts.join('\n\n');
   }
 
@@ -420,7 +422,7 @@ ${partyText(c)}
 
 Write all text in ${LANG_NAME[lang]}. Be concrete and consistent: proper names, places that can be visited, people with motives and secrets, factions with goals, a hidden truth that can be uncovered through clues, and a clock of what happens if nobody intervenes.
 JSON format:
-{"title":"<short evocative title>","secret":"<the hidden truth in 4–8 sentences: what is really going on, who is behind it and why, the threat, three core clues and where to find them, what happens over time>","pages":[ 12 to 20 page objects ]}
+{"title":"<short evocative title>","secret":"<the hidden truth in 4–8 sentences: what is really going on, who is behind it and why, the threat, three core clues and where to find them, what happens over time, and how the story can end (climax and possible outcomes)>","pages":[ 12 to 20 page objects ]}
 Page object: ${WIKI_PAGE_SCHEMA}
 Required pages: one "world" page (overview of setting and situation), 3–5 "place", 4–7 "person" (incl. antagonist), 1–3 "faction", 1–2 "secret" (the hidden truth, the antagonist's plan), 2–4 "thread" (open plot threads and hooks that lead the characters in), 1 "timeline" (what has happened and what will happen when, if nobody intervenes).` },
     ];
@@ -453,6 +455,7 @@ Tasks:
 1. Record new or changed facts from the latest events: new people, places, items, what the characters learned or did, changed relationships, deaths, resolved or new plot threads. Update existing pages instead of duplicating them (use the exact existing title). Keep each page complete – "body" replaces the old body, so include the old facts that are still true.
 2. Let the world move on off-screen where it makes sense (antagonists, factions, timers). Record it on the relevant pages / timeline (mark as secret if the characters cannot know it).
 3. Give the game master 1–3 short directives: what the world brings into play in the next scenes (consequences, NPC moves, a ticking clock) – consistent with the wiki.
+   Directives move the story towards its ending (see the secret and the game master's plan): escalate, pay off clues, bring the antagonist closer. Never suggest new people just to fill the current scene, and never delay an ending the players are about to reach. Let consequences stick – injuries, deaths and losses stay in the wiki.
 Write all text in ${LANG_NAME[lang]}. Only include pages that changed (0–6). Never invent facts that contradict the latest events – what was narrated is canon.
 JSON format:
 {"pages":[ page objects ],"remove":["<title of an obsolete page>"],"events":["<off-screen development>"],"directives":["<for the game master>"]}
@@ -496,6 +499,7 @@ Page object: ${WIKI_PAGE_SCHEMA}` },
 1. <next step: what happens next / how the world reacts to the likely player choices>
 2. <the step after that: where this leads, which clue, NPC or complication comes in>
 (optional 3.: longer arc)
+ENDING: <how this story ends: the climax and its possible outcomes – keep it, refine it, and steer towards it>
 </plan>
 - The plan is never shown to the players. Update it every turn: keep what still fits, adapt it to what the players actually did – never force it on them. Your previous plan is given in the state as YOUR PLAN.
 ${hasWiki ? `- A separate WORLD MASTER keeps the world wiki and lets the world move off-screen. Use the wiki as canon for names, places, people and secrets, and follow the WORLD MASTER DIRECTIVES where it fits the scene. You focus on the current scene and the next steps; the world master records what happens.` : ''}`;
@@ -532,7 +536,7 @@ ${schema}` },
 Player's wishes: ${idea ? idea : 'none – surprise me with something atmospheric and original.'}
 Respond in this exact structure:
 <title>short evocative title in ${LANG_NAME[lang]}</title>
-<secret>The hidden truth in 4–8 sentences (${LANG_NAME[lang]}): what is really going on, who is behind it and why, the threat, three core clues and where to find them, and what happens over time if the character does nothing.</secret>
+<secret>The hidden truth in 4–8 sentences (${LANG_NAME[lang]}): what is really going on, who is behind it and why, the threat, three core clues and where to find them, what happens over time if the character does nothing, and how the story can end (the climax and its possible outcomes).</secret>
 Then the opening scene (${LANG_NAME[lang]}): a strong hook with a concrete reason for the character to be involved, ending in an open situation.
 Then an <engine> block with at least a "scene" command (with "mood"), "npc" commands for introduced NPCs and an "options" command with 3 choices.`;
   }
@@ -627,7 +631,7 @@ ${transcript}
     const group = Object.keys(c.players || {}).length > 0;
     const gr = groupRules(c);
     if (gr) msgs[0].content += '\n\n' + gr;
-    msgs[0].content += '\n\n' + repetitionRules();
+    msgs[0].content += '\n\n' + storyRules() + '\n\n' + repetitionRules();
     if ((c.settings.narrLang || 'de') === 'de') msgs[0].content += '\n\n' + germanStyleRules(false);
     const hist = c.messages.filter(m => !m.summarized && (m.role === 'player' || m.role === 'gm' || m.role === 'engine'));
     const recent = hist.slice(-(opts.window || 30));
@@ -690,6 +694,17 @@ ${forEditor ? 'Typische Fehler, die du ersetzen musst' : 'Vermeide diese typisch
 ${DE_CALQUES.map(([a, b]) => `  ✗ ${a} → ✓ ${b}`).join('\n')}`;
   }
   /** Regeln gegen Wiederholungen (für alle Sprachen) */
+  /** Feste Spielleiter-Haltung für alle Kampagnen: Geschichte mit Ende, kein Kreisen, echte Konsequenzen */
+  function storyRules() {
+    return `STORY, PACE AND CONSEQUENCES (always – these override any urge to please)
+- Every story needs an ending. From the very first scene you know how it can end: the climax (the final confrontation or revelation) and its possible outcomes (victory, defeat, a bitter price). Keep the ending in your plan and steer every scene towards it. A typical story reaches its climax after roughly 20–40 turns.
+- The ending must be reachable. When the players find the decisive clue, reach the antagonist or achieve the goal, let it count – do not push the ending further away, do not invent last-minute twists, extra layers or "but then…" to delay it. Once the climax is resolved, narrate a short epilogue and clearly say that this story is over; no new hooks unless the players ask for a sequel via @dm.
+- Never go in circles. If a scene has gone on for three turns without real progress (new information, a changed situation, a decision with consequences), end it: reveal a clue, let the antagonist or the world act, or cut to the next scene. Do not stretch situations out.
+- Do not keep adding new NPCs to the same scene. Reuse the NPCs who are already there; introduce a new one only when the story truly needs a new function (at most one new named NPC per scene). Every NPC has a distinct role, voice and agenda, and no two NPCs give the same information or say the same thing. An NPC who has nothing new to say leaves or falls silent.
+- You are a fair but tough game master, not a yes-man. You decide what happens, like a real game master: the players' wishes or confident descriptions do not make an action succeed. Impossible or reckless actions fail or have a price; say no when something cannot work.
+- Consequences are real and stick. Failure, fumbles, bad decisions and ignored warnings lead to injuries, serious wounds, lost equipment, alerted enemies, missed chances, dead NPCs – and, when the rules and the situation call for it, the death of a player character. Never rescue characters with convenient coincidences, never soften a hit the dice or the fiction demand. Use the engine commands (attack, damage, sanity, stress …) so harm is applied by the rules. NPCs can be hurt and die permanently, including important ones.
+- Fairness: telegraph danger before it strikes, so players can make informed choices – then follow through.`;
+  }
   function repetitionRules() {
     return `NO REPETITION
 - Never reuse sentences, descriptions or dialogue lines from your earlier replies, not even slightly changed. NPCs do not repeat what they or others already said; if a point has been made, move the conversation forward.
@@ -781,7 +796,7 @@ Reply with the finished text only: no preface, no comments, no quotes or code fe
     return t;
   }
 
-  const api = { proofTask, cleanProof, repeatedSentences, dropRepeats, recentLines, germanStyleRules, pcNames, isPcName, systemPrompt, stateMessage, groupRules, oocTask, classTask, scenarioTask, openingTask, chronicleTask, parse, visible, buildMessages, stripThink, worldGenesisTask, worldUpdateTask, parseWorld, wikiContext, wikiSlug, WIKI_KINDS };
+  const api = { storyRules, proofTask, cleanProof, repeatedSentences, dropRepeats, recentLines, germanStyleRules, pcNames, isPcName, systemPrompt, stateMessage, groupRules, oocTask, classTask, scenarioTask, openingTask, chronicleTask, parse, visible, buildMessages, stripThink, worldGenesisTask, worldUpdateTask, parseWorld, wikiContext, wikiSlug, WIKI_KINDS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Keeper = api;
 })(typeof window !== 'undefined' ? window : globalThis);

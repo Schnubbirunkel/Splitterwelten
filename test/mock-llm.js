@@ -116,8 +116,11 @@ http.createServer((req, res) => {
   req.on('data', c => (b += c));
   req.on('end', async () => {
     const j = JSON.parse(b || '{}');
-    const text = reply(j.messages || [{ content: '' }]);
+    let text = reply(j.messages || [{ content: '' }]);
+    // MOCK_LONG: lange Antworten (länger als ein Handybildschirm) für Scrolltests
+    if (process.env.MOCK_LONG && j.stream) text = text.replace(/^([^<\n][^\n]{40,})$/m, m => Array.from({ length: 6 }, (_, i) => m + ' (' + (i + 1) + ')').join('\n\n'));
     if (!j.stream) {
+      if (process.env.MOCK_LONG) await new Promise(r => setTimeout(r, 1500));
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: text } }] }));
     }

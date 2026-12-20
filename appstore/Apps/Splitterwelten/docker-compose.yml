@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "After rolling, the dice card stays open and the end of the text moves above it on its own. No more scrolling down to accept the result."
-    de_DE: "Nach dem Würfeln bleibt die Würfelkarte offen, und das Textende rückt von selbst über die Karte. Man muss nicht mehr nachscrollen, um das Ergebnis zu übernehmen."
+    en_US: "The game master now plans a reachable ending from the start, no longer goes in circles, stops adding new NPCs to the same scene and lets failure have real consequences, up to serious wounds and death. On phones the view no longer jumps on new text or after proofreading."
+    de_DE: "Die Spielleitung plant jetzt von Anfang an ein erreichbares Ende, dreht sich nicht mehr im Kreis, erfindet keine immer neuen NPCs für dieselbe Szene und lässt Fehler echte Folgen haben, bis hin zu schweren Wunden und Tod. Auf dem Handy springt die Ansicht bei neuen Texten und nach dem Korrekturlesen nicht mehr."
