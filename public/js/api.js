@@ -109,6 +109,7 @@
     getCampaign: id => req('GET', '/api/campaigns/' + encodeURIComponent(id)),
     createCampaign: (title, system, data) => req('POST', '/api/campaigns', { title, system, data }),
     saveCampaign: (id, version, data, title, force) => req('PUT', '/api/campaigns/' + encodeURIComponent(id), { version, data, title, force }),
+    veterans: () => req('GET', '/api/veterans'),
     deleteCampaign: id => req('DELETE', '/api/campaigns/' + encodeURIComponent(id), {}),
     invite: (id, renew) => req('POST', '/api/campaigns/' + encodeURIComponent(id) + '/invite', { renew: !!renew }),
     stopInvite: id => req('DELETE', '/api/campaigns/' + encodeURIComponent(id) + '/invite', {}),

@@ -407,12 +407,34 @@ function campaignPeople(id) {
 }
 
 route('GET', '/api/campaigns', {}, (req, res, body, user) => {
-  const rows = db.prepare(`SELECT c.id, c.title, c.system, c.version, c.created_at, c.updated_at, length(c.data) size, c.user_id, u.username owner,
+  const rows = db.prepare(`SELECT c.id, c.title, c.system, c.version, c.created_at, c.updated_at, length(c.data) size, c.user_id, u.username owner, json_extract(c.data, '$.ended') ended, json_extract(c.data, '$.settings.mode') mode,
       (SELECT COUNT(*) FROM campaign_members m WHERE m.campaign_id = c.id) members
     FROM campaigns c JOIN users u ON u.id = c.user_id
     WHERE c.user_id = ? OR c.id IN (SELECT campaign_id FROM campaign_members WHERE user_id = ?)
     ORDER BY c.updated_at DESC`).all(user.id, user.id);
-  send(res, 200, { campaigns: rows.map(r => ({ id: r.id, title: r.title, system: r.system, version: r.version, createdAt: r.created_at, updatedAt: r.updated_at, size: r.size, shared: r.user_id !== user.id, owner: r.owner, members: r.members })) });
+  send(res, 200, { campaigns: rows.map(r => ({ id: r.id, title: r.title, system: r.system, version: r.version, createdAt: r.created_at, updatedAt: r.updated_at, size: r.size, shared: r.user_id !== user.id, owner: r.owner, members: r.members, ended: !!r.ended, mode: r.mode === 'campaign' ? 'campaign' : 'oneshot' })) });
+});
+
+/** Figuren aus abgeschlossenen Geschichten (eigene Figur des Nutzers), um sie in eine neue Geschichte mitzunehmen */
+route('GET', '/api/veterans', {}, (req, res, body, user) => {
+  const rows = db.prepare(`SELECT c.id, c.title, c.system, c.updated_at, c.user_id, c.data FROM campaigns c
+    WHERE (c.user_id = ? OR c.id IN (SELECT campaign_id FROM campaign_members WHERE user_id = ?)) AND json_extract(c.data, '$.ended')
+    ORDER BY c.updated_at DESC LIMIT 60`).all(user.id, user.id);
+  // schon in eine neue Geschichte mitgenommene Figuren nicht noch einmal anbieten
+  const taken = new Set(db.prepare(`SELECT json_extract(data, '$.vetFrom') v FROM campaigns WHERE user_id = ? AND json_extract(data, '$.vetFrom') IS NOT NULL`).all(user.id).map(x => x.v));
+  const out = [];
+  for (const r of rows) {
+    if (taken.has(r.id)) continue;
+    let d; try { d = JSON.parse(r.data); } catch (e) { continue; }
+    const ch = r.user_id === user.id ? d.character : d.players && d.players[String(user.id)] && d.players[String(user.id)].character;
+    if (!ch || !ch.name) continue;
+    const gms = (d.messages || []).filter(m => m.role === 'gm' && m.text);
+    const last = gms.length ? String(gms[gms.length - 1].text).slice(-900) : '';
+    out.push({ id: r.id, title: r.title, system: r.system, updatedAt: r.updated_at, character: ch,
+      story: { title: r.title, chronicle: String(d.chronicle || '').slice(0, 2500), ending: String(d.ending || (d.chapter && d.chapter.ending) || d.campaignEnding || '').slice(0, 600),
+        clues: (d.clues || []).slice(-12).map(x => String(x.text || '').slice(0, 200)), npcs: (d.npcs || []).slice(-12).map(n => n.name + (n.note ? ' (' + String(n.note).slice(0, 80) + ')' : '')), last } });
+  }
+  send(res, 200, { veterans: out });
 });
 
 route('POST', '/api/campaigns', {}, (req, res, body, user) => {

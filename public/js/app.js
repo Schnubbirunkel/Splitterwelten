@@ -359,11 +359,12 @@
     const sorted = list.slice().sort((a, b) => order(a.system) - order(b.system) || new Date(b.updatedAt) - new Date(a.updatedAt));
     const count = {}; sorted.forEach(c => (count[c.system] = (count[c.system] || 0) + 1));
     el.innerHTML = sorted.map((c, i) => `${i === 0 || sorted[i - 1].system !== c.system ? `<h3 class="clist-h ${esc(c.system)}"><span>${esc(Rules.system(c.system).name[lang()])}</span><small>${count[c.system]}</small></h3>` : ''}
-      <article class="case ${esc(c.system)}" style="--i:${Math.min(i, 24)};--k:${i % 5}">
+      <article class="case ${esc(c.system)} ${c.ended ? 'ended' : ''}" style="--i:${Math.min(i, 24)};--k:${i % 5}">
         <span class="case-world" aria-hidden="true">${Art.cardArt(c.system)}</span>
         <button class="case-open" data-open="${esc(c.id)}">
           <span class="case-sys">${esc(Rules.system(c.system).name[lang()])}</span>
           <span class="case-title">${esc(c.title)}</span>
+          ${c.ended ? `<span class="case-done">✓ ${esc(t('home.ended'))}</span>` : ''}
           <span class="case-date">${esc(new Date(c.updatedAt).toLocaleString(lang()))}</span>
           ${c.shared ? `<span class="case-meta">${esc(t('mp.by', { n: c.owner }))}</span>` : c.members ? `<span class="case-meta">${esc(t('mp.count', { n: c.members + 1 }))}</span>` : ''}
         </button>
@@ -447,6 +448,7 @@
     S.draft = { system: sys, mode: 'oneshot', era: 0, eraCustom: '', tone: 0, idea: '', narrLang: S.settings.ui.narrLang || 'de', name: '', occupation: Rules.system(sys).occupations[0].id, age: defaultAge(sys), bonds: ['', ''] };
     draftChar(S.draft, true);
     S.view = 'new'; render();
+    API.veterans().then(r => { S.veterans = r.veterans || []; if (S.view === 'new' && S.draft && !S.draft.join && S.veterans.some(v => v.system === S.draft.system)) { if (window._keepNew) window._keepNew(); renderNew(); } }).catch(() => { S.veterans = []; });
   }
 
   /** Charakter im Assistenten erzeugen. reroll: neue Grundwerte würfeln */
@@ -838,9 +840,10 @@
           <label>${esc(t('new.idea'))}<textarea id="idea" rows="3" maxlength="1500" placeholder="${esc(t('new.ideaPh.' + d.system))}">${esc(d.idea)}</textarea></label>
           <label class="inline">${esc(t('new.narr'))}<select id="narr"><option value="de" ${d.narrLang === 'de' ? 'selected' : ''}>Deutsch</option><option value="en" ${d.narrLang === 'en' ? 'selected' : ''}>English</option></select></label>
         </section>
-        <section class="step"><h2>${d.join ? '' : '<span class="num">3</span>'}${esc(t(heroLabel))}</h2>
+        <section class="step ${vetOf(d) ? 'vet-on' : ''}" id="heroStep"><h2>${d.join ? '' : '<span class="num">3</span>'}${esc(t(heroLabel))}</h2>
+          ${vetHtml(d)}
           <div class="grid3">
-            <label>${esc(t('new.name'))}<input id="cname" value="${esc(d.name)}" required maxlength="60" placeholder="${esc(t('new.namePh.' + d.system))}"></label>
+            <label>${esc(t('new.name'))}<input id="cname" value="${esc(d.name)}" ${vetOf(d) ? '' : 'required'} maxlength="60" placeholder="${esc(t('new.namePh.' + d.system))}"></label>
             <label>${esc(t(isF(d.system) ? 'new.occupation.' + d.system : 'new.occupation'))}<select id="occ">${sys.occupations.map(o => `<option value="${o.id}" ${o.id === d.occupation ? 'selected' : ''}>${esc(o[L])}</option>`).join('')}${ownClass ? `<option value="custom" ${d.occupation === 'custom' ? 'selected' : ''}>${esc(d.customOcc ? '★ ' + d.customOcc[L] : t('new.customClass'))}</option>` : ''}</select></label>
             <label>${esc(t('new.age'))}<input id="age" type="number" min="15" max="90" value="${d.age}"></label>
           </div>
@@ -873,7 +876,8 @@
       </form>
     </main>`;
     bindTopBar();
-    const keep = () => {
+    const keep = window._keepNew = () => {
+      if ($('#vetSel')) d.vet = $('#vetSel').value || '';
       d.era = $('#era').value === 'custom' ? 'custom' : +$('#era').value;
       d.eraCustom = $('#eraCustom').value; d.tone = +$('#tone').value; d.idea = $('#idea').value;
       d.narrLang = $('#narr').value; d.name = $('#cname').value; const mp = $('[name=newMode]:checked'); if (mp) d.mode = mp.value; d.age = +$('#age').value || defaultAge(d.system);
@@ -927,10 +931,12 @@
       bindCocCreate(d);
     }
     bindGen(d, keep);
+    if ($('#vetSel')) $('#vetSel').onchange = () => { keep(); renderNew(); };
     $('#cancelNew').onclick = showHome;
     if ($('#occGen')) $('#occGen').onclick = () => { keep(); generateClass(); };
     $('#newForm').onsubmit = e => {
       e.preventDefault(); keep();
+      if (vetOf(d)) { beginCampaign(); return; }
       if (d.occupation === 'custom' && !d.customOcc) { toast(t('new.classFirst'), 'bad'); return; }
       if (d.system === 'coc') {
         const chk = Rules.cocAllocCheck(Rules.cocOcc(d.occupation), d.character.stats, d.alloc);
@@ -967,7 +973,31 @@
     }
   }
 
+  /** Figur aus einer abgeschlossenen Geschichte (gleiches System) */
+  const vetOf = d => (d.vet && (S.veterans || []).find(v => v.id === d.vet && v.system === d.system)) || null;
+  function vetHtml(d) {
+    const list = (S.veterans || []).filter(v => v.system === d.system);
+    if (!list.length) return '';
+    const v = vetOf(d); const L = lang();
+    const occName = ch => { const o = Rules.occOf(ch); return o ? o[L] || '' : ''; };
+    const card = v ? `<div class="vet-card"><b>${esc(v.character.name)}</b>${occName(v.character) ? ` · ${esc(occName(v.character))}` : ''}
+      <p class="small">${esc(t('vet.from', { title: v.title }))}${(v.character.history || []).length ? ' · ' + esc(t('vet.more', { n: v.character.history.length })) : ''}</p>
+      <p class="muted small">${esc(t('vet.hint'))}</p></div>` : '';
+    return `<label class="vet-pick">${esc(t('vet.pick'))}<select id="vetSel"><option value="">${esc(t('vet.new'))}</option>${list.map(x => `<option value="${esc(x.id)}" ${v && v.id === x.id ? 'selected' : ''}>${esc(x.character.name)}${occName(x.character) ? ' – ' + esc(occName(x.character)) : ''} · ${esc(x.title)}</option>`).join('')}</select></label>${card}`;
+  }
+  /** Veteran übernehmen: Werte, Fertigkeiten, Ausrüstung und Erfahrung bleiben; Wunden sind verheilt; die Geschichte wird zur Erinnerung */
+  function vetChar(v) {
+    const ch = clone(v.character);
+    if (ch.hp && typeof ch.hp === 'object' && ch.hp.max) ch.hp.cur = ch.hp.max;
+    ['dying', 'unconscious', 'stable', 'deathSaves'].forEach(k => { if (k in ch) delete ch[k]; });
+    const st = v.story || {};
+    const parts = [st.chronicle || (st.last && (lang() === 'de' ? 'Zuletzt: ' : 'Last: ') + st.last), st.ending && (lang() === 'de' ? 'Finale: ' : 'Finale: ') + st.ending, st.clues && st.clues.length && (lang() === 'de' ? 'Erkenntnisse: ' : 'Learned: ') + st.clues.join('; '), st.npcs && st.npcs.length && (lang() === 'de' ? 'Bekannte: ' : 'Known people: ') + st.npcs.join('; ')].filter(Boolean);
+    const summary = (parts.join(' ') || st.last || '').slice(0, 1800);
+    ch.history = (Array.isArray(ch.history) ? ch.history : []).concat({ title: st.title || v.title, summary, at: Date.now() }).slice(-6);
+    return ch;
+  }
   function charFromDraft(d) {
+    const v = vetOf(d); if (v) return vetChar(v);
     const ch = isF(d.system) ? JSON.parse(JSON.stringify(d.character)) : Rules.createCharacter(d.system, { occupation: d.occupation, stats: d.character.stats, name: d.name.trim(), age: d.age, alloc: d.alloc, luck: d.character.luck, choice: d.dgChoice, picks: d.dgPicks });
     ch.name = d.name.trim(); ch.age = d.age;
     if (d.character.luck !== undefined) ch.luck = d.character.luck;
@@ -983,11 +1013,12 @@
     const era = d.era === 'custom' ? d.eraCustom.trim() : I18N.t(L, ERAS[d.system][d.era]);
     const tone = I18N.t(L, TONES[d.system][d.tone]);
     const c = {
-      v: 1, system: d.system, title: d.name ? `${d.name}` : 'Splitterwelten', createdAt: Date.now(),
+      v: 1, system: d.system, title: ch.name || d.name || 'Splitterwelten', createdAt: Date.now(),
       settings: { era, tone, idea: d.idea.trim(), narrLang: L, mode: d.mode === 'campaign' ? 'campaign' : 'oneshot' },
       character: ch, ownerId: S.user.id, ownerName: S.user.username, scene: { title: '', time: '' }, secret: '', notes: [], clues: [], npcs: [],
       chronicle: '', messages: [], pending: [], rollLog: [], started: false,
     };
+    if (vetOf(d)) c.vetFrom = vetOf(d).id;
     $('#beginBtn').disabled = true;
     try {
       const r = await API.createCampaign(c.title, c.system, c);
@@ -3368,6 +3399,7 @@
       <h3>${esc(t('mode.head'))}</h3>
       ${modePick(Keeper.modeOf(c), 'campMode', !isOwner())}
       <p class="muted small">${esc(t(isOwner() ? 'mode.switchHint' : 'mode.ownerOnly'))}</p>
+      ${isOwner() ? `<p class="row wrap"><button type="button" class="btn ghost small" id="endStory">${esc(t(c.ended ? 'end.reopen' : 'end.mark'))}</button><span class="muted small">${esc(t(c.ended ? 'end.reopenHint' : 'end.markHint'))}</span></p>` : ''}
       ${wikiHtml()}
       <h3>${esc(t('file.chronicle'))}</h3>
       <p class="chronicle">${c.chronicle ? esc(c.chronicle) : `<span class="muted small">${esc(t('file.noChronicle'))}</span>`}</p>
@@ -3385,6 +3417,12 @@
     if ($('#showSecret')) $('#showSecret').onclick = async () => { if (await confirmBox(t('file.revealQ'), t('file.revealGo'), true)) { S.showSecret = true; renderFile(el); } };
     if ($('#hideSecret')) $('#hideSecret').onclick = () => { S.showSecret = false; renderFile(el); };
     bindWiki(el);
+    if ($('#endStory', el)) $('#endStory', el).onclick = async () => {
+      const c = S.campaign;
+      if (!c.ended && !(await confirmBox(t('end.confirm'), t('end.mark')))) return;
+      c.ended = !c.ended; if (c.ended) pushMsg('mark', t('mode.storyDone'));
+      markDirty(); renderLog(); renderScene(); renderSide();
+    };
     if (isOwner()) bindModePick(el, 'campMode', m => { setMode(S.campaign, m); markDirty(); renderScene(); toast(t('mode.switched', { mode: t('mode.' + m) }), 'ok'); });
   }
 

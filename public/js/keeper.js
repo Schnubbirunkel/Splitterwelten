@@ -324,6 +324,10 @@ Skills: ${skillNames(sys, lang)}.`;
       parts.push(`[PC, played by ${c.ownerName || 'player 1'}] ` + Rules.summary(c.character, lang));
       others.forEach(p => parts.push(`[PC, played by ${p.name || 'another player'}] ` + Rules.summary(p.character, lang)));
     } else parts.push(Rules.summary(c.character, lang));
+    const pastOf = ch => (ch && Array.isArray(ch.history) ? ch.history : []);
+    const pasts = [c.character].concat(others.map(p => p.character)).filter(ch => pastOf(ch).length);
+    if (pasts.length) parts.push('CHARACTER HISTORY (stories these characters already lived through – they remember all of it, may meet people from it again and feel its consequences; weave it in where it fits, but this is a NEW story):\n' +
+      pasts.map(ch => pastOf(ch).slice(-4).map(h => `- ${ch.name}, "${h.title}": ${h.summary}`).join('\n')).join('\n'));
     if (c.scene && (c.scene.title || c.scene.time)) parts.push(`Scene: ${c.scene.title || ''}${c.scene.time ? ' – ' + c.scene.time : ''}`);
     if (c.system === 'dnd' && c.encounter && Array.isArray(c.encounter.foes)) parts.push(`CURRENT ENCOUNTER (${c.encounter.difficulty}, ${c.encounter.xp} XP): ` + c.encounter.foes.map(f => `${f.name} ${f.hp}/${f.max} HP, AC ${f.ac}, +${f.atk} to hit, ${f.dmg}${f.multi > 1 ? ' ×' + f.multi + ' attacks' : ''}${f.hp === 0 ? ' (down)' : ''}`).join(' | '));
     if (c.clues.length) parts.push('Clues found: ' + c.clues.map(x => x.text).join(' | '));
