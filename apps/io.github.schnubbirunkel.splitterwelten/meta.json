@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "The user list in the admin area now shows when someone was last active (with time) instead of only the first sign-in of a long session.",
+  "release_note": "The thinking default for everyone is now also shown to admins directly under Settings → AI, right below their own thinking setting. The admin user list shows when someone was last active.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.26.1",
+  "version": "1.26.2",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62804842,
-    "arm64": 62450079
+    "amd64": 62804992,
+    "arm64": 62450223
   }
 }
