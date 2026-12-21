@@ -3160,7 +3160,7 @@
         <div class="sheet-head">
           ${ed ? `<input class="name-edit" id="edName" value="${esc(ch.name)}">` : `<h2>${esc(ch.name || '—')}</h2>`}
           <p>${esc(occ ? occ[L] : ch.occupation)}, ${esc(ch.age)}</p>
-          <button class="btn ghost small" id="editBtn">${esc(ed ? t('sheet.done') : t('sheet.edit'))}</button>
+          <button type="button" class="icon-btn small sheet-edit ${ed ? 'on' : ''}" id="editBtn" title="${esc(ed ? t('sheet.done') : t('sheet.edit'))}" aria-label="${esc(ed ? t('sheet.done') : t('sheet.edit'))}">${ed ? '✓' : '✎'}</button>
         </div>
         ${bar(t('sheet.hp'), ch.hp.cur, ch.hp.max, 'hp')}
         ${bar(t('sheet.san'), ch.san.cur, ch.san.max, 'san', bpMark)}
@@ -3235,7 +3235,7 @@
         <div class="sheet-head">
           ${ed ? `<input class="name-edit" id="edName" value="${esc(ch.name)}">` : `<h2>${esc(ch.name || '—')}</h2>`}
           <p>${esc(occ ? occ[L] : ch.occupation)}${dsa || br || cp ? '' : `, ${esc(t('sheet.level'))} ${ch.level}`} · ${esc(ch.age)}</p>
-          <button class="btn ghost small" id="editBtn">${esc(ed ? t('sheet.done') : t('sheet.edit'))}</button>
+          <button type="button" class="icon-btn small sheet-edit ${ed ? 'on' : ''}" id="editBtn" title="${esc(ed ? t('sheet.done') : t('sheet.edit'))}" aria-label="${esc(ed ? t('sheet.done') : t('sheet.edit'))}">${ed ? '✓' : '✎'}</button>
         </div>
         ${cp ? '' : bar(br ? t('sheet.health') : dsa ? t('sheet.lep') : t('sheet.hp'), ch.hp.cur, ch.hp.max, 'hp')}
         ${ch.ap ? bar(t('sheet.' + ch.ap.kind), ch.ap.cur, ch.ap.max, 'mp') : ''}

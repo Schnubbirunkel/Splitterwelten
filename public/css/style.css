@@ -230,7 +230,10 @@ body[data-view=game] { overflow: hidden; }
 .sheet-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0 10px; margin-bottom: 14px; }
 .sheet-head h2 { font-family: var(--type); font-weight: 400; font-size: 24px; margin: 0; }
 .sheet-head p { grid-column: 1; color: var(--ink2); margin: 2px 0 0; font-size: 14px; }
-.sheet-head .btn { grid-column: 2; grid-row: 1 / span 2; }
+.sheet-head .btn, .sheet-head .sheet-edit { grid-column: 2; grid-row: 1 / span 2; }
+.sheet-head h2 { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+.sheet-head .sheet-edit { align-self: start; border: 1px solid var(--line); background: var(--bg2); font-size: 15px; }
+.sheet-head .sheet-edit.on { color: var(--accent); border-color: var(--accent); }
 .name-edit { font-family: var(--type); font-size: 18px; }
 .res-bar { margin-bottom: 10px; }
 .rb-head { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink2); margin-bottom: 4px; }
@@ -477,7 +480,7 @@ table.users td.actions { display: flex; gap: 6px; justify-content: flex-end; fle
 /* Charakterbild */
 .sheet-head.has-portrait { grid-template-columns: auto minmax(0, 1fr) auto; }
 .sheet-head.has-portrait > h2, .sheet-head.has-portrait > .name-edit, .sheet-head.has-portrait > p { grid-column: 2; }
-.sheet-head.has-portrait > .btn { grid-column: 3; }
+.sheet-head.has-portrait > .btn, .sheet-head.has-portrait > .sheet-edit { grid-column: 3; }
 .portrait { grid-column: 1; grid-row: 1 / span 2; position: relative; width: 84px; height: 84px; }
 .portrait .pt-img, .portrait .pt-add { display: grid; place-items: center; width: 100%; height: 100%; padding: 0; border: 2px solid var(--brass); border-radius: 12px; background: var(--bg3); color: var(--ink3); overflow: hidden; cursor: pointer; }
 .portrait .pt-add { border-style: dashed; border-color: var(--ink3); gap: 0; align-content: center; }

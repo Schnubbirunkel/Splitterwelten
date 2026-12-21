@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "The thinking default for everyone is now also shown to admins directly under Settings → AI, right below their own thinking setting. The admin user list shows when someone was last active."
-    de_DE: "Die Vorgabe fürs Nachdenken steht für Admins jetzt auch direkt unter Einstellungen → KI, gleich unter der eigenen Nachdenken-Einstellung. Die Nutzerliste im Admin-Bereich zeigt, wann jemand zuletzt aktiv war."
+    en_US: "Character sheet: the edit button is now a small pencil in the top right corner and no longer covers the name. Long names wrap cleanly in every rule system."
+    de_DE: "Charakterbogen: Der Bearbeiten-Knopf ist jetzt ein kleiner Stift oben rechts und verdeckt den Namen nicht mehr. Lange Namen brechen sauber um, in allen Regelwerken."
