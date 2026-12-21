@@ -96,11 +96,17 @@ function noteAttempt(key) { const l = attempts.get(key) || []; l.push(now()); at
 setInterval(() => { const t = now(); for (const [k, l] of attempts) if (!l.some(x => t - x < 3600e3)) attempts.delete(k); }, 600e3).unref();
 
 // ---------------------------------------------------------------- Sitzungen
+// Zuletzt aktiv: bei jeder angemeldeten Anfrage (höchstens einmal pro Minute) – Sitzungen laufen lange, die reine Anmeldezeit sagt wenig
+try { db.exec('ALTER TABLE users ADD COLUMN last_seen INTEGER'); } catch (e) { /* Spalte gibt es schon */ }
+const qSeen = db.prepare('UPDATE users SET last_seen = ? WHERE id = ?');
+const seenAt = new Map();
+function noteSeen(id) { const t = now(); if (t - (seenAt.get(id) || 0) < 60e3) return; seenAt.set(id, t); try { qSeen.run(t, id); } catch (e) { /* egal */ } }
 const qUserBySession = db.prepare(`SELECT u.id, u.username, u.is_admin, s.token_hash FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?`);
 function currentUser(req) {
   const tok = parseCookies(req)[COOKIE];
   if (!tok || tok.length < 20) return null;
   const row = qUserBySession.get(sha256(tok), now());
+  if (row) noteSeen(row.id);
   return row ? { id: row.id, username: row.username, isAdmin: !!row.is_admin, tokenHash: row.token_hash } : null;
 }
 function createSession(req, res, userId) {
@@ -670,7 +676,7 @@ route('POST', '/api/campaigns/:id/lock', {}, (req, res, body, user, p) => {
 route('GET', '/api/admin/users', { admin: true }, (req, res) => {
   const rows = db.prepare(`SELECT u.id, u.username, u.is_admin, u.created_at,
     (SELECT COUNT(*) FROM campaigns c WHERE c.user_id = u.id) campaigns,
-    (SELECT MAX(created_at) FROM sessions s WHERE s.user_id = u.id) last_login
+    COALESCE(u.last_seen, (SELECT MAX(created_at) FROM sessions s WHERE s.user_id = u.id)) last_login
     FROM users u ORDER BY u.created_at`).all();
   send(res, 200, { users: rows.map(r => ({ id: r.id, username: r.username, isAdmin: !!r.is_admin, createdAt: r.created_at, campaigns: r.campaigns, lastLogin: r.last_login })), registration: REGISTRATION });
 });

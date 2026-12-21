@@ -3716,7 +3716,7 @@
         <h3>${esc(t('admin.users'))} <span class="count">${users.length}</span></h3>
         <p class="muted small">${esc(t('admin.registration'))}: <b>${esc(registration)}</b> · ${esc(t('admin.regHint'))}</p>
         <table class="users stack"><thead><tr><th>${esc(t('auth.username'))}</th><th>${esc(t('admin.campaigns'))}</th><th>${esc(t('admin.lastLogin'))}</th><th></th></tr></thead><tbody>
-        ${users.map(u => `<tr><td>${esc(u.username)}${u.isAdmin ? ' <span class="chip">Admin</span>' : ''}</td><td>${u.campaigns}</td><td>${u.lastLogin ? esc(new Date(u.lastLogin).toLocaleDateString(lang())) : '—'}</td>
+        ${users.map(u => `<tr><td>${esc(u.username)}${u.isAdmin ? ' <span class="chip">Admin</span>' : ''}</td><td>${u.campaigns}</td><td>${u.lastLogin ? esc(new Date(u.lastLogin).toLocaleString(lang(), { dateStyle: 'short', timeStyle: 'short' })) : '—'}</td>
           <td class="actions">${u.id !== S.user.id ? `<button class="btn ghost small" data-reset="${u.id}">${esc(t('admin.resetPw'))}</button><button class="btn danger small" data-deluser="${u.id}" data-name="${esc(u.username)}">${esc(t('delete'))}</button>` : ''}</td></tr>`).join('')}
         </tbody></table>`;
       $('#sPreset').onchange = e => { if (e.target.value) $('#sBase').value = e.target.value; };

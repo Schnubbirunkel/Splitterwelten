@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "Wording and proofreading are now on by default for everyone, and thinking is set to default for everyone (once also for existing users). New in the admin area: a thinking default for everyone using the server AI."
-    de_DE: "Formulierung verbessern und Korrekturlesen sind jetzt für alle standardmäßig an, Nachdenken steht für alle auf Standard (einmalig auch für bestehende Nutzer). Neu im Admin-Bereich: Vorgabe fürs Nachdenken für alle, die die Server-KI nutzen."
+    en_US: "The user list in the admin area now shows when someone was last active (with time) instead of only the first sign-in of a long session."
+    de_DE: "Die Nutzerliste im Admin-Bereich zeigt jetzt, wann jemand zuletzt aktiv war (mit Uhrzeit), statt nur der ersten Anmeldung einer langen Sitzung."

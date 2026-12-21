@@ -122,7 +122,7 @@
 
     'admin.serverAi': 'KI des Servers', 'admin.serverAiHint': 'Diese Verbindung können alle Nutzer verwenden, die keine eigene KI eintragen. Lokale Adressen (Ollama, LM Studio) sind hier erlaubt.',
     'admin.shared': 'Für alle Nutzer freigeben', 'admin.fromEnv': 'Aktuell aus Umgebungsvariablen. Speichern hier überschreibt sie.',
-    'admin.users': 'Nutzer', 'admin.registration': 'Registrierung', 'admin.regHint': 'Steuerbar über REGISTRATION und INVITE_CODE.', 'admin.campaigns': 'Kampagnen', 'admin.lastLogin': 'Letzte Anmeldung',
+    'admin.users': 'Nutzer', 'admin.registration': 'Registrierung', 'admin.regHint': 'Steuerbar über REGISTRATION und INVITE_CODE.', 'admin.campaigns': 'Kampagnen', 'admin.lastLogin': 'Zuletzt aktiv',
     'admin.resetPw': 'Passwort zurücksetzen', 'admin.newPw': 'Neues Passwort (jetzt notieren und weitergeben):', 'admin.delUserQ': '{u} mit allen Kampagnen löschen?',
 
     'err.generic': 'Fehler: {code}', 'err.offline': 'Server nicht erreichbar.', 'err.unauthorized': 'Bitte erneut anmelden.', 'err.bad_credentials': 'Benutzername oder Passwort falsch.',
@@ -304,7 +304,7 @@
 
     'admin.serverAi': 'Server AI', 'admin.serverAiHint': 'Every user without their own AI can use this connection. Local addresses (Ollama, LM Studio) are allowed here.',
     'admin.shared': 'Share with all users', 'admin.fromEnv': 'Currently set by environment variables. Saving here overrides them.',
-    'admin.users': 'Users', 'admin.registration': 'Registration', 'admin.regHint': 'Controlled via REGISTRATION and INVITE_CODE.', 'admin.campaigns': 'Campaigns', 'admin.lastLogin': 'Last sign-in',
+    'admin.users': 'Users', 'admin.registration': 'Registration', 'admin.regHint': 'Controlled via REGISTRATION and INVITE_CODE.', 'admin.campaigns': 'Campaigns', 'admin.lastLogin': 'Last active',
     'admin.resetPw': 'Reset password', 'admin.newPw': 'New password (write it down and pass it on now):', 'admin.delUserQ': 'Delete {u} and all their campaigns?',
 
     'err.generic': 'Error: {code}', 'err.offline': 'Server unreachable.', 'err.unauthorized': 'Please sign in again.', 'err.bad_credentials': 'Wrong username or password.',
