@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "Wording and proofreading are now on by default for everyone, and thinking is set to default for everyone (once also for existing users). New in the admin area: a thinking default for everyone using the server AI.",
+  "release_note": "The user list in the admin area now shows when someone was last active (with time) instead of only the first sign-in of a long session.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.26.0",
+  "version": "1.26.1",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62804592,
-    "arm64": 62449828
+    "amd64": 62804842,
+    "arm64": 62450079
   }
 }
