@@ -813,6 +813,21 @@ Reply with the finished text only: no preface, no comments, no quotes or code fe
     user += (de ? 'ZU ÜBERARBEITENDER TEXT:\n' : 'TEXT TO EDIT:\n') + String(text);
     return [{ role: 'system', content: sys }, { role: 'user', content: user }];
   }
+  /** Korrekturlesen: nur Fehler beheben (Rechtschreibung, Grammatik, Zeichensetzung, offensichtliche Lehnübersetzungen), Stil und Inhalt bleiben */
+  function lightProofTask(text, lang) {
+    const de = lang !== 'en';
+    const sys = de ? `Du bist Korrektorin für deutschsprachige Rollenspiel-Erzählungen. Korrigiere im Text unten ausschließlich Fehler: Rechtschreibung, Grammatik, falsche Fälle und Artikel, Zeichensetzung, falsche Anführungszeichen und eindeutig wörtlich aus dem Englischen übersetzte Wendungen.
+- Stil, Wortwahl, Inhalt, Länge und Absätze bleiben, wie sie sind. Nichts umformulieren, was korrekt ist. Nichts hinzufügen, nichts weglassen.
+- Markdown (**fett**, *kursiv*) und @Namen bleiben erhalten.
+Gib den vollständigen Text bis zum letzten Satz zurück, nicht nur einen Teil.
+Antworte nur mit dem korrigierten Text – ohne Vorbemerkung, ohne Kommentar, ohne Anführungszeichen oder Codeblock drumherum.`
+      : `You are a proofreader for English tabletop role-playing narration. Fix only errors in the text below: spelling, grammar, punctuation and clearly wrong word choices.
+- Keep style, wording, content, length and paragraphs as they are. Do not rephrase anything that is correct. Add nothing, drop nothing.
+- Keep Markdown and any @Name mentions.
+Return the complete text up to its last sentence, not just part of it.
+Reply with the corrected text only: no preface, no comments, no quotes or code fences around it.`;
+    return [{ role: 'system', content: sys }, { role: 'user', content: (de ? 'ZU ÜBERARBEITENDER TEXT:\n' : 'TEXT TO EDIT:\n') + String(text) }];
+  }
   /** Antwort des Korrekturdurchgangs prüfen; bei Unsinn bleibt der Originaltext */
   function cleanProof(out, orig, repeats) {
     let t = stripThink(String(out || '')).trim();
@@ -831,7 +846,7 @@ Reply with the finished text only: no preface, no comments, no quotes or code fe
     return t;
   }
 
-  const api = { storyRules, progressState, modeOf, proofTask, cleanProof, repeatedSentences, dropRepeats, recentLines, germanStyleRules, pcNames, isPcName, systemPrompt, stateMessage, groupRules, oocTask, classTask, scenarioTask, openingTask, chronicleTask, parse, visible, buildMessages, stripThink, worldGenesisTask, worldUpdateTask, parseWorld, wikiContext, wikiSlug, WIKI_KINDS };
+  const api = { lightProofTask, storyRules, progressState, modeOf, proofTask, cleanProof, repeatedSentences, dropRepeats, recentLines, germanStyleRules, pcNames, isPcName, systemPrompt, stateMessage, groupRules, oocTask, classTask, scenarioTask, openingTask, chronicleTask, parse, visible, buildMessages, stripThink, worldGenesisTask, worldUpdateTask, parseWorld, wikiContext, wikiSlug, WIKI_KINDS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Keeper = api;
 })(typeof window !== 'undefined' ? window : globalThis);

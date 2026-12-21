@@ -7,6 +7,7 @@ function reply(messages) {
   const last = messages[messages.length - 1].content;
   const sys = messages[0].content;
   // Korrekturdurchgang: Text zurückgeben, mit erkennbarer Korrektur
+  if (/Korrektorin für deutschsprachige|proofreader for English tabletop/.test(sys)) return last.replace(/^[\s\S]*(ZU ÜBERARBEITENDER TEXT|TEXT TO EDIT):\n/, '') + (/(GEPRÜFT)/.test(last) ? '' : ' (GEPRÜFT)');
   if (/Lektorin für deutschsprachige|editor for English tabletop/.test(sys)) return last.replace(/^[\s\S]*(ZU ÜBERARBEITENDER TEXT|TEXT TO EDIT):\n/, "").replace(/\bdas Tür\b/g, 'die Tür').replace(/\.\s*$/, '.') + (/(KORRIGIERT)/.test(last) ? '' : ' (KORRIGIERT)');
   if (/WORLD GENESIS/.test(last)) return JSON.stringify({ title: 'Die Welt der Scherben', secret: 'Der Leuchtturmwärter Ansgar hütet einen Splitter, der Seelen frisst. Der Orden der Ebbe will ihn bei Neumond öffnen.', pages: [
     { title: 'Die Bucht von Grauwasser', kind: 'world', summary: 'Ein nebliges Fischernest am Rand der Welt.', body: 'Grauwasser lebt vom Fang und vom Schweigen. Seit Wochen verschwinden Fischer.', tags: ['Grauwasser'] },
@@ -117,6 +118,7 @@ http.createServer((req, res) => {
   req.on('data', c => (b += c));
   req.on('end', async () => {
     const j = JSON.parse(b || '{}');
+    if (process.env.MOCK_LOG) require('fs').appendFileSync(process.env.MOCK_LOG, (j.model || '-') + ' :: ' + String((j.messages || [{}])[0].content || '').slice(0, 50).replace(/\n/g, ' ') + '\n');
     let text = reply(j.messages || [{ content: '' }]);
     // MOCK_LONG: lange Antworten (länger als ein Handybildschirm) für Scrolltests
     if (process.env.MOCK_LONG && j.stream) text = text.replace(/^([^<\n][^\n]{40,})$/m, m => Array.from({ length: 6 }, (_, i) => m + ' (' + (i + 1) + ')').join('\n\n'));

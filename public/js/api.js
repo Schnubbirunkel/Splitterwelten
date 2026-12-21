@@ -32,6 +32,7 @@
     if (opts.presence_penalty !== undefined) body.presence_penalty = opts.presence_penalty;
     if (opts.frequency_penalty !== undefined) body.frequency_penalty = opts.frequency_penalty;
     if (opts.campaignId) body.campaignId = opts.campaignId;
+    if (opts.role) body.role = opts.role;
     let r;
     try {
       r = await fetch('/api/llm/chat', {

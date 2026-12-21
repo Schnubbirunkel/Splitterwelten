@@ -121,6 +121,13 @@ function setServerSetting(key, val) {
   db.prepare('INSERT INTO server_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, JSON.stringify(val));
 }
 
+/** KI-Rollen: Logik (Spielleitung, Regeln), Geschichte (Welt, Handlung, Chronik), Formulierung (Text neu schreiben), Korrekturlesen */
+const LLM_ROLES = ['logic', 'story', 'wording', 'proof'];
+function cleanRoles(r) {
+  const o = {};
+  if (r && typeof r === 'object') for (const k of LLM_ROLES) if (typeof r[k] === 'string' && r[k].trim()) o[k] = r[k].trim().slice(0, 200);
+  return o;
+}
 /** Serverweite Standard-KI: in der Oberfläche gesetzt (Admin) oder über Umgebungsvariablen */
 function serverLlm() {
   const s = serverSetting('llm') || {};
@@ -131,6 +138,7 @@ function serverLlm() {
     baseUrl,
     apiKey,
     model: s.model || process.env.LLM_MODEL || '',
+    roles: Object.assign(cleanRoles({ logic: process.env.LLM_MODEL_LOGIC, story: process.env.LLM_MODEL_STORY, wording: process.env.LLM_MODEL_WORDING, proof: process.env.LLM_MODEL_PROOF }), cleanRoles(s.roles)),
     extraHeaders: s.extraHeaders || {},
     shared: s.shared !== undefined ? !!s.shared : process.env.LLM_SHARED !== 'false',
     hasKey: !!apiKey,
@@ -138,8 +146,8 @@ function serverLlm() {
 }
 
 const DEFAULT_SETTINGS = {
-  llm: { mode: 'server', baseUrl: '', model: '', temperature: 0.85, maxTokens: 1200, reasoning: '', stream: true, extraHeaders: {} },
-  ui: { lang: 'de', narrLang: 'de', autoRoll: false, dice3d: true, proofread: false, fontSize: 17 },
+  llm: { mode: 'server', baseUrl: '', model: '', roles: {}, temperature: 0.85, maxTokens: 1200, reasoning: '', stream: true, extraHeaders: {} },
+  ui: { lang: 'de', narrLang: 'de', autoRoll: false, dice3d: true, proofread: false, fontSize: 17 },  // wording: Formulierungs-Durchgang (fehlt = wie früher proofread)
 };
 function userSettings(userId) {
   const r = db.prepare('SELECT settings, api_key_enc FROM users WHERE id = ?').get(userId);
@@ -152,14 +160,16 @@ function userSettings(userId) {
 }
 
 /** Welche KI-Verbindung gilt für diesen Nutzer? */
-function effectiveLlm(user) {
+function effectiveLlm(user, role) {
   const s = userSettings(user.id);
   const srv = serverLlm();
+  const mine = (s.llm.roles || {})[role] || '';
   if (s.llm.mode === 'own') {
-    return { source: 'own', baseUrl: s.llm.baseUrl, apiKey: D.decrypt(SECRET, s._keyEnc) || '', model: s.llm.model, extraHeaders: s.llm.extraHeaders || {}, settings: s.llm };
+    return { source: 'own', baseUrl: s.llm.baseUrl, apiKey: D.decrypt(SECRET, s._keyEnc) || '', model: mine || s.llm.model, extraHeaders: s.llm.extraHeaders || {}, settings: s.llm };
   }
   if (!srv.baseUrl || (!srv.shared && !user.isAdmin)) return { source: 'none', settings: s.llm };
-  return { source: 'server', baseUrl: srv.baseUrl, apiKey: srv.apiKey, model: s.llm.model || srv.model, extraHeaders: srv.extraHeaders, settings: s.llm, trusted: true };
+  // eigene Rollenwahl > Server-Vorgabe für die Rolle > eigenes Hauptmodell > Server-Hauptmodell
+  return { source: 'server', baseUrl: srv.baseUrl, apiKey: srv.apiKey, model: mine || srv.roles[role] || s.llm.model || srv.model, extraHeaders: srv.extraHeaders, settings: s.llm, trusted: true };
 }
 
 // ---------------------------------------------------------------- SSRF-Schutz für eigene KI-Adressen
@@ -295,7 +305,7 @@ route('GET', '/api/auth/me', { auth: false }, (req, res) => {
   const srv = serverLlm();
   send(res, 200, {
     user: { id: u.id, username: u.username, isAdmin: u.isAdmin },
-    serverLlm: { available: !!srv.baseUrl && (srv.shared || u.isAdmin), model: srv.model },
+    serverLlm: { available: !!srv.baseUrl && (srv.shared || u.isAdmin), model: srv.model, roles: srv.roles },
   });
 });
 
@@ -326,7 +336,7 @@ route('GET', '/api/settings', {}, (req, res, body, user) => {
   const out = { llm: Object.assign({}, s.llm, { hasKey: !!s._keyEnc }), ui: s.ui };
   if (user.isAdmin) {
     const ss = serverSetting('llm') || {};
-    out.server = { baseUrl: srv.baseUrl, model: srv.model, hasKey: srv.hasKey, shared: srv.shared, extraHeaders: srv.extraHeaders, fromEnv: !ss.baseUrl && !!process.env.LLM_BASE_URL };
+    out.server = { baseUrl: srv.baseUrl, model: srv.model, roles: cleanRoles((serverSetting('llm') || {}).roles), envRoles: cleanRoles({ logic: process.env.LLM_MODEL_LOGIC, story: process.env.LLM_MODEL_STORY, wording: process.env.LLM_MODEL_WORDING, proof: process.env.LLM_MODEL_PROOF }), hasKey: srv.hasKey, shared: srv.shared, extraHeaders: srv.extraHeaders, fromEnv: !ss.baseUrl && !!process.env.LLM_BASE_URL };
   }
   const snd = serverSetting('sound') || {};
   out.sound = { youtube: !!(snd.youtubeKeyEnc || process.env.YOUTUBE_API_KEY) };
@@ -339,6 +349,7 @@ function cleanLlm(inp, base) {
   if (inp.mode === 'own' || inp.mode === 'server') o.mode = inp.mode;
   if (typeof inp.baseUrl === 'string') o.baseUrl = inp.baseUrl.trim().slice(0, 300);
   if (typeof inp.model === 'string') o.model = inp.model.trim().slice(0, 200);
+  if (inp.roles !== undefined) o.roles = cleanRoles(inp.roles);
   if (inp.temperature !== undefined) o.temperature = Math.max(0, Math.min(2, +inp.temperature || 0));
   if (inp.maxTokens !== undefined) o.maxTokens = Math.max(100, Math.min(16000, inp.maxTokens | 0));
   if (inp.stream !== undefined) o.stream = !!inp.stream;
@@ -360,6 +371,7 @@ route('PUT', '/api/settings', {}, (req, res, body, user) => {
     if (body.ui.autoRoll !== undefined) ui.autoRoll = !!body.ui.autoRoll;
     if (body.ui.dice3d !== undefined) ui.dice3d = !!body.ui.dice3d;
     if (body.ui.proofread !== undefined) ui.proofread = !!body.ui.proofread;
+    if (body.ui.wording !== undefined) ui.wording = !!body.ui.wording;
     if (body.ui.fontSize !== undefined) ui.fontSize = Math.max(13, Math.min(24, body.ui.fontSize | 0));
   }
   db.prepare('UPDATE users SET settings = ? WHERE id = ?').run(JSON.stringify({ llm, ui }), user.id);
@@ -372,6 +384,7 @@ route('PUT', '/api/settings', {}, (req, res, body, user) => {
     const n = Object.assign({}, cur);
     if (typeof body.server.baseUrl === 'string') n.baseUrl = body.server.baseUrl.trim().slice(0, 300);
     if (typeof body.server.model === 'string') n.model = body.server.model.trim().slice(0, 200);
+    if (body.server.roles !== undefined) n.roles = cleanRoles(body.server.roles);
     if (body.server.shared !== undefined) n.shared = !!body.server.shared;
     if (body.server.extraHeaders && typeof body.server.extraHeaders === 'object') n.extraHeaders = cleanLlm({ extraHeaders: body.server.extraHeaders }, {}).extraHeaders;
     if (typeof body.server.apiKey === 'string' && body.server.apiKey.trim()) n.apiKeyEnc = D.encrypt(SECRET, body.server.apiKey.trim());
@@ -682,7 +695,7 @@ route('POST', '/api/llm/chat', {}, async (req, res, body, user) => {
     const o = db.prepare('SELECT u.id, u.username, u.is_admin FROM campaigns c JOIN users u ON u.id = c.user_id WHERE c.id = ?').get(String(body.campaignId));
     if (o) llmUser = { id: o.id, username: o.username, isAdmin: !!o.is_admin };
   }
-  const cfg = effectiveLlm(llmUser);
+  const cfg = effectiveLlm(llmUser, LLM_ROLES.includes(body.role) ? body.role : '');
   if (cfg.source === 'none' || !cfg.baseUrl) return fail(res, 400, 'no_llm');
   if (!cfg.model) return fail(res, 400, 'no_model');
   const bad = await checkTarget(cfg.baseUrl, llmUser, cfg.trusted);

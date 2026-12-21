@@ -1,6 +1,9 @@
-# 1.24.0
+# 1.25.0
 
-- Abgeschlossene Geschichten tragen auf der Startseite das Abzeichen „Abgeschlossen“.
-- Im Journal kann die Kampagnenleitung eine Geschichte auch von Hand abschließen (oder wieder öffnen), falls die Spielleitung das Ende nicht selbst markiert hat.
-- Veteranen: Beim Erstellen einer neuen Geschichte im selben Regelsystem kannst du unter „Figur“ eine Figur aus einer abgeschlossenen Geschichte wählen. Werte, Fertigkeiten, Ausrüstung und Erfahrung bleiben, Wunden sind verheilt. Die Spielleitung bekommt die bisherigen Erlebnisse (Chronik, Erkenntnisse, bekannte Personen, Finale) als Vorgeschichte und kann darauf zurückgreifen.
-- Eine Figur, die schon in eine neue Geschichte mitgenommen wurde, wird nicht doppelt angeboten.
+- **KI-Rollen:** Unter Einstellungen → KI → „Modelle für die einzelnen Aufgaben“ kannst du für jede Aufgabe ein eigenes Modell wählen (leer = Hauptmodell):
+  - *Logik / Spielleitung:* führt das Spiel – Regeln, Proben, Kämpfe, Konsequenzen, Optionen.
+  - *Geschichte:* erfindet Abenteuer und Welt, plant Handlung und Ende (Weltenlenker) und schreibt die Chronik.
+  - *Formulierung:* schreibt jede Antwort in schöne, natürliche Sprache um.
+  - *Korrekturlesen:* prüft am Ende nur noch auf Fehler.
+- **Server-Vorgabe:** Im Admin-Bereich lassen sich dieselben vier Rollen für alle festlegen, die die Server-KI nutzen; jeder kann sie in den eigenen Einstellungen überschreiben.
+- **Zwei Schalter statt einem:** „Formulierung verbessern lassen“ (das bisherige Korrekturlesen, freies Umschreiben) und neu „Korrekturlesen lassen“ (nur Rechtschreibung, Grammatik, Zeichensetzung). Wer bisher Korrekturlesen an hatte, hat jetzt die Formulierung an.

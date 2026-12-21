@@ -955,7 +955,7 @@
     if (desc.length < 5) { toast(t('new.classNeedDesc'), 'bad'); return; }
     const btn = $('#occGen'); btn.disabled = true; $('#occStatus').textContent = t('new.classBusy');
     try {
-      const out = await API.chat(Keeper.classTask(d.system, desc, d.narrLang), { stream: false, temperature: 0.6, max_tokens: 1800, campaignId: d.join ? S.campaignId : undefined });
+      const out = await API.chat(Keeper.classTask(d.system, desc, d.narrLang), { role: 'logic', stream: false, temperature: 0.6, max_tokens: 1800, campaignId: d.join ? S.campaignId : undefined });
       const txt = Keeper.stripThink(out);
       const a = txt.indexOf('{'), b = txt.lastIndexOf('}');
       if (a < 0 || b <= a) throw new Error('class_parse');
@@ -1488,7 +1488,7 @@
     const quiet = Date.now() < (S.quietUntil || 0);
     html += msgs.slice(start).map(m => { const h = msgHtml(m); const fresh = !S.seen.has(m.id) && !(quiet && m.role === 'gm'); S.seen.add(m.id); return fresh ? h.replace('class="msg ', 'class="msg fresh ') : h; }).join('');
     if (S.busy && S.oocStream) html += `<div class="msg ooc from-gm streaming"><div class="ooc-box" id="streamMsg">${S.streamText ? md(S.streamText) : `<p class="typing"><span></span><span></span><span></span></p>`}</div></div>`;
-    else if (S.busy && S.proofing) html += `<div class="msg gm streaming proofing" id="streamMsg">${md(S.streamText)}<p class="proof-note"><span class="typing"><span></span><span></span><span></span></span><em>${esc(t('game.proofing'))}</em></p></div>`;
+    else if (S.busy && S.proofing) html += `<div class="msg gm streaming proofing" id="streamMsg">${md(S.streamText)}<p class="proof-note"><span class="typing"><span></span><span></span><span></span></span><em>${esc(t(S.proofing === 'proof' ? 'game.proofing' : 'game.wording'))}</em></p></div>`;
     else if (S.busy) html += `<div class="msg gm streaming" id="streamMsg">${S.streamText ? md(S.streamText) : `<p class="typing ${S.busyNote ? 'thinking' : ''}"><span></span><span></span><span></span>${S.busyNote ? `<em>${esc(S.busyNote)}</em>` : ''}</p>`}</div>`;
     else if (S.holdText) html += `<div class="msg gm" id="streamMsg">${md(S.holdText)}</div>`; // fertig gestreamt, wird gleich als Nachricht übernommen
     else if (S.remoteBusy) html += `<div class="msg gm streaming" id="remoteMsg">${S.remoteText ? md(S.remoteText) : `<p class="typing"><span></span><span></span><span></span></p>`}</div>`;
@@ -1892,14 +1892,14 @@
     const made = worldOn() && !(S.wiki || []).length ? await worldGenesis() : (S.wiki || []).length > 0;
     if (made === null) return;
     const messages = Keeper.buildMessages(c, { extra: made ? Keeper.openingTask(c) : Keeper.scenarioTask(c), window: 0, wiki: S.wiki });
-    const raw = await streamGM(messages);
+    const raw = await streamGM(messages, 'story');
     if (raw === null) return;
     const p = Keeper.parse(raw);
     if (p.title && !made) c.title = p.title.slice(0, 120);
     if (p.secret && !made) c.secret = p.secret;
     if (p.plan) { c.plan = p.plan; keepEnding(c, p.plan); }
     c.started = true;
-    if (p.narration && proofOn()) p.narration = await proofread(p.narration);
+    if (p.narration && (wordingOn() || proofOn())) p.narration = await proofread(p.narration);
     settleGm();
     pushMsg('gm', p.narration || raw, { raw: p.narration + (p.commands.length ? '\n<engine>' + JSON.stringify(p.commands) + '</engine>' : '') });
     applyCommands(p.commands);
@@ -1960,23 +1960,43 @@
 
   /** Korrekturdurchgang (Einstellung): Erzählung vor der Anzeige in der Erzählsprache glätten.
    *  In Gruppen gilt die Einstellung der Kampagnenleitung (wird in der Kampagne gespeichert). */
+  /** Formulierung (freies Umschreiben) und Korrekturlesen (nur Fehler) – in Gruppen gilt die Einstellung der Leitung */
+  function passFlags() {
+    const ui = S.settings.ui || {};
+    // ältere Einstellungen kannten nur "Korrekturlesen" (das war das freie Umschreiben)
+    return ui.wording === undefined ? { wording: !!ui.proofread, proof: false } : { wording: !!ui.wording, proof: !!ui.proofread };
+  }
+  function wordingOn() {
+    const c = S.campaign; if (!c) return false;
+    c.settings = c.settings || {};
+    if (!MP() || isOwner()) c.settings.wording = passFlags().wording;
+    return c.settings.wording === undefined ? !!c.settings.proofread : !!c.settings.wording;
+  }
   function proofOn() {
     const c = S.campaign; if (!c) return false;
     c.settings = c.settings || {};
-    if (!MP() || isOwner()) c.settings.proofread = !!S.settings.ui.proofread;
-    return !!c.settings.proofread;
+    if (!MP() || isOwner()) { c.settings.proofread = passFlags().proof; c.settings.wording = passFlags().wording; }
+    return c.settings.wording === undefined ? false : !!c.settings.proofread;
   }
-  async function proofread(text, ctx) {
-    S.busy = true; S.proofing = true; S.streamText = S.holdText || text; S.holdText = ''; S.abort = new AbortController();
+  /** Ein Nachbearbeitungs-Durchgang über die fertige Erzählung (Text bleibt sichtbar, Hinweis darunter) */
+  async function textPass(text, kind, ctx) {
+    S.busy = true; S.proofing = kind; S.streamText = S.holdText || text; S.holdText = ''; S.abort = new AbortController();
     renderLog(); updateComposer();
     try {
       // reichlich Platz: Modelle mit Nachdenken verbrauchen sonst das Limit und der Text endet mittendrin
       const meta = {};
-      const out = await API.chat(Keeper.proofTask(text, narrLang(), ctx), { stream: false, temperature: 0.2, max_tokens: Math.min(8000, Math.ceil(text.length * 0.8) + 1500), campaignId: S.campaignId, signal: S.abort.signal, meta });
+      const task = kind === 'proof' ? Keeper.lightProofTask(text, narrLang()) : Keeper.proofTask(text, narrLang(), ctx);
+      const out = await API.chat(task, { role: kind, stream: false, temperature: kind === 'proof' ? 0.1 : 0.3, max_tokens: Math.min(8000, Math.ceil(text.length * 0.8) + 1500), campaignId: S.campaignId, signal: S.abort.signal, meta });
       if (meta.finish === 'length') return text; // abgeschnitten: lieber das Original
-      return Keeper.cleanProof(out, text, ctx && ctx.repeats);
+      return Keeper.cleanProof(out, text, kind === 'proof' ? [] : ctx && ctx.repeats);
     } catch (e) { return text; }
     finally { S.busy = false; S.proofing = false; S.holdText = S.streamText; S.streamText = ''; S.abort = null; }
+  }
+  async function proofread(text, ctx) {
+    let out = text;
+    if (wordingOn()) out = await textPass(out, 'wording', ctx || {});
+    if (proofOn()) { S.holdText = out; out = await textPass(out, 'proof'); }
+    return out;
   }
   /** Das Ende der Geschichte aus dem Plan übernehmen: einmal festgelegt, bleibt es (Details verfeinern ja, wegschieben nein) */
   function keepEnding(c, plan) {
@@ -2010,7 +2030,8 @@
   async function polishNarration(narration) {
     const prev = S.campaign.messages.filter(m => m.role === 'gm' && m.text).slice(-6).map(m => m.text);
     const repeats = Keeper.repeatedSentences(narration, prev);
-    if (proofOn()) return proofread(narration, { prev: prev[prev.length - 1] || '', repeats });
+    if (wordingOn()) return proofread(narration, { prev: prev[prev.length - 1] || '', repeats });
+    if (proofOn()) return proofread(repeats.length ? Keeper.dropRepeats(narration, prev) : narration);
     return repeats.length ? Keeper.dropRepeats(narration, prev) : narration;
   }
   /** Fertige Antwort übernehmen: ohne Einblend-Animation, an derselben Stelle wie der Live-Text */
@@ -2056,7 +2077,7 @@
     try {
       let w = null;
       for (let i = 0; i < 2 && !w; i++) {
-        const out = await API.chat(Keeper.worldGenesisTask(c), { stream: false, temperature: 0.8, max_tokens: 6000, campaignId: id });
+        const out = await API.chat(Keeper.worldGenesisTask(c), { role: 'story', stream: false, temperature: 0.8, max_tokens: 6000, campaignId: id });
         w = Keeper.parseWorld(out);
         if (w && w.pages.length < 3) w = null;
       }
@@ -2083,7 +2104,7 @@
     worldRunning = true; S.worldBusy = true; refreshWikiBadge();
     try {
       const pages = S.wiki || [];
-      const out = await API.chat(Keeper.worldUpdateTask(c, pages, { bootstrap: !pages.length }), { stream: false, temperature: 0.5, max_tokens: 3500, campaignId: id });
+      const out = await API.chat(Keeper.worldUpdateTask(c, pages, { bootstrap: !pages.length }), { role: 'story', stream: false, temperature: 0.5, max_tokens: 3500, campaignId: id });
       const w = Keeper.parseWorld(out);
       if (!w || id !== S.campaignId || S.campaign !== c) return;
       // bestehende Seiten unter ihrem bisherigen Kennzeichen fortschreiben
@@ -2124,7 +2145,7 @@
     if (done || Date.now() - liveT > 700) go(); else liveTimer = setTimeout(go, 700);
   }
 
-  async function streamGM(messages) {
+  async function streamGM(messages, role) {
     S.busy = true; S.streamText = ''; S.holdText = ''; S.abort = new AbortController(); S.remoteBusy = false;
     renderLog(); updateComposer();
     liveSend('', false);
@@ -2132,7 +2153,7 @@
     let frame = 0;
     try {
       raw = await API.chat(messages, {
-        signal: S.abort.signal, campaignId: S.campaignId, presence_penalty: 0.4, frequency_penalty: 0.2,
+        signal: S.abort.signal, campaignId: S.campaignId, role: role || 'logic', presence_penalty: 0.4, frequency_penalty: 0.2,
         onDelta: full => {
           raw = full;
           liveSend(raw, false);
@@ -3483,7 +3504,7 @@
     const transcript = chunk.map(m => (m.role === 'player' ? 'PLAYER: ' : m.role === 'engine' ? 'ENGINE: ' : 'GM: ') + m.text).join('\n');
     try {
       const msgs = [{ role: 'system', content: 'You write concise, accurate chronicles of tabletop roleplaying sessions.' }, { role: 'user', content: Keeper.chronicleTask(c, transcript) }];
-      const out = await API.chat(msgs, { stream: false, temperature: 0.3, max_tokens: 700, campaignId: S.campaignId });
+      const out = await API.chat(msgs, { role: 'story', stream: false, temperature: 0.3, max_tokens: 700, campaignId: S.campaignId });
       const txt = Keeper.stripThink(out).trim();
       if (txt && S.campaign === c) {
         c.chronicle = txt.slice(0, 4000);
@@ -3531,6 +3552,10 @@
           </div>
           <label>${esc(t('set.model'))}<div class="row"><input id="model" value="${esc(L.model)}" list="modelList" placeholder="${esc(!own && S.serverLlm ? S.serverLlm.model || '' : 'gpt-4o, gemini-2.5-flash, …')}" autocapitalize="none" spellcheck="false"><button type="button" class="btn ghost small" id="loadModels">${esc(t('set.loadModels'))}</button></div><datalist id="modelList"></datalist></label>
           <p class="muted small" id="modelHint">${esc(!own ? t('set.modelServerHint') : '')}</p>
+          <details class="roles-box" ${Object.keys(L.roles || {}).length ? 'open' : ''}><summary>${esc(t('roles.head'))}</summary>
+            <p class="muted small">${esc(t('roles.lead'))}</p>
+            ${rolesFields('r', L.roles || {}, role => (own ? L.model : ((S.serverLlm && S.serverLlm.roles || {})[role] || L.model || (S.serverLlm && S.serverLlm.model) || '')), 'modelList')}
+          </details>
           <div class="grid3">
             <label>${esc(t('set.temp'))}<input id="temp" type="number" min="0" max="2" step="0.05" value="${L.temperature}"></label>
             <label>${esc(t('set.maxTokens'))}<input id="maxTok" type="number" min="100" max="16000" step="50" value="${L.maxTokens}"></label>
@@ -3551,7 +3576,9 @@
           <label>${esc(t('set.fontSize'))} <input id="fontSize" type="range" min="14" max="22" value="${s.ui.fontSize || 17}"></label>
           <label class="check"><input type="checkbox" id="autoRoll" ${s.ui.autoRoll ? 'checked' : ''}> ${esc(t('set.autoRoll'))}</label>
           <label class="check"><input type="checkbox" id="dice3d" ${s.ui.dice3d !== false ? 'checked' : ''}> ${esc(t('set.dice3d'))}</label>
-          <label class="check"><input type="checkbox" id="proofread" ${s.ui.proofread ? 'checked' : ''}> ${esc(t('set.proofread'))}</label>
+          <label class="check"><input type="checkbox" id="wording" ${passFlags().wording ? 'checked' : ''}> ${esc(t('set.wording'))}</label>
+          <p class="hint">${esc(t('set.wordingHint'))}</p>
+          <label class="check"><input type="checkbox" id="proofread" ${passFlags().proof ? 'checked' : ''}> ${esc(t('set.proofread'))}</label>
           <p class="hint">${esc(t('set.proofreadHint'))}</p>
           <div class="row end"><button class="btn primary">${esc(t('save'))}</button></div>
         </form>
@@ -3598,7 +3625,7 @@
       return {
         mode: $('input[name=mode]:checked', m).value,
         baseUrl: $('#baseUrl', m).value.trim(), apiKey: $('#apiKey', m).value, clearKey: $('#clearKey', m) ? $('#clearKey', m).checked : false,
-        extraHeaders: headers, model: $('#model', m).value.trim(),
+        extraHeaders: headers, model: $('#model', m).value.trim(), roles: rolesValue('r', m),
         temperature: +$('#temp', m).value, maxTokens: +$('#maxTok', m).value, stream: $('#stream', m).checked, reasoning: $('#reasoning', m).value,
       };
     };
@@ -3624,7 +3651,7 @@
     };
     $('#uiForm', m).onsubmit = async e => {
       e.preventDefault();
-      const ui = { lang: $('#uiLang', m).value, narrLang: $('#narrLang', m).value, fontSize: +$('#fontSize', m).value, autoRoll: $('#autoRoll', m).checked, dice3d: $('#dice3d', m).checked, proofread: $('#proofread', m).checked };
+      const ui = { lang: $('#uiLang', m).value, narrLang: $('#narrLang', m).value, fontSize: +$('#fontSize', m).value, autoRoll: $('#autoRoll', m).checked, dice3d: $('#dice3d', m).checked, proofread: $('#proofread', m).checked, wording: $('#wording', m).checked };
       try {
         await API.saveSettings({ ui });
         Object.assign(S.settings.ui, ui);
@@ -3647,6 +3674,15 @@
     };
   }
 
+  /** Eingabefelder für die Modelle der vier KI-Rollen (leer = Hauptmodell) */
+  const ROLE_IDS = ['logic', 'story', 'wording', 'proof'];
+  function rolesFields(prefix, vals, ph, list) {
+    return '<div class="roles-grid">' + ROLE_IDS.map(r => `<label><span class="role-name">${esc(t('roles.' + r))}</span><small class="muted">${esc(t('roles.' + r + 'Desc'))}</small>
+      <input id="${prefix}Role-${r}" value="${esc(vals[r] || '')}" list="${list}" placeholder="${esc(ph(r) || t('roles.main'))}" autocapitalize="none" spellcheck="false"></label>`).join('') + '</div>';
+  }
+  function rolesValue(prefix, root) {
+    const o = {}; ROLE_IDS.forEach(r => { const el = $(`#${prefix}Role-${r}`, root); if (el && el.value.trim()) o[r] = el.value.trim(); }); return o;
+  }
   async function renderAdmin() {
     const box = $('#adminBox'); if (!box) return;
     try {
@@ -3659,7 +3695,11 @@
           <label>${esc(t('set.preset'))}<select id="sPreset"><option value="">${esc(t('set.choose'))}</option>${PRESETS.map(p => `<option value="${p[2]}">${esc(p[1])}</option>`).join('')}</select></label>
           <label>${esc(t('set.baseUrl'))}<input id="sBase" value="${esc(srv.baseUrl || '')}" autocapitalize="none" spellcheck="false"></label>
           <label>${esc(t('set.apiKey'))}<input id="sKey" type="password" autocomplete="off" placeholder="${esc(srv.hasKey ? t('set.keySaved') : t('set.keyNone'))}"></label>
-          <label>${esc(t('set.model'))}<input id="sModel" value="${esc(srv.model || '')}" autocapitalize="none" spellcheck="false"></label>
+          <label>${esc(t('set.model'))}<input id="sModel" value="${esc(srv.model || '')}" list="sModelList" autocapitalize="none" spellcheck="false"></label><datalist id="sModelList"></datalist>
+          <details class="roles-box" ${Object.keys(srv.roles || {}).length ? 'open' : ''}><summary>${esc(t('roles.head'))}</summary>
+            <p class="muted small">${esc(t('roles.leadServer'))}</p>
+            ${rolesFields('s', srv.roles || {}, role => (srv.envRoles || {})[role] || srv.model || '', 'sModelList')}
+          </details>
           <label class="check"><input type="checkbox" id="sShared" ${srv.shared ? 'checked' : ''}> ${esc(t('admin.shared'))}</label>
           ${srv.fromEnv ? `<p class="muted small">${esc(t('admin.fromEnv'))}</p>` : ''}
           <div class="row end"><button class="btn primary">${esc(t('save'))}</button></div>
@@ -3678,6 +3718,7 @@
           <td class="actions">${u.id !== S.user.id ? `<button class="btn ghost small" data-reset="${u.id}">${esc(t('admin.resetPw'))}</button><button class="btn danger small" data-deluser="${u.id}" data-name="${esc(u.username)}">${esc(t('delete'))}</button>` : ''}</td></tr>`).join('')}
         </tbody></table>`;
       $('#sPreset').onchange = e => { if (e.target.value) $('#sBase').value = e.target.value; };
+      if (S.settings.llm.mode !== 'own') API.models().then(r => { const dl = $('#sModelList'); if (dl) dl.innerHTML = (r.models || []).map(x => `<option value="${esc(x)}">`).join(''); }).catch(() => {});
       $('#sndKeyForm').onsubmit = async e => {
         e.preventDefault();
         try {
@@ -3689,7 +3730,7 @@
       $('#srvForm').onsubmit = async e => {
         e.preventDefault();
         try {
-          await API.saveSettings({ server: { baseUrl: $('#sBase').value.trim(), apiKey: $('#sKey').value, model: $('#sModel').value.trim(), shared: $('#sShared').checked } });
+          await API.saveSettings({ server: { baseUrl: $('#sBase').value.trim(), apiKey: $('#sKey').value, model: $('#sModel').value.trim(), roles: rolesValue('s', box), shared: $('#sShared').checked } });
           const me = await API.me(); S.serverLlm = me.serverLlm;
           toast(t('saved')); renderAdmin();
         } catch (err) { toast(errText(err), 'bad'); }

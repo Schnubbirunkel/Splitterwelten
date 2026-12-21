@@ -288,6 +288,10 @@ body[data-view=game] { overflow: hidden; }
 @media (max-width: 600px) { .radio-row { grid-template-columns: minmax(0, 1fr); } }
 .radio { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; margin: 0; color: var(--ink); }
 .radio.on { border-color: var(--accent); }
+.roles-box { margin: 4px 0 14px; } .roles-box summary { cursor: pointer; color: var(--ink2); font-size: 14px; margin-bottom: 6px; }
+.roles-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.roles-grid label { display: grid; gap: 3px; } .roles-grid .role-name { font-weight: 600; font-size: 14px; } .roles-grid small { line-height: 1.3; }
+@media (max-width: 600px) { .roles-grid { grid-template-columns: minmax(0, 1fr); } }
 .vet-pick { display: block; margin-bottom: 10px; }
 .vet-card { border: 1px solid var(--accent); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; background: rgba(0, 0, 0, .15); }
 .vet-card p { margin: 4px 0 0; }
