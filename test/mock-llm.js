@@ -118,7 +118,7 @@ http.createServer((req, res) => {
   req.on('data', c => (b += c));
   req.on('end', async () => {
     const j = JSON.parse(b || '{}');
-    if (process.env.MOCK_LOG) require('fs').appendFileSync(process.env.MOCK_LOG, (j.model || '-') + ' :: ' + String((j.messages || [{}])[0].content || '').slice(0, 50).replace(/\n/g, ' ') + '\n');
+    if (process.env.MOCK_LOG) require('fs').appendFileSync(process.env.MOCK_LOG, (j.model || '-') + ' [' + (j.reasoning_effort || '') + '] :: ' + String((j.messages || [{}])[0].content || '').slice(0, 50).replace(/\n/g, ' ') + '\n');
     let text = reply(j.messages || [{ content: '' }]);
     // MOCK_LONG: lange Antworten (länger als ein Handybildschirm) für Scrolltests
     if (process.env.MOCK_LONG && j.stream) text = text.replace(/^([^<\n][^\n]{40,})$/m, m => Array.from({ length: 6 }, (_, i) => m + ' (' + (i + 1) + ')').join('\n\n'));

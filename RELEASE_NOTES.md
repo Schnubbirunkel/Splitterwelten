@@ -1,9 +1,6 @@
-# 1.25.0
+# 1.26.0
 
-- **KI-Rollen:** Unter Einstellungen → KI → „Modelle für die einzelnen Aufgaben“ kannst du für jede Aufgabe ein eigenes Modell wählen (leer = Hauptmodell):
-  - *Logik / Spielleitung:* führt das Spiel – Regeln, Proben, Kämpfe, Konsequenzen, Optionen.
-  - *Geschichte:* erfindet Abenteuer und Welt, plant Handlung und Ende (Weltenlenker) und schreibt die Chronik.
-  - *Formulierung:* schreibt jede Antwort in schöne, natürliche Sprache um.
-  - *Korrekturlesen:* prüft am Ende nur noch auf Fehler.
-- **Server-Vorgabe:** Im Admin-Bereich lassen sich dieselben vier Rollen für alle festlegen, die die Server-KI nutzen; jeder kann sie in den eigenen Einstellungen überschreiben.
-- **Zwei Schalter statt einem:** „Formulierung verbessern lassen“ (das bisherige Korrekturlesen, freies Umschreiben) und neu „Korrekturlesen lassen“ (nur Rechtschreibung, Grammatik, Zeichensetzung). Wer bisher Korrekturlesen an hatte, hat jetzt die Formulierung an.
+- „Formulierung verbessern lassen“ und „Korrekturlesen lassen“ sind jetzt für alle standardmäßig an.
+- „Nachdenken“ steht für alle auf „Standard“. „Standard“ heißt jetzt: Vorgabe des Servers übernehmen.
+- Bestehende Nutzer wurden beim Update einmalig auf diese Werte umgestellt; danach kann jeder sie für sich wieder ändern.
+- Neu im Admin-Bereich unter Server-KI: „Nachdenken – Vorgabe für alle“. Gilt für alle, die die Server-KI nutzen und bei sich „Standard“ eingestellt haben.

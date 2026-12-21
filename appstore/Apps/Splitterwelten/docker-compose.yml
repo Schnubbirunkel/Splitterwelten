@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "Four AI roles with their own model: logic/game master, story (world, plot, chronicle), wording and proofreading. Choose them in your own settings and as server defaults in the admin area. Wording (rewrite) and proofreading (errors only) are now two separate switches."
-    de_DE: "Vier KI-Rollen mit eigenem Modell: Logik/Spielleitung, Geschichte (Welt, Handlung, Chronik), Formulierung und Korrekturlesen. Wählbar in den eigenen Einstellungen und als Server-Vorgabe im Admin-Bereich. Formulierung (umschreiben) und Korrekturlesen (nur Fehler) sind jetzt zwei getrennte Schalter."
+    en_US: "Wording and proofreading are now on by default for everyone, and thinking is set to default for everyone (once also for existing users). New in the admin area: a thinking default for everyone using the server AI."
+    de_DE: "Formulierung verbessern und Korrekturlesen sind jetzt für alle standardmäßig an, Nachdenken steht für alle auf Standard (einmalig auch für bestehende Nutzer). Neu im Admin-Bereich: Vorgabe fürs Nachdenken für alle, die die Server-KI nutzen."

@@ -3696,6 +3696,8 @@
           <label>${esc(t('set.baseUrl'))}<input id="sBase" value="${esc(srv.baseUrl || '')}" autocapitalize="none" spellcheck="false"></label>
           <label>${esc(t('set.apiKey'))}<input id="sKey" type="password" autocomplete="off" placeholder="${esc(srv.hasKey ? t('set.keySaved') : t('set.keyNone'))}"></label>
           <label>${esc(t('set.model'))}<input id="sModel" value="${esc(srv.model || '')}" list="sModelList" autocapitalize="none" spellcheck="false"></label><datalist id="sModelList"></datalist>
+          <label>${esc(t('admin.reasoning'))}<select id="sReasoning">${['', 'none', 'low', 'medium', 'high'].map(v => `<option value="${v}" ${(srv.reasoning || '') === v ? 'selected' : ''}>${esc(t('set.reasoning.' + (v || 'model')))}</option>`).join('')}</select></label>
+          <p class="muted small">${esc(t('admin.reasoningHint'))}</p>
           <details class="roles-box" ${Object.keys(srv.roles || {}).length ? 'open' : ''}><summary>${esc(t('roles.head'))}</summary>
             <p class="muted small">${esc(t('roles.leadServer'))}</p>
             ${rolesFields('s', srv.roles || {}, role => (srv.envRoles || {})[role] || srv.model || '', 'sModelList')}
@@ -3730,7 +3732,7 @@
       $('#srvForm').onsubmit = async e => {
         e.preventDefault();
         try {
-          await API.saveSettings({ server: { baseUrl: $('#sBase').value.trim(), apiKey: $('#sKey').value, model: $('#sModel').value.trim(), roles: rolesValue('s', box), shared: $('#sShared').checked } });
+          await API.saveSettings({ server: { baseUrl: $('#sBase').value.trim(), apiKey: $('#sKey').value, model: $('#sModel').value.trim(), roles: rolesValue('s', box), reasoning: $('#sReasoning').value, shared: $('#sShared').checked } });
           const me = await API.me(); S.serverLlm = me.serverLlm;
           toast(t('saved')); renderAdmin();
         } catch (err) { toast(errText(err), 'bad'); }
