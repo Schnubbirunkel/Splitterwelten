@@ -1,3 +1,4 @@
-# 1.26.1
+# 1.26.2
 
-- Nutzerliste im Admin-Bereich: Die Spalte heißt jetzt „Zuletzt aktiv“ und wird bei jeder Nutzung aktualisiert (mit Uhrzeit). Vorher stand dort nur der Beginn der Sitzung, und weil man lange angemeldet bleibt, änderte sich der Wert kaum.
+- Admins finden „Nachdenken – Vorgabe für alle“ jetzt auch direkt unter Einstellungen → KI, gleich unter der eigenen Einstellung „Nachdenken“ (zusätzlich zum Admin-Bereich).
+- Nutzerliste im Admin-Bereich: Die Spalte heißt jetzt „Zuletzt aktiv“ und wird bei jeder Nutzung aktualisiert (mit Uhrzeit).

@@ -3563,6 +3563,8 @@
           </div>
           <label>${esc(t('set.reasoning'))}<select id="reasoning">${['', 'none', 'low', 'medium', 'high'].map(v => `<option value="${v}" ${(L.reasoning || '') === v ? 'selected' : ''}>${esc(t('set.reasoning.' + (v || 'default')))}</option>`).join('')}</select></label>
           <p class="muted small">${esc(t('set.reasoningHint'))}</p>
+          ${S.user.isAdmin ? `<div class="srv-reason"><label>${esc(t('admin.reasoning'))} ${esc(t('admin.onlyAdmin'))}<select id="srvReasoning">${['', 'none', 'low', 'medium', 'high'].map(v => `<option value="${v}" ${((S.serverLlm && S.serverLlm.reasoning) || '') === v ? 'selected' : ''}>${esc(t('set.reasoning.' + (v || 'model')))}</option>`).join('')}</select></label>
+          <p class="muted small">${esc(t('admin.reasoningHint'))}</p></div>` : ''}
           <p class="hint">${esc(t('set.keyInfo'))}</p>
           <div class="row end"><button class="btn primary">${esc(t('save'))}</button></div>
         </form>
@@ -3644,8 +3646,9 @@
     $('#aiForm', m).onsubmit = async e => {
       e.preventDefault();
       try {
-        await API.saveSettings({ llm: collectAi() });
+        await API.saveSettings(Object.assign({ llm: collectAi() }, $('#srvReasoning', m) ? { server: { reasoning: $('#srvReasoning', m).value } } : {}));
         S.settings = await API.getSettings();
+        if (S.user.isAdmin) { const me = await API.me(); S.serverLlm = me.serverLlm; }
         toast(t('saved')); closeModal(); if (S.view === 'home') showHome();
       } catch (err) { toast(errText(err), 'bad'); }
     };
