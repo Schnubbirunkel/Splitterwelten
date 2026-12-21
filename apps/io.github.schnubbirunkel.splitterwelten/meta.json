@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "Four AI roles with their own model: logic/game master, story (world, plot, chronicle), wording and proofreading. Choose them in your own settings and as server defaults in the admin area. Wording (rewrite) and proofreading (errors only) are now two separate switches.",
+  "release_note": "Wording and proofreading are now on by default for everyone, and thinking is set to default for everyone (once also for existing users). New in the admin area: a thinking default for everyone using the server AI.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.25.0",
+  "version": "1.26.0",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62804060,
-    "arm64": 62449296
+    "amd64": 62804592,
+    "arm64": 62449828
   }
 }
