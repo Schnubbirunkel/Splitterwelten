@@ -57,7 +57,8 @@ function parseCookies(req) {
   const out = {};
   for (const part of (req.headers.cookie || '').split(';')) {
     const i = part.indexOf('='); if (i < 0) continue;
-    out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    const v = part.slice(i + 1).trim();
+    try { out[part.slice(0, i).trim()] = decodeURIComponent(v); } catch (e) { out[part.slice(0, i).trim()] = v; } // fremde Cookies dürfen kaputt sein
   }
   return out;
 }
@@ -297,7 +298,7 @@ route('POST', '/api/auth/register', { auth: false }, async (req, res, body) => {
       const code = String(body.invite || '');
       // Ein gültiger Einladungslink zu einer Kampagne reicht ebenfalls zum Registrieren
       const campaignInvite = code.length >= 12 && !!db.prepare('SELECT 1 FROM campaign_invites WHERE token = ?').get(code);
-      const ok = campaignInvite || (INVITE_CODE && code.length === INVITE_CODE.length && crypto.timingSafeEqual(Buffer.from(code), Buffer.from(INVITE_CODE)));
+      const ok = campaignInvite || (INVITE_CODE && crypto.timingSafeEqual(Buffer.from(sha256(code)), Buffer.from(sha256(INVITE_CODE))));
       if (!ok) { noteAttempt('reg:' + ip); return fail(res, 403, 'bad_invite'); }
     }
   }
@@ -363,7 +364,9 @@ route('DELETE', '/api/auth/account', {}, (req, res, body, user) => {
   if (!D.verifyPassword(String(body.password || ''), row.pw_hash)) return fail(res, 401, 'bad_credentials');
   if (user.isAdmin && db.prepare('SELECT COUNT(*) n FROM users WHERE is_admin = 1').get().n <= 1 &&
       db.prepare('SELECT COUNT(*) n FROM users').get().n > 1) return fail(res, 400, 'last_admin');
+  const tell = beforeUserDelete(user.id);
   db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
+  tell();
   res.setHeader('Set-Cookie', sessionCookie(req, '', 0));
   send(res, 200, { ok: true });
 });
@@ -481,7 +484,7 @@ route('GET', '/api/veterans', {}, (req, res, body, user) => {
     if (taken.has(r.id)) continue;
     let d; try { d = JSON.parse(r.data); } catch (e) { continue; }
     const ch = r.user_id === user.id ? d.character : d.players && d.players[String(user.id)] && d.players[String(user.id)].character;
-    if (!ch || !ch.name) continue;
+    if (!ch || !ch.name || (ch.conditions || []).includes('dead')) continue; // Tote kommen nicht wieder
     const gms = (d.messages || []).filter(m => m.role === 'gm' && m.text);
     const last = gms.length ? String(gms[gms.length - 1].text).slice(-900) : '';
     out.push({ id: r.id, title: r.title, system: r.system, updatedAt: r.updated_at, character: ch,
@@ -530,6 +533,7 @@ route('DELETE', '/api/campaigns/:id', {}, (req, res, body, user, p) => {
   if (role === 'member') {
     // Mitspieler verlassen die Kampagne nur, sie wird nicht gelöscht
     db.prepare('DELETE FROM campaign_members WHERE campaign_id = ? AND user_id = ?').run(p.id, user.id);
+    dropStreams(p.id, user.id);
     broadcast(p.id, 'members', campaignPeople(p.id));
     return send(res, 200, { ok: true, left: true });
   }
@@ -557,6 +561,7 @@ route('DELETE', '/api/campaigns/:id/invite', {}, (req, res, body, user, p) => {
 route('DELETE', '/api/campaigns/:id/members/:uid', {}, (req, res, body, user, p) => {
   if (campaignAccess(p.id, user) !== 'owner') return fail(res, 403, 'forbidden');
   db.prepare('DELETE FROM campaign_members WHERE campaign_id = ? AND user_id = ?').run(p.id, +p.uid);
+  dropStreams(p.id, +p.uid, 'removed');
   broadcast(p.id, 'members', campaignPeople(p.id));
   send(res, 200, { ok: true });
 });
@@ -587,7 +592,22 @@ function online(id) { return [...new Set([...(streams.get(id) || [])].map(s => s
 function broadcast(id, event, data, exceptUser) {
   const set = streams.get(id); if (!set) return;
   const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-  for (const s of set) if (s.userId !== exceptUser) { try { s.res.write(msg); } catch (e) { /* geschlossen */ } }
+  for (const s of set) if (s.userId !== exceptUser && !s.res.writableEnded) { try { s.res.write(msg); } catch (e) { /* geschlossen */ } }
+}
+/** Live-Verbindungen eines Nutzers beenden, der nicht mehr zur Kampagne gehört */
+function dropStreams(id, userId, event) {
+  const set = streams.get(id);
+  for (const s of [...(set || [])]) if (s.userId === userId) { set.delete(s); try { if (event) s.res.write(`event: ${event}\ndata: {}\n\n`); s.res.end(); } catch (e) { /* geschlossen */ } }
+  const l = turnLocks.get(id); if (l && l.userId === userId) turnLocks.delete(id);
+}
+/** Vor dem Löschen eines Kontos: Mitspieler informieren, danach (Rückgabe) die Gruppen aktualisieren */
+function beforeUserDelete(userId) {
+  const own = db.prepare('SELECT id FROM campaigns WHERE user_id = ?').all(userId).map(r => r.id);
+  const joined = db.prepare('SELECT campaign_id id FROM campaign_members WHERE user_id = ?').all(userId).map(r => r.id);
+  return () => {
+    own.forEach(id => broadcast(id, 'deleted', {}));
+    joined.forEach(id => { dropStreams(id, userId, 'removed'); broadcast(id, 'members', campaignPeople(id)); });
+  };
 }
 route('GET', '/api/campaigns/:id/events', {}, (req, res, body, user, p) => {
   if (!campaignAccess(p.id, user)) return fail(res, 404, 'not_found');
@@ -627,7 +647,8 @@ route('POST', '/api/campaigns/:id/chat', {}, (req, res, body, user, p) => {
   recent.push(now()); chatRate.set(user.id, recent);
   const name = String(body.name || user.username).slice(0, 60);
   const r = db.prepare('INSERT INTO campaign_chat (campaign_id, user_id, name, text, created_at) VALUES (?, ?, ?, ?, ?)').run(p.id, user.id, name, text, now());
-  db.prepare('DELETE FROM campaign_chat WHERE campaign_id = ? AND id <= ?').run(p.id, Number(r.lastInsertRowid) - 500);
+  // je Kampagne die letzten 500 Nachrichten behalten (die ids zählen über alle Kampagnen hinweg)
+  db.prepare('DELETE FROM campaign_chat WHERE campaign_id = ? AND id <= (SELECT id FROM campaign_chat WHERE campaign_id = ? ORDER BY id DESC LIMIT 1 OFFSET 500)').run(p.id, p.id);
   const msg = { id: Number(r.lastInsertRowid), by: user.id, name, text, t: now() };
   broadcast(p.id, 'chat', msg);
   send(res, 200, { message: msg });
@@ -684,10 +705,13 @@ const turnLocks = new Map(); // campaignId -> { userId, until }
 route('POST', '/api/campaigns/:id/lock', {}, (req, res, body, user, p) => {
   if (!campaignAccess(p.id, user)) return fail(res, 404, 'not_found');
   const l = turnLocks.get(p.id);
-  const free = !l || l.until < now() || l.userId === user.id;
-  if (body.release) { if (l && l.userId === user.id) turnLocks.delete(p.id); return send(res, 200, { ok: true }); }
+  // Derselbe Nutzer kann mit zwei Geräten/Tabs offen sein: die Sperre gehört dem Gerät
+  const dev = String(body.device || '').slice(0, 40);
+  const mine = !!l && l.userId === user.id && l.dev === dev;
+  const free = !l || l.until < now() || mine;
+  if (body.release) { if (mine) turnLocks.delete(p.id); return send(res, 200, { ok: true }); }
   if (!free) return send(res, 200, { ok: false, by: l.userId });
-  turnLocks.set(p.id, { userId: user.id, until: now() + 4 * 60e3 });
+  turnLocks.set(p.id, { userId: user.id, dev, until: now() + 4 * 60e3 });
   send(res, 200, { ok: true });
 });
 
@@ -702,7 +726,9 @@ route('GET', '/api/admin/users', { admin: true }, (req, res) => {
 
 route('DELETE', '/api/admin/users/:id', { admin: true }, (req, res, body, user, p) => {
   if (+p.id === user.id) return fail(res, 400, 'cannot_delete_self');
+  const tell = beforeUserDelete(+p.id);
   db.prepare('DELETE FROM users WHERE id = ?').run(+p.id);
+  tell();
   send(res, 200, { ok: true });
 });
 
@@ -894,7 +920,15 @@ function serveStatic(req, res, pathname) {
 }
 
 // ---------------------------------------------------------------- Server
-const server = http.createServer(async (req, res) => {
+const server = http.createServer((req, res) => {
+  // Fehlerhafte Anfragen (kaputte Adressen, z. B. von Bots) dürfen nie den ganzen Server beenden
+  handle(req, res).catch(e => {
+    const bad = e instanceof URIError || e.code === 'ERR_INVALID_URL' || e.code === 'ERR_INVALID_ARG_VALUE';
+    if (!bad) console.error(e);
+    if (!res.headersSent) fail(res, bad ? 400 : 500, bad ? 'bad_request' : 'server_error'); else res.end();
+  });
+});
+async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
   const pathname = url.pathname;
   if (!pathname.startsWith('/api/')) {
@@ -921,7 +955,7 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) fail(res, e.status || 500, e.status ? e.message : 'server_error');
     if (!e.status) console.error(e);
   }
-});
+}
 
 server.listen(PORT, HOST, () => {
   const srv = serverLlm();

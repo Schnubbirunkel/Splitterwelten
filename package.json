@@ -1,13 +1,13 @@
 {
   "name": "splitterwelten",
-  "version": "1.26.5",
+  "version": "1.26.6",
   "description": "Solo-Horrorrollenspiel im Stil von Cthulhu und Delta Green mit KI-Spielleitung, echter d100-Regel-Engine und Konten für geräteübergreifendes Spielen.",
   "license": "MIT",
   "private": true,
   "engines": { "node": ">=22.13" },
   "scripts": {
     "start": "node server/server.js",
-    "test": "node --test test/rules.test.js test/keeper.test.js",
+    "test": "node --test test/rules.test.js test/keeper.test.js test/server.test.js",
     "mock-llm": "node test/mock-llm.js"
   }
 }

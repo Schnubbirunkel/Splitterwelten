@@ -1,4 +1,12 @@
-# 1.26.5
+# 1.26.6
 
-- Max. Antwortlänge serverweit: Admins stellen unter Einstellungen → KI (und im Admin-Bereich unter Server-KI) eine Vorgabe für alle ein. Ohne Eintrag gilt 4000; für denkende Modelle sind 8000 sinnvoll.
-- Jeder Nutzer kann das Feld leer lassen („Standard“) und bekommt dann die Server-Vorgabe. Wer noch den alten Standard 1200 hatte, wurde einmalig auf „Standard“ umgestellt. Selbst gewählte andere Werte bleiben.
+Großer Check-up der ganzen App, nur Fehlerkorrekturen:
+
+- **Server:** Eine kaputte Adresse konnte den ganzen Server ohne Anmeldung zum Absturz bringen. Das ist behoben.
+- **Spielleitung:** Hinweise, Proben und Auswahlmöglichkeiten gingen verloren, wenn die KI im Befehlsblock deutsche Anführungszeichen benutzte oder die Antwort mittendrin abbrach.
+- **Verlassen und Neuladen:** Wer während einer Antwort die Kampagne wechselt, bekommt sie nicht mehr in die falsche Geschichte. Unbeantwortete Züge lassen sich mit „Nochmal versuchen“ fortsetzen. Getippter Text bleibt beim Neuzeichnen stehen.
+- **Stopp** funktioniert auch bei der Welterschaffung und überspringt eine laufende Textkorrektur.
+- **Gruppe:** Die Runde wartet nicht mehr auf Ausgestiegene, entfernte Spieler werden sofort getrennt, alte Auswahlmöglichkeiten blitzen nicht mehr auf, Weltstand und Chronik gehen beim Abgleich nicht mehr verloren, und zwei offene Tabs lösen keinen doppelten Zug mehr aus.
+- **Konto löschen** funktioniert wieder.
+- **Admin:** Die Vorgaben für Nachdenken und Antwortlänge werden nicht mehr vom KI-Reiter mit alten Werten überschrieben.
+- **Veteranen** starten geheilt und ohne alte Zustände. Tote Figuren werden nicht mehr als Veteranen angeboten.

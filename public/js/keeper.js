@@ -471,8 +471,7 @@ Page object: ${WIKI_PAGE_SCHEMA}` },
     let t = stripThink(String(raw || '')).trim().replace(/^```(?:json)?/i, '').replace(/```\s*$/, '').trim();
     const a = t.indexOf('{'), b = t.lastIndexOf('}');
     if (a < 0 || b <= a) return null;
-    t = t.slice(a, b + 1).replace(/[\u201c\u201d\u201e]/g, '"').replace(/,\s*([\]}])/g, '$1');
-    let j; try { j = JSON.parse(t); } catch (e) { return null; }
+    const j = tryJson(t.slice(a, b + 1));
     if (!j || typeof j !== 'object') return null;
     const str = (x, n) => (x === undefined || x === null ? '' : String(x).trim().slice(0, n));
     const pages = (Array.isArray(j.pages) ? j.pages : []).filter(p => p && typeof p === 'object' && str(p.title, 120)).map(p => ({
@@ -568,7 +567,7 @@ ${transcript}
     t = t.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/<thinking>[\s\S]*?<\/thinking>/gi, '');
     const close = t.search(/<\/think(ing)?>/i);
     if (close >= 0) t = t.slice(close).replace(/<\/think(ing)?>/i, '');
-    return t;
+    return t.replace(/<think(ing)?>[\s\S]*$/i, ''); // abgebrochenes Nachdenken gehört nicht in die Geschichte
   }
 
   /** Text, der während des Streamings angezeigt werden darf */
@@ -585,19 +584,58 @@ ${transcript}
     return t.trim();
   }
 
+  /** Steuerzeichen (echte Zeilenumbrüche, Tabs) innerhalb von JSON-Zeichenketten maskieren */
+  function escapeInStrings(s) {
+    let out = '', inStr = false;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (inStr && ch === '\\') { out += ch + (s[i + 1] || ''); i++; continue; }
+      if (ch === '"') inStr = !inStr;
+      out += inStr && ch < ' ' ? (ch === '\n' ? '\\n' : ch === '\t' ? '\\t' : '') : ch;
+    }
+    return out;
+  }
+  /** JSON der KI lesen: erst unverändert (deutsche „Anführungszeichen“ im Text sind gültig!), dann mit üblichen Reparaturen */
+  function tryJson(s) {
+    const tidy = x => escapeInStrings(x).replace(/,\s*([\]}])/g, '$1');
+    const variants = [
+      () => s,
+      () => tidy(s),
+      () => tidy(s.replace(/„([^"„“”\n]*)"(?!\s*(?:[,}\]:]|$))/g, '„$1“')), // „ geöffnet, mit " geschlossen
+      () => tidy(s.replace(/„([^"„“”\n]*)"(?=\s*")/g, '„$1“')),
+      () => tidy(s.replace(/[\u201c\u201d\u201e]/g, '"')),                 // typografische Zeichen als JSON-Begrenzer
+    ];
+    for (const v of variants) { try { return JSON.parse(v()); } catch (e) { /* nächste Variante */ } }
+    return undefined;
+  }
+  /** Vollständige {…}-Objekte der obersten Ebene ausschneiden; nach einem kaputten Objekt geht es dahinter weiter */
+  function cutObjects(s) {
+    const out = [];
+    for (let i = s.indexOf('{'); i >= 0; i = s.indexOf('{', i)) {
+      let depth = 0, inStr = false, end = -1;
+      for (let k = i; k < s.length; k++) {
+        const ch = s[k];
+        if (inStr) { if (ch === '\\') k++; else if (ch === '"') inStr = false; continue; }
+        if (ch === '"') inStr = true;
+        else if (ch === '{') depth++;
+        else if (ch === '}' && --depth === 0) { end = k; break; }
+      }
+      const v = end > 0 ? tryJson(s.slice(i, end + 1)) : undefined;
+      if (v !== undefined) { out.push(v); i = end + 1; } else i++;
+    }
+    return out;
+  }
   function lenientJson(s) {
     s = s.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
-    s = s.replace(/[\u201c\u201d\u201e]/g, '"').replace(/,\s*([\]}])/g, '$1');
-    try {
-      const v = JSON.parse(s);
-      return Array.isArray(v) ? v : [v];
-    } catch (e) {
-      // Einzelne Objekte retten
-      const out = [];
-      const re = /\{[^{}]*\}/g; let m;
-      while ((m = re.exec(s)) !== null) { try { out.push(JSON.parse(m[0])); } catch (e2) { /* ignorieren */ } }
-      return out;
-    }
+    const v = tryJson(s);
+    if (v !== undefined) return Array.isArray(v) ? v : v && Array.isArray(v.commands) ? v.commands : [v];
+    // Einzelne Objekte retten; eine abgeschnittene Optionsliste behält ihre fertigen Vorschläge
+    const out = cutObjects(s).filter(x => x && typeof x === 'object');
+    const named = x => x.cmd || x.command || x.type;
+    const loose = out.filter(x => !named(x) && typeof x.text === 'string');
+    const list = out.filter(named);
+    if (loose.length && /"cmd"\s*:\s*"options"/.test(s) && !list.some(x => x.cmd === 'options')) list.push({ cmd: 'options', choices: loose });
+    return list;
   }
 
   const KNOWN = ['chapter_end', 'story_end', 'ap', 'fate', 'wp', 'exhaust', 'check', 'opposed', 'sanity', 'damage', 'heal', 'item_add', 'item_remove', 'item_update', 'equip', 'clue', 'npc', 'scene', 'mythos', 'condition', 'note', 'options', 'attack', 'spend', 'spell_add', 'rest', 'humanity', 'recovery', 'san_gain', 'stress', 'award', 'ip', 'death_save', 'stabilize', 'encounter', 'encounter_end', 'xp', 'foe_damage'];
@@ -610,7 +648,7 @@ ${transcript}
     t = t.replace(/<secret>([\s\S]*?)<\/secret>/i, (_, x) => { out.secret = x.trim(); return ''; });
     t = t.replace(/<plan>([\s\S]*?)(<\/plan>|(?=<engine)|$)/i, (_, x) => { out.plan = x.trim().slice(0, 2000); return ''; });
     let block = '';
-    const m = t.match(/<engine>([\s\S]*?)(<\/engine>|$)/i);
+    const m = t.match(/<engine\b[^>]*>([\s\S]*?)(<\/engine>|$)/i);
     if (m) { block = m[1]; t = t.slice(0, m.index); }
     else {
       const f = t.match(/```(?:json)?\s*(\[\s*\{\s*"cmd"[\s\S]*?\])\s*```/i);
@@ -846,7 +884,7 @@ Reply with the corrected text only: no preface, no comments, no quotes or code f
     return t;
   }
 
-  const api = { lightProofTask, storyRules, progressState, modeOf, proofTask, cleanProof, repeatedSentences, dropRepeats, recentLines, germanStyleRules, pcNames, isPcName, systemPrompt, stateMessage, groupRules, oocTask, classTask, scenarioTask, openingTask, chronicleTask, parse, visible, buildMessages, stripThink, worldGenesisTask, worldUpdateTask, parseWorld, wikiContext, wikiSlug, WIKI_KINDS };
+  const api = { lightProofTask, storyRules, progressState, modeOf, proofTask, cleanProof, repeatedSentences, dropRepeats, recentLines, germanStyleRules, pcNames, isPcName, systemPrompt, stateMessage, groupRules, oocTask, classTask, scenarioTask, openingTask, chronicleTask, parse, tryJson, visible, buildMessages, stripThink, worldGenesisTask, worldUpdateTask, parseWorld, wikiContext, wikiSlug, WIKI_KINDS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Keeper = api;
 })(typeof window !== 'undefined' ? window : globalThis);

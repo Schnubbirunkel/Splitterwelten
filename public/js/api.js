@@ -99,7 +99,8 @@
     }
     // Nur nachgedacht und dann am Tokenlimit abgebrochen → verständliche Fehlermeldung statt leerer Antwort
     if (opts.meta) opts.meta.finish = finish;
-    if (!full.trim() && thinking && finish === 'length') {
+    // (auch, wenn das Nachdenken als <think> im Text steckt oder der Anbieter es gar nicht mitschickt)
+    if (finish === 'length' && !full.replace(/<think(ing)?>[\s\S]*?(<\/think(ing)?>|$)/gi, '').trim()) {
       const err = new Error('thinking_limit');
       let model = ''; try { model = decodeURIComponent(r.headers.get('X-LLM-Model') || ''); } catch (e) { /* egal */ }
       if (model) err.data = { detail: model };
@@ -134,7 +135,7 @@
     live: (id, text, done) => req('POST', '/api/campaigns/' + encodeURIComponent(id) + '/live', { text, done }),
     chatList: id => req('GET', '/api/campaigns/' + encodeURIComponent(id) + '/chat'),
     chatSend: (id, text, name) => req('POST', '/api/campaigns/' + encodeURIComponent(id) + '/chat', { text, name }),
-    lock: (id, release) => req('POST', '/api/campaigns/' + encodeURIComponent(id) + '/lock', { release: !!release }),
+    lock: (id, release, device) => req('POST', '/api/campaigns/' + encodeURIComponent(id) + '/lock', { release: !!release, device }),
     wiki: id => req('GET', '/api/campaigns/' + encodeURIComponent(id) + '/wiki'),
     wikiSave: (id, pages, remove, replace) => req('POST', '/api/campaigns/' + encodeURIComponent(id) + '/wiki', { pages: pages || [], remove: remove || [], replace: !!replace }),
     models: () => req('GET', '/api/llm/models'),
