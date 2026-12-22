@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "New narration tone as chosen: like a readable novel with simple words, told as one scene instead of note by note, with new example paragraphs. Minor notes may be dropped; rolls, clues and the final situation stay. Proofreading no longer flattens the tone.",
+  "release_note": "Conversations now count as one turn; the counter only moves on with rolls, fights, scene changes, clues or items (also retroactively for running games). NPCs answer the question asked clearly but never give away the whole solution.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.28.2",
+  "version": "1.28.3",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62821073,
-    "arm64": 62466301
+    "amd64": 62821982,
+    "arm64": 62467222
   }
 }
