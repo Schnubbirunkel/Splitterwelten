@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "Thinking models (e.g. DeepSeek high): if the reply length runs out while thinking, Splitterwelten automatically asks again with much more room instead of stopping with an error.",
+  "release_note": "Max. reply length is now server-wide: admins set a default for everyone under Settings → AI or in the admin area (default 4000). Users who leave it empty get the default; the old 1200 is switched over automatically.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.26.4",
+  "version": "1.26.5",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62805459,
-    "arm64": 62450689
+    "amd64": 62806092,
+    "arm64": 62451328
   }
 }
