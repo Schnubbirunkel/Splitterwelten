@@ -1,8 +1,8 @@
 {
   "id": "io.github.schnubbirunkel.splitterwelten",
   "title": "Splitterwelten",
-  "release_note": "Charakterbogen: Der Bearbeiten-Knopf ist jetzt ein kleiner Stift oben rechts und verdeckt den Namen nicht mehr. Lange Namen brechen sauber um, in allen Regelwerken.",
   "tagline": "Solo-Rollenspiel mit KI-Spielleitung und echter Regel-Engine",
+  "release_note": "Denkende Modelle (z. B. DeepSeek high): Reicht die Antwortlänge nicht, fragt Splitterwelten automatisch noch einmal mit viel mehr Platz nach, statt mit einer Fehlermeldung abzubrechen.",
   "description": "Solo-Rollenspiel mit KI-Spielleitung: Horror im Stil von Cthulhu und Delta Green, Fantasy im Stil von DSA und D&D, Neo-Noir im Stil von Blade Runner, Cyberpunk im Stil von Cyberpunk 2020. Die KI erzählt, eine echte Regel-Engine würfelt. Mehrspieler mit Freunden per Einladungslink, animierte 3D-Würfel, drei Handlungsoptionen pro Zug und ein Musik-Player mit Internet Archive und YouTube.\n\nMit Konten liegen deine Kampagnen auf dem Server, du spielst auf jedem Gerät weiter. Eigene KI über jede OpenAI-kompatible Schnittstelle (Ollama, LM Studio, OpenRouter, Gemini, OpenAI, Claude …). Als Admin kannst du eine Server-KI für alle freigeben.\n",
   "tips": {
     "before_install": "Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.\n"

@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "Character sheet: the edit button is now a small pencil in the top right corner and no longer covers the name. Long names wrap cleanly in every rule system.",
+  "release_note": "Thinking models (e.g. DeepSeek high): if the reply length runs out while thinking, Splitterwelten automatically asks again with much more room instead of stopping with an error.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.26.3",
+  "version": "1.26.4",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62805085,
-    "arm64": 62450321
+    "amd64": 62805459,
+    "arm64": 62450689
   }
 }
