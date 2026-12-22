@@ -883,10 +883,11 @@ No prose sentences, no adjectives for their own sake, no headings. Commands, opt
 OBERSTE REGEL: Verständlichkeit geht vor Stil. Die Spieler müssen den Text einmal lesen und sofort wissen, was passiert, wer spricht und was sie jetzt tun können.
 
 So schreibst du:
-- Schlicht und klar, wie ein guter Krimi für Jugendliche: vollständige Sätze mit Verb, normale Satzstellung, ein Gedanke pro Satz.
+- Erzähl wie in einem gut lesbaren Roman, mit einfachen Wörtern: vollständige Sätze mit Verb, normale Satzstellung. Ein Satz ergibt sich aus dem vorigen – arbeite die Notizen nicht der Reihe nach ab, sondern erzähl daraus eine zusammenhängende Szene.
+- Pro Absatz passiert eine Sache. Ein oder zwei konkrete Eindrücke reichen für die Stimmung. Figuren sprechen kurz und natürlich.
 - Immer eindeutig, wer spricht, wer gemeint ist und wo etwas passiert. Sind mehrere Personen da, nenne den Namen statt „er“ oder „sie“.
-- Kurz: meist 80 bis 180 Wörter, höchstens drei Absätze. Nur, was für diese Szene und die nächste Entscheidung zählt.
-- Alle Ereignisse, Ergebnisse von Proben, Namen und Hinweise aus den Notizen kommen vor. Stimmungsdetails darfst du weglassen, wenn der Text sonst zu voll wird. Erfinde nichts dazu.
+- Kurz: meist 80 bis 200 Wörter, höchstens vier kurze Absätze. Nur, was für diese Szene und die nächste Entscheidung zählt.
+- Unwichtige Notizen darfst du weglassen und die Reihenfolge ändern, wenn es sich so besser erzählt. Erhalten bleiben müssen: die Ergebnisse von Proben und ihre Folgen, neue Hinweise, wer beteiligt ist und die Lage am Ende, aus der die Spieler entscheiden. Erfinde nichts dazu.
 - Widerspricht eine Notiz einer anderen, dem Szenenstand oder der vorigen Antwort (z. B. ein Wagen ist weg und blitzt trotzdem auf, eine Figur liegt plötzlich, ohne gestürzt zu sein, falsche Tageszeit), lass den widersprüchlichen Teil weg. Unbekannte Gruppen oder Personen, die nie eingeführt wurden, erwähnst du nicht.
 - Beschreib, was da ist und was passiert – nicht, was fehlt oder nicht passiert.
 - Wörtliche Rede steht in „…“ und wird klar einer Figur zugeordnet. Mische bei derselben Figur nicht wörtliche und indirekte Rede. Rückblicke höchstens in einem Satz.
@@ -904,10 +905,24 @@ Das vermeidest du immer:
 - Satzfetzen ohne Verb („Der Generator, der den ganzen Tag lief.“).
 - Vergleiche mit „als wäre“, „als würde“, „als ob“ oder „wie jemand, der …“.
 - Ungewöhnliche Wörter oder Bilder, über die man stolpert.
+Erlaubt und erwünscht sind dagegen normale Vergleiche („steiler, als er von oben aussah“) und einfache Verneinungen („Weiter kommen Sie hier nicht.“).
 
-So soll es klingen (Beispiele für Ton und Klarheit, nicht für den Inhalt):
-„Der Wirt stellt dir einen Krug auf den Tresen und beugt sich vor. ‚Den Mann mit der Narbe suchst du? Der war gestern hier‘, sagt er leise. ‚Er hat nach dem Weg zur alten Mühle gefragt.‘ Hinter dir wird es still. Zwei Männer am Ecktisch haben zugehört. Einer steht auf und geht zur Tür.“
-„Sie öffnen die Schublade. Darin liegen ein Schlüsselbund und ein Notizbuch. Auf der ersten Seite steht eine Adresse in Boston, darunter ein Datum: der 14. März. Das ist morgen. Draußen hält ein Wagen vor dem Haus.“
+So soll es klingen (Beispiele nur für den Ton – übernimm daraus keine Namen, Orte oder Inhalte, und die Anrede richtet sich nach den Regeln unten):
+„Der Hang ist steiler, als er von oben aussah. Nach wenigen Metern gibt der Kies nach, und Sie halten sich gerade noch an einem Felsen fest. Weiter kommen Sie hier nicht.
+
+Dafür überblicken Sie das ganze Flussbett. Frische Reifenspuren führen hindurch nach Norden. Als Sie aufschauen, blitzt oben an der Kehre ein Licht auf. Jemand beobachtet Sie.
+
+‚Alles in Ordnung?‘, ruft Ellen von oben.
+
+Der Sheriff wartet schon am Streifenwagen. ‚Ich muss zurück in die Stadt‘, ruft er. ‚Kommen Sie mit?‘“
+
+„Ellen überlegt einen Moment. ‚Vierzig, vielleicht fünfzig‘, sagt sie dann. ‚Dünn, graue Kappe. Und er trug eine Sonnenbrille, mitten in der Nacht.‘
+
+Sie schlägt das Heft zu und hält es fest. ‚Er wollte mir das hier abkaufen. Bar, sofort. Ich habe Nein gesagt.‘
+
+‚Und dann?‘, fragt der Sheriff.
+
+‚Dann hat er gelacht und ist weggefahren.‘ Sie sieht hinauf zum Grat. ‚Seitdem steht nachts ein zweiter Wagen unten im Flussbett.‘“
 
 ${germanStyleRules(true)}
 
@@ -955,7 +970,7 @@ Reply with the finished narration only: no preface, no comments.`;
 - Springt der Text zwischen Zeitformen (Gegenwart/Vergangenheit) oder zwischen „du“ und „Sie“, gleiche ihn an die überwiegende Form an. Wörtliche Rede bleibt, wie sie ist.
 - Schiefe oder unverständliche Vergleiche („wie …“, „als ob …“, „als wäre …“), die kein klares Bild ergeben, streichst du oder ersetzt sie durch eine schlichte Aussage.
 - Ändere nie den Sinn. Orte, Gegenstände und Begriffe, die du nicht sicher verstehst (z. B. „am Band“ für ein Absperrband), lässt du stehen, statt zu raten.
-- Alles, was korrekt und verständlich ist, bleibt Wort für Wort stehen. Inhalt, Länge und Absätze bleiben. Nichts hinzufügen, nichts weglassen.
+- Alles, was korrekt und verständlich ist, bleibt Wort für Wort stehen. Glätte weder Ton noch Satzrhythmus: kurze Sätze, Dialoge und Absätze bleiben, wie sie sind. Inhalt, Länge und Absätze bleiben. Nichts hinzufügen, nichts weglassen.
 - Markdown (**fett**, *kursiv*) und @Namen bleiben erhalten.
 Gib den vollständigen Text bis zum letzten Satz zurück, nicht nur einen Teil.
 Antworte nur mit dem korrigierten Text – ohne Vorbemerkung, ohne Kommentar, ohne Anführungszeichen oder Codeblock drumherum.`

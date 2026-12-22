@@ -2116,8 +2116,9 @@
   /** Namen aus der Kampagne (Figuren, Wiki), die in den Notizen stehen, müssen auch im Text vorkommen */
   function missingNames(notes, prose) {
     const c = S.campaign; const names = new Set();
+    // nur Spielerfiguren und bekannte NSC – unwichtige Orte oder Nebennotizen darf die Formulierung weglassen
     Keeper.pcNames(c).forEach(n => names.add(n));
-    (S.wiki || []).forEach(p => p && p.title && names.add(p.title));
+    (c.npcs || []).forEach(n => n && n.name && names.add(n.name));
     const low = prose.toLowerCase();
     return [...names].filter(n => n && n.length > 2 && notes.includes(n) && !low.includes(n.toLowerCase().split(/\s+/)[0].slice(0, Math.max(4, Math.min(8, n.length - 1)))));
   }

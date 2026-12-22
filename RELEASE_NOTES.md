@@ -1,6 +1,6 @@
-# 1.28.1
+# 1.28.2
 
-- Szenenstand: Im Modus „Neu schreiben“ hält die Spielleitung bei jedem Zug in einer Zeile fest, wo die Szene spielt, welche Tageszeit ist, wer anwesend ist und wo wichtige Dinge sind. Beim nächsten Zug bekommt sie diesen Stand zurück und darf nur ändern, was die Geschichte wirklich ändert. Die Formulierung bekommt ihn ebenfalls.
-- Weniger, einfachere Notizen (meist 3–6, jede nur eine Tatsache), die sich nicht widersprechen dürfen.
-- Widerspricht eine Notiz trotzdem einer anderen oder dem Szenenstand (z. B. ein Wagen ist weg und blitzt trotzdem auf), lässt die Formulierung den Widerspruch weg. Nie eingeführte Gruppen oder Personen erwähnt sie nicht. Das kostet keinen zusätzlichen KI-Aufruf.
-- Das Korrekturlesen ändert nie den Sinn: Begriffe, die es nicht sicher versteht (wie „am Band“ für das Absperrband), lässt es stehen.
+- Erzählton nach Svens Wahl (Mischung aus „schlicht“ und „Roman“, mehr Roman): Die Formulierung erzählt wie ein gut lesbarer Roman mit einfachen Wörtern. Ein Satz ergibt sich aus dem vorigen, pro Absatz passiert eine Sache, ein oder zwei konkrete Eindrücke reichen, Figuren sprechen kurz und natürlich. Zwei neue Beispielabsätze zeigen den Ton (mit neutralen Namen, damit nichts davon in andere Geschichten rutscht).
+- Unwichtige Notizen darf die Formulierung weglassen oder umstellen. Erhalten bleiben Probenergebnisse und ihre Folgen, neue Hinweise, die Beteiligten und die Lage am Ende. Die Namensprüfung achtet nur noch auf Spielerfiguren und bekannte NSC.
+- Normale Vergleiche („steiler, als er von oben aussah“) und einfache Verneinungen sind ausdrücklich erlaubt.
+- Das Korrekturlesen glättet weder Ton noch Satzrhythmus.
