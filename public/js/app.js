@@ -3558,13 +3558,15 @@
           </details>
           <div class="grid3">
             <label>${esc(t('set.temp'))}<input id="temp" type="number" min="0" max="2" step="0.05" value="${L.temperature}"></label>
-            <label>${esc(t('set.maxTokens'))}<input id="maxTok" type="number" min="100" max="16000" step="50" value="${L.maxTokens}"></label>
+            <label>${esc(t('set.maxTokens'))}<input id="maxTok" type="number" min="100" max="16000" step="50" value="${L.maxTokens || ''}" placeholder="${esc(t('set.maxTokensDefault', { n: own ? 4000 : ((S.serverLlm && S.serverLlm.maxTokens) || 4000) }))}"></label>
             <label class="check"><input type="checkbox" id="stream" ${L.stream ? 'checked' : ''}> ${esc(t('set.stream'))}</label>
           </div>
           <label>${esc(t('set.reasoning'))}<select id="reasoning">${['', 'none', 'low', 'medium', 'high'].map(v => `<option value="${v}" ${(L.reasoning || '') === v ? 'selected' : ''}>${esc(t('set.reasoning.' + (v || 'default')))}</option>`).join('')}</select></label>
           <p class="muted small">${esc(t('set.reasoningHint'))}</p>
           ${S.user.isAdmin ? `<div class="srv-reason"><label>${esc(t('admin.reasoning'))} ${esc(t('admin.onlyAdmin'))}<select id="srvReasoning">${['', 'none', 'low', 'medium', 'high'].map(v => `<option value="${v}" ${((S.serverLlm && S.serverLlm.reasoning) || '') === v ? 'selected' : ''}>${esc(t('set.reasoning.' + (v || 'model')))}</option>`).join('')}</select></label>
-          <p class="muted small">${esc(t('admin.reasoningHint'))}</p></div>` : ''}
+          <p class="muted small">${esc(t('admin.reasoningHint'))}</p>
+          <label>${esc(t('admin.maxTokens'))} ${esc(t('admin.onlyAdmin'))}<input id="srvMaxTok" type="number" min="100" max="16000" step="50" value="${(S.serverLlm && S.serverLlm.maxTokens) || 4000}"></label>
+          <p class="muted small">${esc(t('admin.maxTokensHint'))}</p></div>` : ''}
           <p class="hint">${esc(t('set.keyInfo'))}</p>
           <div class="row end"><button class="btn primary">${esc(t('save'))}</button></div>
         </form>
@@ -3628,7 +3630,7 @@
         mode: $('input[name=mode]:checked', m).value,
         baseUrl: $('#baseUrl', m).value.trim(), apiKey: $('#apiKey', m).value, clearKey: $('#clearKey', m) ? $('#clearKey', m).checked : false,
         extraHeaders: headers, model: $('#model', m).value.trim(), roles: rolesValue('r', m),
-        temperature: +$('#temp', m).value, maxTokens: +$('#maxTok', m).value, stream: $('#stream', m).checked, reasoning: $('#reasoning', m).value,
+        temperature: +$('#temp', m).value, maxTokens: +$('#maxTok', m).value || 0, stream: $('#stream', m).checked, reasoning: $('#reasoning', m).value,
       };
     };
     $('#loadModels', m).onclick = async () => {
@@ -3646,7 +3648,7 @@
     $('#aiForm', m).onsubmit = async e => {
       e.preventDefault();
       try {
-        await API.saveSettings(Object.assign({ llm: collectAi() }, $('#srvReasoning', m) ? { server: { reasoning: $('#srvReasoning', m).value } } : {}));
+        await API.saveSettings(Object.assign({ llm: collectAi() }, $('#srvReasoning', m) ? { server: { reasoning: $('#srvReasoning', m).value, maxTokens: +$('#srvMaxTok', m).value || 0 } } : {}));
         S.settings = await API.getSettings();
         if (S.user.isAdmin) { const me = await API.me(); S.serverLlm = me.serverLlm; }
         toast(t('saved')); closeModal(); if (S.view === 'home') showHome();
@@ -3701,6 +3703,8 @@
           <label>${esc(t('set.model'))}<input id="sModel" value="${esc(srv.model || '')}" list="sModelList" autocapitalize="none" spellcheck="false"></label><datalist id="sModelList"></datalist>
           <label>${esc(t('admin.reasoning'))}<select id="sReasoning">${['', 'none', 'low', 'medium', 'high'].map(v => `<option value="${v}" ${(srv.reasoning || '') === v ? 'selected' : ''}>${esc(t('set.reasoning.' + (v || 'model')))}</option>`).join('')}</select></label>
           <p class="muted small">${esc(t('admin.reasoningHint'))}</p>
+          <label>${esc(t('admin.maxTokens'))}<input id="sMaxTok" type="number" min="100" max="16000" step="50" value="${srv.maxTokens || 4000}"></label>
+          <p class="muted small">${esc(t('admin.maxTokensHint'))}</p>
           <details class="roles-box" ${Object.keys(srv.roles || {}).length ? 'open' : ''}><summary>${esc(t('roles.head'))}</summary>
             <p class="muted small">${esc(t('roles.leadServer'))}</p>
             ${rolesFields('s', srv.roles || {}, role => (srv.envRoles || {})[role] || srv.model || '', 'sModelList')}
@@ -3735,7 +3739,7 @@
       $('#srvForm').onsubmit = async e => {
         e.preventDefault();
         try {
-          await API.saveSettings({ server: { baseUrl: $('#sBase').value.trim(), apiKey: $('#sKey').value, model: $('#sModel').value.trim(), roles: rolesValue('s', box), reasoning: $('#sReasoning').value, shared: $('#sShared').checked } });
+          await API.saveSettings({ server: { baseUrl: $('#sBase').value.trim(), apiKey: $('#sKey').value, model: $('#sModel').value.trim(), roles: rolesValue('s', box), reasoning: $('#sReasoning').value, maxTokens: +$('#sMaxTok').value || 0, shared: $('#sShared').checked } });
           const me = await API.me(); S.serverLlm = me.serverLlm;
           toast(t('saved')); renderAdmin();
         } catch (err) { toast(errText(err), 'bad'); }

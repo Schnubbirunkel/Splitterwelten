@@ -139,6 +139,21 @@ function migrateDefaults126() {
   setServerSetting('mig_1_26', true);
 }
 migrateDefaults126();
+/** 1.26.5: max. Antwortlänge folgt der Server-Vorgabe; wer noch den alten Standard 1200 hat, wird auf "Standard" (0) gestellt */
+function migrateMaxTokens1265() {
+  if (serverSetting('mig_1_26_5')) return;
+  for (const u of db.prepare('SELECT id, settings FROM users').all()) {
+    let s = {}; try { s = JSON.parse(u.settings || '{}'); } catch (e) { s = {}; }
+    if (!s.llm || s.llm.maxTokens === undefined || s.llm.maxTokens === 1200) {
+      s.llm = Object.assign({}, s.llm || {}, { maxTokens: 0 });
+      db.prepare('UPDATE users SET settings = ? WHERE id = ?').run(JSON.stringify(s), u.id);
+    }
+  }
+  setServerSetting('mig_1_26_5', true);
+}
+migrateMaxTokens1265();
+const MAXTOK_DEFAULT = 4000;
+const clampTok = v => Math.max(100, Math.min(16000, v | 0));
 /** KI-Rollen: Logik (Spielleitung, Regeln), Geschichte (Welt, Handlung, Chronik), Formulierung (Text neu schreiben), Korrekturlesen */
 const LLM_ROLES = ['logic', 'story', 'wording', 'proof'];
 function cleanRoles(r) {
@@ -157,6 +172,7 @@ function serverLlm() {
     apiKey,
     model: s.model || process.env.LLM_MODEL || '',
     reasoning: ['', 'none', 'low', 'medium', 'high'].includes(s.reasoning) ? s.reasoning : (['none', 'low', 'medium', 'high'].includes(process.env.LLM_REASONING) ? process.env.LLM_REASONING : ''),
+    maxTokens: s.maxTokens ? clampTok(s.maxTokens) : (+process.env.LLM_MAX_TOKENS ? clampTok(+process.env.LLM_MAX_TOKENS) : MAXTOK_DEFAULT),
     roles: Object.assign(cleanRoles({ logic: process.env.LLM_MODEL_LOGIC, story: process.env.LLM_MODEL_STORY, wording: process.env.LLM_MODEL_WORDING, proof: process.env.LLM_MODEL_PROOF }), cleanRoles(s.roles)),
     extraHeaders: s.extraHeaders || {},
     shared: s.shared !== undefined ? !!s.shared : process.env.LLM_SHARED !== 'false',
@@ -165,7 +181,7 @@ function serverLlm() {
 }
 
 const DEFAULT_SETTINGS = {
-  llm: { mode: 'server', baseUrl: '', model: '', roles: {}, temperature: 0.85, maxTokens: 1200, reasoning: '', stream: true, extraHeaders: {} },
+  llm: { mode: 'server', baseUrl: '', model: '', roles: {}, temperature: 0.85, maxTokens: 0, reasoning: '', stream: true, extraHeaders: {} },
   ui: { lang: 'de', narrLang: 'de', autoRoll: false, dice3d: true, wording: true, proofread: true, fontSize: 17 },
 };
 function userSettings(userId) {
@@ -184,12 +200,14 @@ function effectiveLlm(user, role) {
   const srv = serverLlm();
   const mine = (s.llm.roles || {})[role] || '';
   if (s.llm.mode === 'own') {
-    return { source: 'own', baseUrl: s.llm.baseUrl, apiKey: D.decrypt(SECRET, s._keyEnc) || '', model: mine || s.llm.model, extraHeaders: s.llm.extraHeaders || {}, settings: s.llm };
+    const own = s.llm.maxTokens ? s.llm : Object.assign({}, s.llm, { maxTokens: MAXTOK_DEFAULT });
+    return { source: 'own', baseUrl: s.llm.baseUrl, apiKey: D.decrypt(SECRET, s._keyEnc) || '', model: mine || s.llm.model, extraHeaders: s.llm.extraHeaders || {}, settings: own };
   }
   if (!srv.baseUrl || (!srv.shared && !user.isAdmin)) return { source: 'none', settings: s.llm };
   // eigene Rollenwahl > Server-Vorgabe für die Rolle > eigenes Hauptmodell > Server-Hauptmodell
   // Nachdenken: eigene Wahl, sonst ("Standard") die Vorgabe des Servers
-  const settings = s.llm.reasoning ? s.llm : Object.assign({}, s.llm, { reasoning: srv.reasoning });
+  // Max. Antwortlänge: eigener Wert, sonst (0 = "Standard") die Vorgabe des Servers
+  const settings = Object.assign({}, s.llm, { reasoning: s.llm.reasoning || srv.reasoning, maxTokens: s.llm.maxTokens ? clampTok(s.llm.maxTokens) : srv.maxTokens });
   return { source: 'server', baseUrl: srv.baseUrl, apiKey: srv.apiKey, model: mine || srv.roles[role] || s.llm.model || srv.model, extraHeaders: srv.extraHeaders, settings, trusted: true };
 }
 
@@ -326,7 +344,7 @@ route('GET', '/api/auth/me', { auth: false }, (req, res) => {
   const srv = serverLlm();
   send(res, 200, {
     user: { id: u.id, username: u.username, isAdmin: u.isAdmin },
-    serverLlm: { available: !!srv.baseUrl && (srv.shared || u.isAdmin), model: srv.model, roles: srv.roles, reasoning: srv.reasoning },
+    serverLlm: { available: !!srv.baseUrl && (srv.shared || u.isAdmin), model: srv.model, roles: srv.roles, reasoning: srv.reasoning, maxTokens: srv.maxTokens },
   });
 });
 
@@ -357,7 +375,7 @@ route('GET', '/api/settings', {}, (req, res, body, user) => {
   const out = { llm: Object.assign({}, s.llm, { hasKey: !!s._keyEnc }), ui: s.ui };
   if (user.isAdmin) {
     const ss = serverSetting('llm') || {};
-    out.server = { baseUrl: srv.baseUrl, model: srv.model, reasoning: srv.reasoning, roles: cleanRoles((serverSetting('llm') || {}).roles), envRoles: cleanRoles({ logic: process.env.LLM_MODEL_LOGIC, story: process.env.LLM_MODEL_STORY, wording: process.env.LLM_MODEL_WORDING, proof: process.env.LLM_MODEL_PROOF }), hasKey: srv.hasKey, shared: srv.shared, extraHeaders: srv.extraHeaders, fromEnv: !ss.baseUrl && !!process.env.LLM_BASE_URL };
+    out.server = { baseUrl: srv.baseUrl, model: srv.model, reasoning: srv.reasoning, maxTokens: srv.maxTokens, roles: cleanRoles((serverSetting('llm') || {}).roles), envRoles: cleanRoles({ logic: process.env.LLM_MODEL_LOGIC, story: process.env.LLM_MODEL_STORY, wording: process.env.LLM_MODEL_WORDING, proof: process.env.LLM_MODEL_PROOF }), hasKey: srv.hasKey, shared: srv.shared, extraHeaders: srv.extraHeaders, fromEnv: !ss.baseUrl && !!process.env.LLM_BASE_URL };
   }
   const snd = serverSetting('sound') || {};
   out.sound = { youtube: !!(snd.youtubeKeyEnc || process.env.YOUTUBE_API_KEY) };
@@ -372,7 +390,7 @@ function cleanLlm(inp, base) {
   if (typeof inp.model === 'string') o.model = inp.model.trim().slice(0, 200);
   if (inp.roles !== undefined) o.roles = cleanRoles(inp.roles);
   if (inp.temperature !== undefined) o.temperature = Math.max(0, Math.min(2, +inp.temperature || 0));
-  if (inp.maxTokens !== undefined) o.maxTokens = Math.max(100, Math.min(16000, inp.maxTokens | 0));
+  if (inp.maxTokens !== undefined) o.maxTokens = (inp.maxTokens | 0) ? clampTok(inp.maxTokens) : 0;
   if (inp.stream !== undefined) o.stream = !!inp.stream;
   if (inp.reasoning !== undefined) o.reasoning = ['', 'none', 'low', 'medium', 'high'].includes(inp.reasoning) ? inp.reasoning : '';
   if (inp.extraHeaders && typeof inp.extraHeaders === 'object') {
@@ -407,6 +425,7 @@ route('PUT', '/api/settings', {}, (req, res, body, user) => {
     if (typeof body.server.model === 'string') n.model = body.server.model.trim().slice(0, 200);
     if (body.server.roles !== undefined) n.roles = cleanRoles(body.server.roles);
     if (body.server.reasoning !== undefined) n.reasoning = ['', 'none', 'low', 'medium', 'high'].includes(body.server.reasoning) ? body.server.reasoning : '';
+    if (body.server.maxTokens !== undefined) n.maxTokens = (body.server.maxTokens | 0) ? clampTok(body.server.maxTokens) : 0;
     if (body.server.shared !== undefined) n.shared = !!body.server.shared;
     if (body.server.extraHeaders && typeof body.server.extraHeaders === 'object') n.extraHeaders = cleanLlm({ extraHeaders: body.server.extraHeaders }, {}).extraHeaders;
     if (typeof body.server.apiKey === 'string' && body.server.apiKey.trim()) n.apiKeyEnc = D.encrypt(SECRET, body.server.apiKey.trim());
@@ -732,7 +751,8 @@ route('POST', '/api/llm/chat', {}, async (req, res, body, user) => {
     model: cfg.model,
     messages,
     temperature: body.temperature !== undefined ? Math.max(0, Math.min(2, +body.temperature)) : cfg.settings.temperature,
-    max_tokens: Math.max(50, Math.min(16000, (body.max_tokens | 0) || cfg.settings.maxTokens)),
+    // Aufgaben geben ihre eigene Mindestlänge vor; die eingestellte Antwortlänge ist die Untergrenze (Platz zum Nachdenken)
+    max_tokens: Math.max(50, Math.min(16000, Math.max(body.max_tokens | 0, cfg.settings.maxTokens | 0) || 1200)),
     stream,
   };
   // Zweiter Versuch, nachdem ein Reasoning-Modell das ganze Budget zum Nachdenken verbraucht hat: viel mehr Platz geben

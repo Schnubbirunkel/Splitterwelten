@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "Thinking models (e.g. DeepSeek high): if the reply length runs out while thinking, Splitterwelten automatically asks again with much more room instead of stopping with an error."
-    de_DE: "Denkende Modelle (z. B. DeepSeek high): Reicht die Antwortlänge nicht, fragt Splitterwelten automatisch noch einmal mit viel mehr Platz nach, statt mit einer Fehlermeldung abzubrechen."
+    en_US: "Max. reply length is now server-wide: admins set a default for everyone under Settings → AI or in the admin area (default 4000). Users who leave it empty get the default; the old 1200 is switched over automatically."
+    de_DE: "Max. Antwortlänge jetzt serverweit: Admins stellen unter Einstellungen → KI oder im Admin-Bereich eine Vorgabe für alle ein (Standard 4000). Wer nichts einträgt, bekommt die Vorgabe; der alte Wert 1200 wird automatisch umgestellt."
