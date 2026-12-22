@@ -697,3 +697,5 @@ details.alloc.gen .gen-t select { padding: .15rem .3rem; }
 #storyPane > #pending { border: 0; background: none; box-shadow: none; outline: 0; }
 
 .msg.gm .pass-fail { margin: 8px 0 0; font-family: var(--ui); font-size: 12px; color: var(--ink3, var(--ink2)); opacity: .8; }
+
+#storyPane:has(> #pending.held) > #newMsgBtn, #storyPane:has(> #options.held) > #newMsgBtn { display: none; }

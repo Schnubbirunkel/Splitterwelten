@@ -1924,6 +1924,8 @@
   }
   function showNewMsg(on) {
     const b = $('#newMsgBtn'); const el = $('#log'); if (!b) return;
+    // wartet eine Würfelkarte oder Auswahl, zeigt deren Hinweis schon nach unten – nie zwei Hinweise übereinander
+    if (on && document.querySelector('#storyPane > .held')) on = false;
     if (on && el) b.style.top = Math.max(60, el.offsetTop + el.clientHeight - 54) + 'px';
     b.hidden = !on;
   }
@@ -2903,6 +2905,7 @@
     S.pendShown = S.pendSeen === key;
     if (S.pendShown) S.pendTop = log.scrollTop;
     el.classList.toggle('held', !S.pendShown);
+    if (!S.pendShown) { const nb = $('#newMsgBtn'); if (nb) nb.hidden = true; }
     let hint = el.querySelector(':scope > .pend-hint');
     if (!hint) {
       hint = document.createElement('button'); hint.type = 'button'; hint.className = 'pend-hint';

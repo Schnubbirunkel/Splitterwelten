@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "New narration style “write fresh” (default): the game master only plans events and facts, the wording AI writes the text from them. The old way (polish the draft) can still be chosen in the settings. Plus rules against forced similes."
-    de_DE: "Neue Erzählweise „Neu schreiben“ (Standard): Die Spielleitung plant nur Ablauf und Fakten, die Formulierungs-KI schreibt daraus den Text frei auf Deutsch. Der alte Weg (Entwurf überarbeiten) bleibt in den Einstellungen wählbar. Dazu Regeln gegen schiefe Vergleiche."
+    en_US: "Only one hint appears above the input: when a roll or a choice is waiting, its hint replaces the “New message” button."
+    de_DE: "Über dem Eingabefeld erscheint nur noch ein Hinweis: Wartet eine Würfelprobe oder Auswahl, ersetzt deren Hinweis den Knopf „Neue Nachricht“."
