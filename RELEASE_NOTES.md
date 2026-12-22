@@ -1,4 +1,4 @@
-# 1.26.6
+# 1.26.7
 
 Großer Check-up der ganzen App, nur Fehlerkorrekturen:
 

@@ -334,7 +334,7 @@
     S.seq++;
     if (S.abort) S.abort.abort();
     clearTimeout(S.saveTimer);
-    Object.assign(S, { busy: false, abort: null, busyNote: '', oocStream: false, proofing: false, streamText: '', holdText: '', dirty: false, conflict: false, saveError: false, mergeTries: 0, remotePending: false, remoteBusy: false, remoteText: '', editSheet: false, showSecret: false, sheetUid: null, chat: [], chatFor: null, chatUnread: 0, spacerH: 0, pendShown: false });
+    Object.assign(S, { busy: false, abort: null, busyNote: '', oocStream: false, proofing: false, passFail: [], passStopped: false, streamText: '', holdText: '', dirty: false, conflict: false, saveError: false, mergeTries: 0, remotePending: false, remoteBusy: false, remoteText: '', editSheet: false, showSecret: false, sheetUid: null, chat: [], chatFor: null, chatUnread: 0, spacerH: 0, pendShown: false });
   }
   async function showHome() {
     disconnectLive(); resetGameState();
@@ -1528,7 +1528,7 @@
   }
 
   function msgHtml(m) {
-    if (m.role === 'gm') return `<div class="msg gm">${md(m.text)}</div>`;
+    if (m.role === 'gm') return `<div class="msg gm">${md(m.text)}${m.passFail ? `<p class="pass-fail">${m.passFail.map(f => esc(t('pass.fail.' + f.kind, { why: f.why === 'length' ? t('pass.why.length') : f.why === 'rejected' ? t('pass.why.rejected') : f.why }))).join('<br>')}</p>` : ''}</div>`;
     if (m.role === 'player') {
       const other = m.by !== undefined && !sameId(m.by, meId());
       const dlg = Array.isArray(m.dialog) && m.dialog.length;
@@ -1981,7 +1981,7 @@
       if (p.plan) { c.plan = p.plan; keepEnding(c, p.plan); }
       c.started = true;
       settleGm();
-      pushMsg('gm', text, { raw: p.narration + (p.commands.length ? '\n<engine>' + JSON.stringify(p.commands) + '</engine>' : '') });
+      pushMsg('gm', text, { raw: p.narration + (p.commands.length ? '\n<engine>' + JSON.stringify(p.commands) + '</engine>' : ''), passFail: takePassFail() });
       applyCommands(p.commands);
       markDirty();
       renderGame();
@@ -2081,16 +2081,28 @@
       // reichlich Platz: Modelle mit Nachdenken verbrauchen sonst das Limit und der Text endet mittendrin
       const meta = {};
       const task = kind === 'proof' ? Keeper.lightProofTask(text, narrLang()) : Keeper.proofTask(text, narrLang(), ctx);
-      const out = await API.chat(task, { role: kind, stream: false, temperature: kind === 'proof' ? 0.1 : 0.3, max_tokens: Math.min(8000, Math.ceil(text.length * 0.8) + 1500), campaignId: S.campaignId, signal: S.abort.signal, meta });
-      if (meta.finish === 'length') return text; // abgeschnitten: lieber das Original
-      return Keeper.cleanProof(out, text, kind === 'proof' ? [] : ctx && ctx.repeats);
-    } catch (e) { if (e.name === 'AbortError') S.passStopped = true; return text; }
-    finally {
+      const opts = { role: kind, stream: false, temperature: kind === 'proof' ? 0.1 : 0.5, max_tokens: Math.min(8000, Math.ceil(text.length * 0.8) + 1500), campaignId: S.campaignId, signal: S.abort.signal, meta };
+      let out;
+      try { out = await API.chat(task, opts); }
+      catch (e) { if (e.name === 'AbortError' || seq !== S.seq) throw e; out = await API.chat(task, opts); } // ein zweiter Versuch, bevor der Rohtext stehen bleibt
+      if (seq !== S.seq) return text;
+      if (meta.finish === 'length') { passFail(kind, 'length'); return text; } // abgeschnitten: lieber das Original
+      const res = Keeper.cleanProof(out, text, kind === 'proof' ? [] : ctx && ctx.repeats);
+      if (res === text.trim() && String(out || '').trim() && String(out).trim() !== text.trim()) passFail(kind, 'rejected');
+      return res;
+    } catch (e) {
+      if (e.name === 'AbortError') S.passStopped = true;
+      else if (seq === S.seq) passFail(kind, errText(e));
+      return text;
+    } finally {
       if (seq === S.seq) { S.busy = false; S.proofing = false; S.holdText = S.streamText; S.streamText = ''; S.abort = null; }
     }
   }
+  /** Fehlgeschlagene Überarbeitung merken: wird an der Antwort angezeigt, damit nicht still der Rohtext stehen bleibt */
+  function passFail(kind, why) { (S.passFail = S.passFail || []).push({ kind, why: String(why).slice(0, 200) }); }
+  function takePassFail() { const f = S.passFail && S.passFail.length ? S.passFail : undefined; S.passFail = []; return f; }
   async function proofread(text, ctx) {
-    let out = text; const seq = S.seq; S.passStopped = false;
+    let out = text; const seq = S.seq; S.passStopped = false; S.passFail = [];
     if (wordingOn()) out = await textPass(out, 'wording', ctx || {});
     if (seq !== S.seq || S.passStopped) return out; // „Stopp“ überspringt auch das Korrekturlesen
     if (proofOn()) { S.holdText = out; out = await textPass(out, 'proof'); }
@@ -2151,7 +2163,7 @@
       const c = S.campaign; // kann inzwischen durch einen Abgleich mit Mitspielern ersetzt worden sein
       if (p.plan) { c.plan = p.plan; keepEnding(c, p.plan); }
       settleGm(); // schon live mitgelesen: nicht noch einmal einblenden
-      if (narration || p.commands.length) pushMsg('gm', narration, { raw: meta });
+      if (narration || p.commands.length) pushMsg('gm', narration, { raw: meta, passFail: takePassFail() });
       else pushMsg('error', errText(new Error('empty_reply')));
       applyCommands(p.commands);
       markDirty();
