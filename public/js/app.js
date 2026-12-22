@@ -1523,7 +1523,7 @@
   function renderScene() {
     const el = $('#sceneLine'); if (!el) return;
     const s = S.campaign.scene || {};
-    const turns = S.campaign.messages.filter(m => m.role === 'gm').length;
+    const turns = Keeper.storyTurns(S.campaign, 0);
     const camp = Keeper.modeOf(S.campaign) === 'campaign';
     const label = S.campaign.ended ? t('game.turnEnd', { n: turns }) : camp ? t('game.turnCh', { c: (S.campaign.chapter || {}).n || 1, n: turns }) : t('game.turn', { n: turns });
     const turn = turns ? `<span class="time turn-no" title="${esc(t(camp ? 'game.turnHintCh' : 'game.turnHint'))}">${esc(label)}</span>` : '';

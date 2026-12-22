@@ -154,3 +154,18 @@ test('Szenenstand geht an die Spielleitung zurück', () => {
   assert.ok(K.buildMessages(c, { beats: true }).map(x => x.content).join('\n').includes('SCENE STATE after your last reply'));
   assert.ok(K.writeTask('- x', 'de', { state: 'Aussichtspunkt; Morgen' })[1].content.includes('Szenenstand'));
 });
+
+test('Gespräche zählen als ein Zug', () => {
+  const gm = (t, cmds) => ({ role: 'gm', text: t, raw: t + (cmds ? '\n<engine>' + JSON.stringify(cmds) + '</engine>' : '') });
+  const c = { messages: [
+    gm('Ankunft', [{ cmd: 'scene', title: 'Dorf' }]),
+    { role: 'player', text: 'Hallo' }, gm('Die Wirtin grüßt.'),
+    { role: 'player', text: 'Frage 1' }, gm('Antwort 1', [{ cmd: 'npc', name: 'Wirtin' }]),
+    { role: 'player', text: 'Frage 2' }, gm('Antwort 2', [{ cmd: 'options', list: [] }]),
+    { role: 'player', text: 'Ich suche' }, gm('Probe', [{ cmd: 'check', skill: 'Suchen' }]),
+    { role: 'engine', text: 'Erfolg' }, gm('Du findest etwas.'),
+    { role: 'player', text: 'Weiter reden' }, gm('Sie erzählt mehr.'),
+  ] };
+  assert.equal(K.storyTurns(c, 0), 5); // Ankunft · Gespräch · Probe · Ergebnis · Gespräch
+  assert.equal(K.storyTurns(c, 4), 3);
+});

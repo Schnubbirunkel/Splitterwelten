@@ -1,6 +1,4 @@
-# 1.28.2
+# 1.28.3
 
-- Erzählton nach Svens Wahl (Mischung aus „schlicht“ und „Roman“, mehr Roman): Die Formulierung erzählt wie ein gut lesbarer Roman mit einfachen Wörtern. Ein Satz ergibt sich aus dem vorigen, pro Absatz passiert eine Sache, ein oder zwei konkrete Eindrücke reichen, Figuren sprechen kurz und natürlich. Zwei neue Beispielabsätze zeigen den Ton (mit neutralen Namen, damit nichts davon in andere Geschichten rutscht).
-- Unwichtige Notizen darf die Formulierung weglassen oder umstellen. Erhalten bleiben Probenergebnisse und ihre Folgen, neue Hinweise, die Beteiligten und die Lage am Ende. Die Namensprüfung achtet nur noch auf Spielerfiguren und bekannte NSC.
-- Normale Vergleiche („steiler, als er von oben aussah“) und einfache Verneinungen sind ausdrücklich erlaubt.
-- Das Korrekturlesen glättet weder Ton noch Satzrhythmus.
+- Zugzähler: Ein zusammenhängendes Gespräch zählt als ein Zug. Weiter zählt es erst, wenn etwas passiert: eine Probe, ein Kampf, Schaden, ein Ortswechsel, ein neuer Hinweis oder Gegenstand. Das gilt auch rückwirkend für laufende Spiele und in der Gruppe. Anzeige und Tempo der Spielleitung nutzen denselben Zähler, Nachfragen kostet also nichts. Kein zusätzlicher KI-Aufruf.
+- Gespräche mit NSC: Sie beantworten die gestellte Frage klar in einer Antwort, aber nur diese und nur mit dem, was sie wissen können – keine Monologe mit der ganzen Vorgeschichte. Was sie verschweigen oder wo sie lügen, merkt man ihnen an; herausfinden muss man es durch Nachhaken, Proben, Vertrauen, Druck oder Beweise. Kein NSC verrät die ganze Lösung, wichtige Spuren sind auf mehr als einem Weg zu finden, und hat ein NSC alles gesagt, geht die Szene weiter.

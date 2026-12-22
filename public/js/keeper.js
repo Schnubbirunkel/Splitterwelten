@@ -741,7 +741,27 @@ ${DE_CALQUES.map(([a, b]) => `  ✗ ${a} → ✓ ${b}`).join('\n')}`;
   /** Regeln gegen Wiederholungen (für alle Sprachen) */
   /** Spielart: "oneshot" (ein abgeschlossenes Abenteuer) oder "campaign" (Kapitel mit großem Finale) */
   const modeOf = c => (c && c.settings && c.settings.mode === 'campaign' ? 'campaign' : 'oneshot');
-  const gmTurns = c => (c.messages || []).filter(m => m.role === 'gm').length;
+  /** Züge der Geschichte: Ein zusammenhängendes Gespräch zählt als ein Zug. Weiter zählt es erst, wenn etwas passiert
+   *  (Probe, Kampf, Schaden, Ortswechsel, Hinweis, Gegenstand …). Ohne KI, auch für alte Spielstände. */
+  const ACT_CMDS = ['check', 'opposed', 'sanity', 'damage', 'heal', 'attack', 'foe_damage', 'encounter', 'encounter_end', 'scene', 'clue', 'item_add', 'item_remove', 'death_save', 'stabilize', 'spend', 'mythos', 'chapter_end', 'story_end', 'rest', 'condition', 'stress', 'humanity'];
+  function gmAct(m) {
+    if (typeof m.act === 'boolean') return m.act;
+    let a = false;
+    try { a = parse(m.raw || '').commands.some(x => ACT_CMDS.includes(x.cmd)); } catch (e) { a = false; }
+    m.act = a; return a;
+  }
+  function storyTurns(c, fromGm) {
+    const msgs = c.messages || []; let n = 0, gi = 0, talk = false, rolled = false;
+    for (const m of msgs) {
+      if (m.role === 'engine') { rolled = true; continue; }
+      if (m.role !== 'gm') continue;
+      if (gi++ < (fromGm || 0)) { rolled = false; continue; }
+      const act = gmAct(m) || rolled; rolled = false;
+      if (act) { n++; talk = false; } else if (!talk) { n++; talk = true; }
+    }
+    return n;
+  }
+  const gmTurns = c => storyTurns(c, 0);
   /** Feste Spielleiter-Haltung: Geschichte mit Ende, kein Kreisen, echte Konsequenzen – je nach Spielart */
   function storyRules(c) {
     const camp = modeOf(c) === 'campaign';
@@ -757,6 +777,11 @@ ${shape}
 - From the very first scene you know how the story ends: the climax (the final confrontation or revelation, a concrete place and opponent) and its possible outcomes (victory, defeat, a bitter price). You may sharpen it and adapt it to what the players did, but you never move the finale further away, relocate it or put new obstacles or prerequisites in front of it.
 - There is no hard turn limit and no rush. The story may be rich and layered. The PLAYERS set the pace: if they explore and dig deeper, it takes longer and rewards them with depth; if they go straight for the goal, they reach the ending sooner – and then it ends. Never pad the story to make it longer.
 - The ending stays in sight. Every scene, place and NPC connects to the central conflict and gives the players something that brings them closer to the ending (a clue, an ally, a weakness of the opponent, a way in). Never send the players to new, unconnected places or invent errands that lead away from the main thread; when they travel, it is because the story leads there and they know why.
+- CONVERSATIONS: an NPC answers the question that was asked – clearly and in one reply, not spread over many small answers – but only that question, and only with what this NPC can plausibly know. No exposition dumps.
+- What an NPC hides, gets wrong or lies about shows in how they react (hesitation, a dodge, a contradiction); the players uncover it by pressing, rolls, trust, pressure or evidence.
+- No NPC knows or reveals the whole solution. A conversation yields at most one piece of the puzzle or a lead the players must follow up themselves – investigating and playing stays the players' job.
+- Important leads can be found in more than one way, so a failed roll never blocks the story.
+- Once an NPC has said what they are willing to say, show it (they run out of answers, turn back to their work, send the players away) and let the scene move on – no circling.
 - Never go in circles. If a scene has gone on for three turns without real progress (new information, a changed situation, a decision with consequences), end it: reveal a clue, let the antagonist or the world act, or cut to the next scene. Do not stretch situations out.
 - Do not keep adding new NPCs to the same scene. Reuse the NPCs who are already there; introduce a new one only when the story truly needs a new function (at most one new named NPC per scene). Every NPC has a distinct role, voice and agenda, and no two NPCs give the same information or say the same thing. An NPC who has nothing new to say leaves or falls silent.
 - You are a fair but tough game master, not a yes-man. You decide what happens, like a real game master: the players' wishes or confident descriptions do not make an action succeed. Impossible or reckless actions fail or have a price; say no when something cannot work.
@@ -769,13 +794,13 @@ ${shape}
     if (c.ended) out.push('THE STORY HAS ENDED (epilogue told). If the players keep playing, continue only with quiet aftermath scenes unless they ask for a sequel via @dm.');
     if (modeOf(c) === 'campaign') {
       const ch = c.chapter || { n: 1, start: 0 };
-      out.push(`CAMPAIGN PROGRESS: chapter ${ch.n || 1}, game master turn ${turns + 1} overall, turn ${turns - (ch.start || 0) + 1} of this chapter. No hard limit – the players set the pace.` + (Array.isArray(ch.done) && ch.done.length ? ' Finished chapters: ' + ch.done.map((x, i) => `${i + 1}. ${x}`).join('; ') + '.' : ''));
+      out.push(`CAMPAIGN PROGRESS: chapter ${ch.n || 1}, game master turn ${turns + 1} overall, turn ${storyTurns(c, ch.start || 0) + 1} of this chapter (a continuous conversation counts as one turn). No hard limit – the players set the pace.` + (Array.isArray(ch.done) && ch.done.length ? ' Finished chapters: ' + ch.done.map((x, i) => `${i + 1}. ${x}`).join('; ') + '.' : ''));
       out.push(c.campaignEnding ? 'CAMPAIGN ENDING (fixed – every chapter leads towards it; refine details, never move it further away):\n' + c.campaignEnding
         : 'CAMPAIGN ENDING: not fixed yet. Fix it now in your plan ("CAMPAIGN ENDING:" line), derived from the hidden truth and what has happened so far.');
       out.push(ch.ending ? 'CHAPTER ENDING (fixed – keep it in sight and steer towards it; never move it further away):\n' + ch.ending
         : 'CHAPTER ENDING: not fixed yet. Fix it now in your plan ("CHAPTER ENDING:" line): the climax of this chapter, reachable from where the players are – no new detours.');
     } else {
-      out.push(`STORY PROGRESS: one-shot, game master turn ${turns + 1} (aim for the climax after roughly 30–50 turns at a normal pace – no hard limit, the players set the pace).`);
+      out.push(`STORY PROGRESS: one-shot, story turn ${turns + 1} – a continuous conversation counts as one turn (aim for the climax after roughly 30–50 turns at a normal pace – no hard limit, the players set the pace).`);
       if (c.ending) out.push('THE ENDING (fixed – keep it in sight and steer towards it; you may refine details, but never move it further away):\n' + c.ending);
       else if (turns > 0) out.push('THE ENDING: not fixed yet. Fix it now in your plan ("ENDING:" line): derive it from the hidden truth and what has happened so far, close enough that the players can reach it from where they are – no new detours.');
     }
@@ -999,7 +1024,7 @@ Reply with the corrected text only: no preface, no comments, no quotes or code f
     return t;
   }
 
-  const api = { styleFlags, writeTask, beatsRules, lightProofTask, storyRules, progressState, modeOf, proofTask, cleanProof, repeatedSentences, dropRepeats, recentLines, germanStyleRules, pcNames, isPcName, systemPrompt, stateMessage, groupRules, oocTask, classTask, scenarioTask, openingTask, chronicleTask, parse, tryJson, visible, buildMessages, stripThink, worldGenesisTask, worldUpdateTask, parseWorld, wikiContext, wikiSlug, WIKI_KINDS };
+  const api = { storyTurns, gmAct, styleFlags, writeTask, beatsRules, lightProofTask, storyRules, progressState, modeOf, proofTask, cleanProof, repeatedSentences, dropRepeats, recentLines, germanStyleRules, pcNames, isPcName, systemPrompt, stateMessage, groupRules, oocTask, classTask, scenarioTask, openingTask, chronicleTask, parse, tryJson, visible, buildMessages, stripThink, worldGenesisTask, worldUpdateTask, parseWorld, wikiContext, wikiSlug, WIKI_KINDS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Keeper = api;
 })(typeof window !== 'undefined' ? window : globalThis);
