@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "Consistent scenes: the game master now records a scene state each turn (place, time of day, who and what is where) and gets it back next turn. Fewer, simpler notes; the writer drops contradictions; proofreading no longer changes meaning.",
+  "release_note": "New narration tone as chosen: like a readable novel with simple words, told as one scene instead of note by note, with new example paragraphs. Minor notes may be dropped; rolls, clues and the final situation stay. Proofreading no longer flattens the tone.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.28.1",
+  "version": "1.28.2",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62820490,
-    "arm64": 62465726
+    "amd64": 62821073,
+    "arm64": 62466301
   }
 }
