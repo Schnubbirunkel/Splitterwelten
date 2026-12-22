@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "Only one hint appears above the input: when a roll or a choice is waiting, its hint replaces the “New message” button.",
+  "release_note": "Clarity over style: shorter, clear narration, always present tense and from the player character's view, fixed form of address. Typical patterns are detected and rewritten. New: the “⋯” button on each reply shows and copies what the game master, wording and proofreading produced.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.27.1",
+  "version": "1.28.0",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62816351,
-    "arm64": 62461589
+    "amd64": 62819823,
+    "arm64": 62465059
   }
 }
