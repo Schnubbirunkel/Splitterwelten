@@ -2064,12 +2064,20 @@
     if (!MP() || isOwner()) { c.settings.proofread = passFlags().proof; c.settings.wording = passFlags().wording; }
     return c.settings.wording === undefined ? false : !!c.settings.proofread;
   }
+  /** Erzählweise: "write" = Spielleitung liefert Notizen, Formulierungs-KI schreibt den Text; "rewrite" = Entwurf überarbeiten */
+  const narrateOf = ui => ((ui || {}).narrate === 'rewrite' ? 'rewrite' : 'write');
+  function writeOn() {
+    const c = S.campaign; if (!c || !wordingOn()) return false;
+    if (!MP() || isOwner()) c.settings.narrate = narrateOf(S.settings.ui);
+    return narrateOf(c.settings) === 'write';
+  }
   /** Leitung: eigene Einstellung in die Kampagne übernehmen, damit sie auch gilt, wenn ein Mitspieler den Zug auslöst */
   function syncPasses() {
     const c = S.campaign; if (!c || !c.settings || !isOwner()) return;
     const f = passFlags();
-    if (c.settings.wording === f.wording && c.settings.proofread === f.proof) return;
-    c.settings.wording = f.wording; c.settings.proofread = f.proof;
+    const n = narrateOf(S.settings.ui);
+    if (c.settings.wording === f.wording && c.settings.proofread === f.proof && c.settings.narrate === n) return;
+    c.settings.wording = f.wording; c.settings.proofread = f.proof; c.settings.narrate = n;
     if (MP()) markDirty();
   }
   /** Ein Nachbearbeitungs-Durchgang über die fertige Erzählung (Text bleibt sichtbar, Hinweis darunter) */
@@ -2096,6 +2104,57 @@
       return text;
     } finally {
       if (seq === S.seq) { S.busy = false; S.proofing = false; S.holdText = S.streamText; S.streamText = ''; S.abort = null; }
+    }
+  }
+  /** Namen aus der Kampagne (Figuren, Wiki), die in den Notizen stehen, müssen auch im Text vorkommen */
+  function missingNames(notes, prose) {
+    const c = S.campaign; const names = new Set();
+    Keeper.pcNames(c).forEach(n => names.add(n));
+    (S.wiki || []).forEach(p => p && p.title && names.add(p.title));
+    const low = prose.toLowerCase();
+    return [...names].filter(n => n && n.length > 2 && notes.includes(n) && !low.includes(n.toLowerCase().split(/\s+/)[0].slice(0, Math.max(4, Math.min(8, n.length - 1)))));
+  }
+  /** Erzählweise „Neu schreiben“: aus den Notizen der Spielleitung den Text schreiben lassen (live mitlesbar) */
+  async function writeNarration(notes, ctx) {
+    const seq = S.seq; let frame = 0;
+    const run = async extra => {
+      S.busy = true; S.proofing = false; S.busyNote = t('game.writing'); S.streamText = ''; S.holdText = ''; S.abort = new AbortController();
+      renderLog(); updateComposer();
+      const meta = {};
+      const out = await API.chat(Keeper.writeTask(notes, narrLang(), Object.assign({}, ctx, extra)), {
+        role: 'wording', temperature: 0.7, max_tokens: Math.min(8000, Math.ceil(notes.length * 1.5) + 1500), campaignId: S.campaignId, signal: S.abort.signal, meta,
+        onDelta: full => {
+          if (seq !== S.seq) return;
+          liveSend(full, false);
+          if (frame) return;
+          frame = requestAnimationFrame(() => {
+            frame = 0; if (seq !== S.seq) return;
+            S.streamText = Keeper.visible(full);
+            const el = $('#streamMsg');
+            if (el && S.streamText) { el.innerHTML = md(S.streamText); fitSpacer($('#log')); scrollLog(true); }
+          });
+        },
+      });
+      return { text: Keeper.stripThink(String(out || '')).trim(), finish: meta.finish };
+    };
+    try {
+      let r;
+      try { r = await run({}); }
+      catch (e) { if (e.name === 'AbortError' || seq !== S.seq) throw e; r = await run({}); } // ein zweiter Versuch
+      if (seq !== S.seq) return null;
+      if (!r.text || r.finish === 'length') r = await run({});
+      if (seq !== S.seq) return null;
+      const miss = r.text ? missingNames(notes, r.text) : [];
+      if (miss.length) { const r2 = await run({ missing: miss }); if (seq !== S.seq) return null; if (r2.text && r2.finish !== 'length' && missingNames(notes, r2.text).length < miss.length) r = r2; }
+      if (!r.text) { passFail('write', 'rejected'); return null; }
+      return r.text;
+    } catch (e) {
+      if (e.name === 'AbortError') { S.passStopped = true; return S.streamText || null; }
+      if (seq === S.seq) passFail('write', errText(e));
+      return null;
+    } finally {
+      if (frame) cancelAnimationFrame(frame);
+      if (seq === S.seq) { S.busy = false; S.busyNote = ''; S.holdText = S.streamText; S.streamText = ''; S.abort = null; renderLog(); updateComposer(); }
     }
   }
   /** Fehlgeschlagene Überarbeitung merken: wird an der Antwort angezeigt, damit nicht still der Rohtext stehen bleibt */
@@ -2150,12 +2209,24 @@
   async function gmTurn() {
     const seq = S.seq;
     const done = await liveTurn(async () => {
-      const raw = await streamGM(Keeper.buildMessages(S.campaign, { wiki: S.wiki }));
+      const write = writeOn();
+      const raw = await streamGM(Keeper.buildMessages(S.campaign, { wiki: S.wiki, beats: write }), 'logic', { beats: write });
       if (raw === null) return false;
+      if (write && S.gmAborted) { pushMsg('error', t('game.aborted')); markDirty(); renderLog(); return false; }
       const p = Keeper.parse(raw);
       let narration = p.narration || (p.commands.length ? '' : Keeper.visible(raw));
       let meta = Keeper.stripThink(raw).replace(/<secret>[\s\S]*?<\/secret>/i, '').replace(/<plan>[\s\S]*?(<\/plan>|(?=<engine)|$)/i, '').trim();
-      if (narration) {
+      if (narration && write) {
+        // Die Notizen bleiben im Verlauf für die Spielleitung (raw), die Spieler lesen den geschriebenen Text
+        S.passFail = []; S.passStopped = false;
+        const prev = S.campaign.messages.filter(m => m.role === 'gm' && m.text).slice(-1).map(m => m.text)[0] || '';
+        const prose = await writeNarration(narration, { prev, formal: ['coc', 'dg'].includes(S.campaign.system) });
+        if (seq !== S.seq) return false;
+        if (prose) {
+          narration = prose;
+          if (proofOn() && !S.passStopped) { S.holdText = narration; narration = await textPass(narration, 'proof'); if (seq !== S.seq) return false; }
+        }
+      } else if (narration) {
         const fixed = await polishNarration(narration);
         if (seq !== S.seq) return false;
         if (fixed !== narration) { meta = meta.includes(narration) ? meta.replace(narration, () => fixed) : fixed + (p.commands.length ? '\n<engine>' + JSON.stringify(p.commands) + '</engine>' : ''); narration = fixed; }
@@ -2293,9 +2364,10 @@
     if (done || Date.now() - liveT > 700) go(); else liveTimer = setTimeout(go, 700);
   }
 
-  async function streamGM(messages, role) {
-    const seq = S.seq; const ooc = S.oocStream;
-    S.busy = true; S.streamText = ''; S.holdText = ''; S.abort = new AbortController(); S.remoteBusy = false;
+  async function streamGM(messages, role, gopts) {
+    const seq = S.seq; const ooc = S.oocStream; const beats = !!(gopts && gopts.beats);
+    S.busy = true; S.streamText = ''; S.holdText = ''; S.abort = new AbortController(); S.remoteBusy = false; S.gmAborted = false;
+    if (beats) S.busyNote = t('game.planning');
     renderLog(); updateComposer();
     liveSend('', false);
     let raw = '';
@@ -2306,6 +2378,7 @@
         onDelta: full => {
           if (seq !== S.seq) return;
           raw = full;
+          if (beats) return; // nur Notizen für die Formulierungs-KI: nicht anzeigen
           liveSend(raw, false);
           if (frame) return;
           frame = requestAnimationFrame(() => {
@@ -2317,7 +2390,7 @@
         },
         onThinking: n => {
           const el = $('#streamMsg');
-          if (!el || S.streamText) return;
+          if (!el || S.streamText || beats) return;
           const txt = t('game.thinking', { n: Math.round(n / 4) });
           const em = $('.thinking em', el);
           if (em) em.textContent = txt;
@@ -2326,12 +2399,13 @@
       });
       if (seq !== S.seq) return null;
       if (!Keeper.stripThink(raw).trim()) throw new Error('empty_reply');
-      if (!S.oocStream) S.holdText = Keeper.visible(raw); // bleibt stehen, bis die fertige Nachricht übernommen ist
+      if (!S.oocStream && !beats) S.holdText = Keeper.visible(raw); // bleibt stehen, bis die fertige Nachricht übernommen ist
       return raw;
     } catch (e) {
       if (seq !== S.seq) return null; // Kampagne inzwischen verlassen
       const extra = ooc ? { ooc: true } : undefined;
       if (e.name === 'AbortError') {
+        if (beats && Keeper.visible(raw)) { S.gmAborted = true; return raw; }
         if (Keeper.visible(raw)) return raw; // abgebrochen, aber Text vorhanden -> behalten
         pushMsg('error', t('game.aborted'), extra);
       } else {
@@ -2343,7 +2417,7 @@
       if (frame) cancelAnimationFrame(frame);
       if (seq === S.seq) {
         if (ooc) liveSend('', true); // Spielzüge beendet liveTurn, wenn alles gespeichert ist
-        S.busy = false; S.abort = null; S.streamText = '';
+        S.busy = false; S.abort = null; S.streamText = ''; if (beats) S.busyNote = '';
         renderLog(); updateComposer();
       }
     }
@@ -3740,6 +3814,8 @@
           <label class="check"><input type="checkbox" id="dice3d" ${s.ui.dice3d !== false ? 'checked' : ''}> ${esc(t('set.dice3d'))}</label>
           <label class="check"><input type="checkbox" id="wording" ${passFlags().wording ? 'checked' : ''}> ${esc(t('set.wording'))}</label>
           <p class="hint">${esc(t('set.wordingHint'))}</p>
+          <label class="narrate-pick">${esc(t('set.narrate'))}<select id="narrate"><option value="write" ${narrateOf(s.ui) === 'write' ? 'selected' : ''}>${esc(t('set.narrate.write'))}</option><option value="rewrite" ${narrateOf(s.ui) === 'rewrite' ? 'selected' : ''}>${esc(t('set.narrate.rewrite'))}</option></select></label>
+          <p class="hint">${esc(t('set.narrateHint'))}</p>
           <label class="check"><input type="checkbox" id="proofread" ${passFlags().proof ? 'checked' : ''}> ${esc(t('set.proofread'))}</label>
           <p class="hint">${esc(t('set.proofreadHint'))}</p>
           <div class="row end"><button class="btn primary">${esc(t('save'))}</button></div>
@@ -3814,7 +3890,7 @@
     };
     $('#uiForm', m).onsubmit = async e => {
       e.preventDefault();
-      const ui = { lang: $('#uiLang', m).value, narrLang: $('#narrLang', m).value, fontSize: +$('#fontSize', m).value, autoRoll: $('#autoRoll', m).checked, dice3d: $('#dice3d', m).checked, proofread: $('#proofread', m).checked, wording: $('#wording', m).checked };
+      const ui = { lang: $('#uiLang', m).value, narrLang: $('#narrLang', m).value, fontSize: +$('#fontSize', m).value, autoRoll: $('#autoRoll', m).checked, dice3d: $('#dice3d', m).checked, proofread: $('#proofread', m).checked, wording: $('#wording', m).checked, narrate: $('#narrate', m).value };
       try {
         await API.saveSettings({ ui });
         Object.assign(S.settings.ui, ui); syncPasses();

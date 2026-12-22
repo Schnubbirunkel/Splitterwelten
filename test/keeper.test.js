@@ -131,3 +131,14 @@ test('Abgebrochenes Nachdenken landet nicht in der Geschichte', () => {
   assert.equal(K.parse('<think>Ich überlege noch').narration, '');
   assert.equal(K.cleanProof('<think>Ich überlege noch lange genug für die Längenprüfung.', 'Der Originaltext bleibt hier stehen, ganz sicher.'), 'Der Originaltext bleibt hier stehen, ganz sicher.');
 });
+
+test('Erzählweise „Neu schreiben“: Notizen-Regel und Schreibauftrag', () => {
+  const c = { system: 'coc', settings: { narrLang: 'de' }, character: R.createCharacter('coc', { name: 'Ada Brandt' }), scene: {}, clues: [], npcs: [], notes: [], secret: 's', chronicle: '', messages: [{ role: 'gm', text: 'a' }, { role: 'player', text: 'p' }] };
+  const withBeats = K.buildMessages(c, { beats: true })[0].content;
+  const without = K.buildMessages(c, {})[0].content;
+  assert.ok(withBeats.includes('NARRATION AS NOTES'));
+  assert.ok(!without.includes('NARRATION AS NOTES'));
+  const w = K.writeTask('- Ada findet einen Schlüssel', 'de', { prev: 'Vorher.', formal: true, missing: ['Ada Brandt'] });
+  assert.ok(w[0].content.includes('„Sie“'));
+  assert.ok(w[1].content.includes('Ada Brandt') && w[1].content.includes('NOTIZEN DER SPIELLEITUNG'));
+});

@@ -183,7 +183,7 @@ function serverLlm() {
 
 const DEFAULT_SETTINGS = {
   llm: { mode: 'server', baseUrl: '', model: '', roles: {}, temperature: 0.85, maxTokens: 0, reasoning: '', stream: true, extraHeaders: {} },
-  ui: { lang: 'de', narrLang: 'de', autoRoll: false, dice3d: true, wording: true, proofread: true, fontSize: 17 },
+  ui: { lang: 'de', narrLang: 'de', autoRoll: false, dice3d: true, wording: true, proofread: true, narrate: 'write', fontSize: 17 },
 };
 function userSettings(userId) {
   const r = db.prepare('SELECT settings, api_key_enc FROM users WHERE id = ?').get(userId);
@@ -414,6 +414,7 @@ route('PUT', '/api/settings', {}, (req, res, body, user) => {
     if (body.ui.dice3d !== undefined) ui.dice3d = !!body.ui.dice3d;
     if (body.ui.proofread !== undefined) ui.proofread = !!body.ui.proofread;
     if (body.ui.wording !== undefined) ui.wording = !!body.ui.wording;
+    if (body.ui.narrate !== undefined) ui.narrate = body.ui.narrate === 'rewrite' ? 'rewrite' : 'write';
     if (body.ui.fontSize !== undefined) ui.fontSize = Math.max(13, Math.min(24, body.ui.fontSize | 0));
   }
   db.prepare('UPDATE users SET settings = ? WHERE id = ?').run(JSON.stringify({ llm, ui }), user.id);

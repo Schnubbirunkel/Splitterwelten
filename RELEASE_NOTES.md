@@ -1,12 +1,6 @@
-# 1.26.7
+# 1.27.0
 
-Großer Check-up der ganzen App, nur Fehlerkorrekturen:
-
-- **Server:** Eine kaputte Adresse konnte den ganzen Server ohne Anmeldung zum Absturz bringen. Das ist behoben.
-- **Spielleitung:** Hinweise, Proben und Auswahlmöglichkeiten gingen verloren, wenn die KI im Befehlsblock deutsche Anführungszeichen benutzte oder die Antwort mittendrin abbrach.
-- **Verlassen und Neuladen:** Wer während einer Antwort die Kampagne wechselt, bekommt sie nicht mehr in die falsche Geschichte. Unbeantwortete Züge lassen sich mit „Nochmal versuchen“ fortsetzen. Getippter Text bleibt beim Neuzeichnen stehen.
-- **Stopp** funktioniert auch bei der Welterschaffung und überspringt eine laufende Textkorrektur.
-- **Gruppe:** Die Runde wartet nicht mehr auf Ausgestiegene, entfernte Spieler werden sofort getrennt, alte Auswahlmöglichkeiten blitzen nicht mehr auf, Weltstand und Chronik gehen beim Abgleich nicht mehr verloren, und zwei offene Tabs lösen keinen doppelten Zug mehr aus.
-- **Konto löschen** funktioniert wieder.
-- **Admin:** Die Vorgaben für Nachdenken und Antwortlänge werden nicht mehr vom KI-Reiter mit alten Werten überschrieben.
-- **Veteranen** starten geheilt und ohne alte Zustände. Tote Figuren werden nicht mehr als Veteranen angeboten.
+- Neue Erzählweise „Neu schreiben“, ab jetzt Standard: Die Spielleitung liefert nur noch Notizen mit Ablauf, Fakten, Würfelfolgen und Hinweisen. Die Formulierungs-KI schreibt daraus den Text frei auf Deutsch, statt einen holprigen Entwurf zu überarbeiten. Du liest live den fertigen Text mit, während die Spielleitung plant, steht „Die Spielleitung plant die Szene …“.
+- Der alte Weg bleibt wählbar: Einstellungen → Oberfläche → „Erzählweise“, direkt unter „Formulierung verbessern lassen“. In der Gruppe gilt die Einstellung der Leitung.
+- Namen von Figuren und Wiki-Einträgen, die in den Notizen stehen, müssen im Text vorkommen; fehlt einer, wird einmal neu geschrieben. Würfelergebnisse und neue Hinweise erscheinen wie bisher zusätzlich als eigene Zeilen.
+- Gegen gewollt literarische Vergleiche („wie jemand, der …“, „als wäre …“): Schreiben und Korrekturlesen nehmen im Zweifel den schlichten Satz, das Korrekturlesen darf misslungene Vergleiche streichen.

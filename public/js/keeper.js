@@ -675,6 +675,7 @@ ${transcript}
     if (gr) msgs[0].content += '\n\n' + gr;
     msgs[0].content += '\n\n' + storyRules(c) + '\n\n' + repetitionRules();
     if ((c.settings.narrLang || 'de') === 'de') msgs[0].content += '\n\n' + germanStyleRules(false);
+    if (opts.beats) msgs[0].content += '\n\n' + beatsRules(c.settings.narrLang || 'de');
     const hist = c.messages.filter(m => !m.summarized && (m.role === 'player' || m.role === 'gm' || m.role === 'engine'));
     const recent = hist.slice(-(opts.window || 30));
     for (const m of recent) {
@@ -730,6 +731,7 @@ ${transcript}
 - Jeder Satz muss wörtlich genommen Sinn ergeben. Wenn du unsicher bist, wie man etwas auf Deutsch sagt, formuliere es einfacher.
 - Kurze, klare Hauptsätze; das Verb an die zweite Stelle. Keine englischen Partizipkonstruktionen („…, seine Stimme leise.“, „Sich umdrehend …“) – mach daraus eigene Sätze.
 - Figuren reden wie echte Menschen ihrer Herkunft: umgangssprachlich, knapp, mit Ecken. Keine steifen Lehrbuchsätze, keine Floskeln.
+- Vergleiche mit „wie“, „als ob“ oder „als wäre“ nur selten und nur, wenn sie sofort ein klares Bild ergeben. Keine gewollt literarischen Vergleiche, die man erst entschlüsseln muss. Gefühle zeigst du durch Handlung, Haltung und Wortwahl, statt sie zu erklären. Im Zweifel nimm den schlichten Satz.
 - Keine englischen Wörter, außer es sind feste Begriffe der Spielwelt. Deutsche Anführungszeichen „…“.
 - Gleichbleibende Zeitform und Erzählperspektive; die Spielerfigur wird mit „du“ angesprochen.
 ${forEditor ? 'Typische Fehler, die du ersetzen musst' : 'Vermeide diese typischen Fehler'} (falsch → richtig):
@@ -855,12 +857,56 @@ Reply with the finished text only: no preface, no comments, no quotes or code fe
     user += (de ? 'ZU ÜBERARBEITENDER TEXT:\n' : 'TEXT TO EDIT:\n') + String(text);
     return [{ role: 'system', content: sys }, { role: 'user', content: user }];
   }
+  /** Erzählweise „Neu schreiben“: Die Spielleitung liefert nur Notizen, die Formulierungs-KI schreibt daraus den Text */
+  function beatsRules(lang) {
+    return `NARRATION AS NOTES (very important – a separate writer turns your notes into the prose the players read; you do NOT write prose yourself):
+Write the narration part (everything outside <title>, <secret>, <plan> and <engine>) as a compact list of notes in English, one per line, each starting with "- ". In order of events, include:
+- every event and the outcome of every action, including how dice results play out and their consequences (wounds, damage, losses, gains);
+- what the characters perceive that matters, plus at most one or two concrete, vivid details per scene (a sound, a smell, an object) – no padding;
+- every NPC who speaks: who says what, in gist. If a line must be said in a particular way, write it in quotes in ${LANG_NAME[lang] || 'English'};
+- all names, numbers, places, items, clues and secrets revealed, exactly as they matter;
+- the closing situation: what is happening right now and what the players face or are asked.
+No prose sentences, no adjectives for their own sake, no headings. Commands, options, plan and secret exactly as usual.`;
+  }
+  /** Schreibauftrag für die Formulierungs-KI: aus den Notizen der Spielleitung den Erzähltext schreiben */
+  function writeTask(notes, lang, ctx) {
+    ctx = ctx || {};
+    const de = lang !== 'en';
+    const addr = ctx.formal ? (de ? '„Sie“' : 'formal') : (de ? '„du“' : 'informal');
+    const sys = de ? `Du bist die Erzählstimme eines Pen-&-Paper-Rollenspiels und schreibst für deutsche Muttersprachler. Du bekommst die Notizen der Spielleitung (Stichpunkte, oft auf Englisch) und schreibst daraus den Text, den die Spieler lesen – direkt auf Deutsch, so wie eine gute deutsche Autorin es schreiben würde.
+- Alles aus den Notizen muss im Text vorkommen: jedes Ereignis, jedes Ergebnis einer Probe und seine Folgen, alle Namen, Zahlen, Orte, Gegenstände, Hinweise, Verletzungen und am Ende die aktuelle Lage bzw. die Frage an die Spieler. Erfinde nichts, was Handlung oder Fakten ändert. Atmosphäre darfst du mit wenigen konkreten Details ergänzen.
+- Die Notizen liefern den Inhalt, nicht den Wortlaut. Übersetze nicht Wort für Wort. Nimm die Wörter, die ein deutscher Muttersprachler hier benutzen würde. Ist ein Begriff unklar oder gibt es ihn im Deutschen nicht, beschreib einfach, was gemeint ist.
+- Wörtliche Rede aus den Notizen gibst du sinngemäß und natürlich klingend wieder, in deutschen Anführungszeichen „…“.
+- Sprich die Spielerfigur in der zweiten Person an, genauso wie in der vorigen Antwort (du oder Sie). Gibt es keine vorige Antwort, nimm ${addr}. Erzähle im Präsens, wenn die vorige Antwort nichts anderes vorgibt.
+- Länge: so lang wie nötig, meist ein bis vier Absätze. Keine Überschriften, keine Listen, keine Auswahlmöglichkeiten, keine Befehle oder Zahlenblöcke. Markdown (*kursiv*, **fett**) sparsam; @Namen bleiben.
+- Wiederhole nichts, was in der vorigen Antwort schon gesagt wurde.
+
+${germanStyleRules(true)}
+
+Antworte nur mit dem fertigen Erzähltext – ohne Vorbemerkung, ohne Kommentar.`
+      : `You are the narrating voice of a tabletop role-playing game. You get the game master's notes (bullet points) and write the text the players read, as a skilled native English author would.
+- Everything in the notes must appear: every event, every roll outcome and its consequences, all names, numbers, places, items, clues, wounds and, at the end, the current situation or the question to the players. Invent nothing that changes plot or facts; you may add a few concrete details for atmosphere.
+- The notes give the content, not the wording. Spoken lines may be rephrased naturally.
+- Address the player's character in the second person, as in the previous reply. Use present tense unless the previous reply did otherwise.
+- Length: as long as needed, usually one to four paragraphs. No headings, no lists, no options, no commands. Keep any @Name mentions.
+- Do not repeat what the previous reply already said. Similes only when they are instantly clear; show feelings through action rather than explaining them.
+
+${repetitionRules()}
+
+Reply with the finished narration only: no preface, no comments.`;
+    let user = '';
+    if (ctx.prev) user += (de ? 'Zum Zusammenhang – die vorige Antwort, wie die Spieler sie gelesen haben (nicht wiederholen):\n' : 'For context – the previous reply as the players read it (do not repeat it):\n') + String(ctx.prev).slice(-1500) + '\n\n';
+    if (ctx.missing && ctx.missing.length) user += (de ? 'Im letzten Versuch fehlten diese Namen – sie müssen vorkommen: ' : 'Your last attempt left out these names – they must appear: ') + ctx.missing.join(', ') + '\n\n';
+    user += (de ? 'NOTIZEN DER SPIELLEITUNG:\n' : 'GAME MASTER NOTES:\n') + String(notes);
+    return [{ role: 'system', content: sys }, { role: 'user', content: user }];
+  }
   /** Korrekturlesen: nur Fehler beheben (Rechtschreibung, Grammatik, Zeichensetzung, offensichtliche Lehnübersetzungen), Stil und Inhalt bleiben */
   function lightProofTask(text, lang) {
     const de = lang !== 'en';
     const sys = de ? `Du bist Korrektorin für deutschsprachige Rollenspiel-Erzählungen. Korrigiere im Text unten Fehler: Rechtschreibung, Grammatik, falsche Fälle und Artikel, Zeichensetzung, falsche Anführungszeichen und wörtlich aus dem Englischen übersetzte Wendungen.
 - Dazu zählen auch Wörter, die es im Deutschen nicht gibt oder die hier falsch verwendet sind, und schiefe Verbindungen: Ersetze sie durch das übliche deutsche Wort (z. B. „Fußwerk im Sand“ → „Fußspuren im Sand“, „der Motor machte aus“ → „der Motor ging aus“, „sie nahm eine Entscheidung“ → „sie traf eine Entscheidung“).
 - Verdrehte oder unvollständige Sätze stellst du so um, dass sie korrekt und verständlich sind.
+- Schiefe oder unverständliche Vergleiche („wie …“, „als ob …“, „als wäre …“), die kein klares Bild ergeben, streichst du oder ersetzt sie durch eine schlichte Aussage.
 - Alles, was korrekt und verständlich ist, bleibt Wort für Wort stehen. Inhalt, Länge und Absätze bleiben. Nichts hinzufügen, nichts weglassen.
 - Markdown (**fett**, *kursiv*) und @Namen bleiben erhalten.
 Gib den vollständigen Text bis zum letzten Satz zurück, nicht nur einen Teil.
@@ -890,7 +936,7 @@ Reply with the corrected text only: no preface, no comments, no quotes or code f
     return t;
   }
 
-  const api = { lightProofTask, storyRules, progressState, modeOf, proofTask, cleanProof, repeatedSentences, dropRepeats, recentLines, germanStyleRules, pcNames, isPcName, systemPrompt, stateMessage, groupRules, oocTask, classTask, scenarioTask, openingTask, chronicleTask, parse, tryJson, visible, buildMessages, stripThink, worldGenesisTask, worldUpdateTask, parseWorld, wikiContext, wikiSlug, WIKI_KINDS };
+  const api = { writeTask, beatsRules, lightProofTask, storyRules, progressState, modeOf, proofTask, cleanProof, repeatedSentences, dropRepeats, recentLines, germanStyleRules, pcNames, isPcName, systemPrompt, stateMessage, groupRules, oocTask, classTask, scenarioTask, openingTask, chronicleTask, parse, tryJson, visible, buildMessages, stripThink, worldGenesisTask, worldUpdateTask, parseWorld, wikiContext, wikiSlug, WIKI_KINDS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Keeper = api;
 })(typeof window !== 'undefined' ? window : globalThis);
