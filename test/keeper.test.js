@@ -104,3 +104,30 @@ test('Spielart: One-Shot und Kampagne', () => {
   const p = K.parse('Text.\n<engine>[{"cmd":"chapter_end","title":"Die Mine"},{"cmd":"story_end"}]</engine>');
   assert.deepEqual(p.commands.map(x => x.cmd), ['chapter_end', 'story_end']);
 });
+
+test('Befehle mit deutschen Anführungszeichen, Zeilenumbrüchen und Abbruch gehen nicht verloren', () => {
+  const cmds = x => K.parse('Text.\n' + x).commands;
+  let c = cmds('<engine>[{"cmd":"clue","text":"Zettel: „Leuchtturm. Mitternacht.“"},{"cmd":"options","choices":[{"text":"Ich frage: „Wer bist du?“"},{"text":"Gehen"}]}]</engine>');
+  assert.deepEqual(c.map(x => x.cmd), ['clue', 'options']);
+  assert.equal(c[0].text, 'Zettel: „Leuchtturm. Mitternacht.“');
+  assert.equal(c[1].choices.length, 2);
+  // deutsch geöffnet, mit geradem Zeichen geschlossen
+  c = cmds('<engine>[{"cmd":"options","choices":[{"text":"Ich frage „Wer?" laut"},{"text":"Gehen"}]}]</engine>');
+  assert.equal(c[0].choices[0].text, 'Ich frage „Wer?“ laut');
+  // typografische Zeichen als JSON-Begrenzer
+  assert.equal(cmds('<engine>[{“cmd”:“clue”,“text”:“a”}]</engine>')[0].text, 'a');
+  // echter Zeilenumbruch in einer Zeichenkette
+  assert.equal(cmds('<engine>[{"cmd":"clue","text":"a\nb"}]</engine>')[0].text, 'a\nb');
+  // am Tokenlimit abgeschnitten: fertige Vorschläge bleiben
+  c = cmds('<engine>[{"cmd":"clue","text":"a"},{"cmd":"options","choices":[{"text":"A"},{"text":"B"},{"te');
+  assert.deepEqual(c.map(x => x.cmd), ['clue', 'options']);
+  assert.equal(c[1].choices.length, 2);
+  const w = K.parseWorld('{"title":"T","secret":"Er sagt „Nein“.","pages":[{"title":"Turm „Alt“","kind":"place","body":"x\ny"}]}');
+  assert.equal(w.secret, 'Er sagt „Nein“.');
+  assert.equal(w.pages.length, 1);
+});
+
+test('Abgebrochenes Nachdenken landet nicht in der Geschichte', () => {
+  assert.equal(K.parse('<think>Ich überlege noch').narration, '');
+  assert.equal(K.cleanProof('<think>Ich überlege noch lange genug für die Längenprüfung.', 'Der Originaltext bleibt hier stehen, ganz sicher.'), 'Der Originaltext bleibt hier stehen, ganz sicher.');
+});

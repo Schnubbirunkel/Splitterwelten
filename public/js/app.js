@@ -19,13 +19,15 @@
     draft: null, editSheet: false, showSecret: false,
     // Mehrspieler
     role: null, members: [], online: [], invite: null, base: null, advancing: false, remotePending: false,
-    remoteBusy: false, remoteText: '', sheetUid: null, mergeTries: 0,
+    remoteBusy: false, remoteText: '', remoteAt: 0, sheetUid: null, mergeTries: 0,
+    seq: 0, // zählt bei jedem Betreten/Verlassen einer Kampagne hoch: laufende KI-Antworten erkennen daran, dass sie zu spät kommen
   };
 
   const lang = () => (S.settings && S.settings.ui && S.settings.ui.lang) || localStorage.getItem('sw_lang') || ((navigator.language || 'de').startsWith('en') ? 'en' : 'de');
   const t = (k, vars) => I18N.t(lang(), k, vars);
   const narrLang = () => (S.campaign && S.campaign.settings.narrLang) || (S.settings && S.settings.ui.narrLang) || 'de';
   const clone = o => JSON.parse(JSON.stringify(o));
+  const DEVICE = uid(); // dieses Fenster (für die Sperre des Spielleiter-Zugs)
 
   // ---------------------------------------------------------------- Mehrspieler-Hilfen
   const sameId = (a, b) => a !== undefined && a !== null && b !== undefined && b !== null && String(a) === String(b);
@@ -48,6 +50,8 @@
     return [{ uid: c.ownerId, user: c.ownerName || '', ch: c.character }]
       .concat(Object.entries(c.players || {}).map(([id, p]) => ({ uid: +id, user: p.name, ch: p.character })));
   }
+  /** Figur eines Spielers, der die Gruppe verlassen hat (oder nach einem Import nicht dabei ist): auf sie wird nicht gewartet */
+  const isGone = x => !sameId(x.uid, S.campaign.ownerId) && !sameId(x.uid, meId()) && !(S.members || []).some(m => sameId(m.id, x.uid));
   const firstName = s => String(s || '').trim().split(/\s+/)[0].toLowerCase();
   // ---------------------------------------------------------------- Dialoge zwischen Spielerfiguren (@Name)
   const DIALOG_IDLE = 120000; // nach 2 Minuten Stille gilt ein Gespräch als beendet
@@ -86,7 +90,11 @@
       inp.focus(); updateComposer();
     }));
   }
-  setInterval(() => { if (S.view === 'game' && MP() && !S.busy) maybeAdvance(); }, 15000);
+  setInterval(() => {
+    // Gerät mit dem laufenden Zug ist weg (Tab zu, Verbindung verloren): nicht ewig auf seinen Text warten
+    if (S.remoteBusy && Date.now() - S.remoteAt > 90000) { S.remoteBusy = false; S.remoteText = ''; refreshGame(); remoteUpdate(); }
+    if (S.view === 'game' && MP() && !S.busy) maybeAdvance();
+  }, 15000);
   /** Für welchen Charakter gilt ein Befehl der KI? Rückgabe: Nutzer-ID (Einzelspiel: undefined) */
   function whoOf(cmd) {
     if (!MP()) return undefined;
@@ -108,7 +116,7 @@
   function roundStatus() {
     const acts = (S.campaign.round && S.campaign.round.actions) || {};
     const list = party();
-    return { acted: list.filter(x => acts[String(x.uid)]), waiting: list.filter(x => !acts[String(x.uid)]), meActed: !!acts[String(meId())], any: Object.keys(acts).length > 0 };
+    return { acted: list.filter(x => acts[String(x.uid)]), waiting: list.filter(x => !acts[String(x.uid)] && !isGone(x)), meActed: !!acts[String(meId())], any: Object.keys(acts).length > 0 };
   }
   function applyPeople(r) {
     if (!r) return;
@@ -125,16 +133,19 @@
     if (eq(mine, base)) return theirs;
     if (eq(theirs, base) || theirs === undefined) return mine;
     if (Array.isArray(mine) && Array.isArray(theirs)) {
-      const idd = x => x && typeof x === 'object' && x.id !== undefined;
       const b0 = Array.isArray(base) ? base : [];
-      if (mine.every(idd) && theirs.every(idd) && b0.every(idd)) {
-        const b = new Map(b0.map(x => [x.id, x])), m = new Map(mine.map(x => [x.id, x])), th = new Set(theirs.map(x => x.id));
+      // Schlüssel: id, sonst Zeit + Text (Hinweise, Würfelprotokoll, Wünsche) oder Name (NSC) – nur wenn eindeutig
+      const key = x => !x || typeof x !== 'object' ? undefined : x.id !== undefined ? 'i' + x.id : typeof x.t === 'number' && x.text !== undefined ? 't' + x.t + x.text : typeof x.name === 'string' && x.name ? 'n' + x.name : undefined;
+      const keyed = l => { const ks = l.map(key); return !ks.includes(undefined) && new Set(ks).size === ks.length; };
+      if (keyed(mine) && keyed(theirs) && keyed(b0)) {
+        const b = new Map(b0.map(x => [key(x), x])), m = new Map(mine.map(x => [key(x), x])), th = new Set(theirs.map(key));
         const out = [];
         for (const x of theirs) {
-          if (b.has(x.id) && !m.has(x.id)) continue; // von mir entfernt
-          out.push(m.has(x.id) ? merge3(b.get(x.id), m.get(x.id), x) : x);
+          const k = key(x);
+          if (b.has(k) && !m.has(k)) continue; // von mir entfernt
+          out.push(m.has(k) ? merge3(b.get(k), m.get(k), x) : x);
         }
-        for (const x of mine) if (!b.has(x.id) && !th.has(x.id)) out.push(x); // neu von mir
+        for (const x of mine) if (!b.has(key(x)) && !th.has(key(x))) out.push(x); // neu von mir
         if (out.length && out.every(x => typeof x.t === 'number')) out.sort((a, c) => a.t - c.t);
         return out;
       }
@@ -192,14 +203,15 @@
     if (f) setTimeout(() => f.focus(), 30);
     return wrap.querySelector('.modal');
   }
-  function closeModal() { $$('.modal-wrap').forEach(m => m.remove()); }
+  function closeModal() { $$('.modal-wrap').forEach(m => { m.remove(); if (m._onClose) m._onClose(); }); }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
   function confirmBox(text, okLabel, danger) {
     return new Promise(res => {
       const m = modal(t('confirm'), `<p>${esc(text)}</p><div class="row end"><button class="btn ghost" data-no>${esc(t('cancel'))}</button><button class="btn ${danger ? 'danger' : 'primary'}" data-yes>${esc(okLabel || t('ok'))}</button></div>`);
-      m.querySelector('[data-yes]').onclick = () => { closeModal(); res(true); };
-      m.querySelector('[data-no]').onclick = () => { closeModal(); res(false); };
+      m.parentElement._onClose = () => res(false); // auch ✕, Esc und Klick daneben sind eine Antwort
+      m.querySelector('[data-yes]').onclick = () => { res(true); closeModal(); };
+      m.querySelector('[data-no]').onclick = () => closeModal();
     });
   }
 
@@ -302,15 +314,37 @@
   }
 
   // ---------------------------------------------------------------- Übersicht
+  /** Spiel verlassen: läuft gerade eine KI-Antwort, wird sie abgebrochen und lässt sich später neu anfordern */
+  async function leaveGame() {
+    if (S.conflict) { showConflict(); return false; }
+    if (S.savePromise) await S.savePromise; // laufendes Speichern abwarten, sonst passt danach die Version nicht
+    if (S.busy && S.campaign) {
+      const ac = S.abort; const c = S.campaign;
+      liveSend('', true);
+      S.seq++;
+      if (c.messages.length) pushMsg('error', t('game.aborted'), S.oocStream ? { ooc: true } : undefined);
+      if (ac) ac.abort();
+      S.busy = false; S.abort = null; S.dirty = true;
+    }
+    await flushSave();
+    return true;
+  }
+  /** Alles zurücksetzen, was zu einer einzelnen Kampagne gehört */
+  function resetGameState() {
+    S.seq++;
+    if (S.abort) S.abort.abort();
+    clearTimeout(S.saveTimer);
+    Object.assign(S, { busy: false, abort: null, busyNote: '', oocStream: false, proofing: false, passFail: [], passStopped: false, streamText: '', holdText: '', dirty: false, conflict: false, saveError: false, mergeTries: 0, remotePending: false, remoteBusy: false, remoteText: '', editSheet: false, showSecret: false, sheetUid: null, chat: [], chatFor: null, chatUnread: 0, spacerH: 0, pendShown: false });
+  }
   async function showHome() {
-    disconnectLive();
+    disconnectLive(); resetGameState();
     S.view = 'home'; S.campaign = null; S.campaignId = null; S.role = null; S.members = []; S.invite = null; S.sheetUid = null;
     if (location.hash) history.replaceState(null, '', location.pathname);
     render();
     try {
       const { campaigns } = await API.listCampaigns();
       renderCampaignList(campaigns);
-    } catch (e) { $('#clist').innerHTML = `<p class="form-err">${esc(errText(e))}</p>`; }
+    } catch (e) { if ($('#clist')) $('#clist').innerHTML = `<p class="form-err">${esc(errText(e))}</p>`; }
   }
 
   function topBar(center, extra) {
@@ -322,7 +356,7 @@
     </header>`;
   }
   function bindTopBar() {
-    $('#homeBtn').onclick = async () => { if (S.view === 'game') await flushSave(); showHome(); };
+    $('#homeBtn').onclick = async () => { if (S.view === 'game' && !(await leaveGame())) return; showHome(); };
     $('#setBtn').onclick = openSettings;
   }
 
@@ -953,20 +987,24 @@
     const d = S.draft;
     const desc = String(d.occDesc || '').trim();
     if (desc.length < 5) { toast(t('new.classNeedDesc'), 'bad'); return; }
+    const here = () => S.view === 'new' && S.draft === d; // inzwischen abgebrochen oder weggeklickt?
     const btn = $('#occGen'); btn.disabled = true; $('#occStatus').textContent = t('new.classBusy');
     try {
       const out = await API.chat(Keeper.classTask(d.system, desc, d.narrLang), { role: 'logic', stream: false, temperature: 0.6, max_tokens: 1800, campaignId: d.join ? S.campaignId : undefined });
+      if (!here()) return;
+      if (window._keepNew) window._keepNew(); // Eingaben während des Wartens behalten
       const txt = Keeper.stripThink(out);
       const a = txt.indexOf('{'), b = txt.lastIndexOf('}');
       if (a < 0 || b <= a) throw new Error('class_parse');
-      let raw;
-      try { raw = JSON.parse(txt.slice(a, b + 1)); } catch (e) { throw new Error('class_parse'); }
+      const raw = Keeper.tryJson(txt.slice(a, b + 1));
+      if (!raw || typeof raw !== 'object') throw new Error('class_parse');
       d.customOcc = Rules.customOccupation(d.system, raw);
       d.occupation = 'custom';
       draftChar(d, false);
       renderNew();
       toast(t('new.classDone', { n: d.customOcc[lang()] }), 'ok');
     } catch (e) {
+      if (!here()) return;
       const b2 = $('#occGen'); if (b2) b2.disabled = false;
       if ($('#occStatus')) $('#occStatus').textContent = '';
       toast(e.message === 'class_parse' ? t('new.classFail') : errText(e), 'bad');
@@ -989,7 +1027,11 @@
   function vetChar(v) {
     const ch = clone(v.character);
     if (ch.hp && typeof ch.hp === 'object' && ch.hp.max) ch.hp.cur = ch.hp.max;
-    ['dying', 'unconscious', 'stable', 'deathSaves'].forEach(k => { if (k in ch) delete ch[k]; });
+    const healed = ['dying', 'unconscious', 'stabilized', 'major_wound', 'mortal', 'prone', 'grappled', 'restrained', 'stunned', 'paralyzed', 'broken', 'incapacitated'];
+    ch.conditions = (ch.conditions || []).filter(x => !healed.includes(x));
+    if (ch.death) ch.death = { s: 0, f: 0 };
+    if (Array.isArray(ch.crits)) ch.crits = [];
+    Rules.derive(ch); if (ch.system === 'dsa') Rules.dsaPain(ch);
     const st = v.story || {};
     const parts = [st.chronicle || (st.last && (lang() === 'de' ? 'Zuletzt: ' : 'Last: ') + st.last), st.ending && (lang() === 'de' ? 'Finale: ' : 'Finale: ') + st.ending, st.clues && st.clues.length && (lang() === 'de' ? 'Erkenntnisse: ' : 'Learned: ') + st.clues.join('; '), st.npcs && st.npcs.length && (lang() === 'de' ? 'Bekannte: ' : 'Known people: ') + st.npcs.join('; ')].filter(Boolean);
     const summary = (parts.join(' ') || st.last || '').slice(0, 1800);
@@ -1022,6 +1064,7 @@
     $('#beginBtn').disabled = true;
     try {
       const r = await API.createCampaign(c.title, c.system, c);
+      resetGameState();
       S.campaign = c; S.campaignId = r.id; S.version = r.version; S.base = clone(c); S.role = 'owner'; S.members = []; S.wiki = [];
       localStorage.setItem('sw_last_' + S.user.id, r.id);
       S.view = 'game'; S.tab = 'story'; history.replaceState(null, '', '#c-' + r.id);
@@ -1033,13 +1076,12 @@
 
   // ---------------------------------------------------------------- Kampagne laden & speichern
   async function openCampaign(id, quiet) {
-    S.spacerH = 0; S.pendShown = false;
+    resetGameState(); const seq = S.seq;
     try {
       const r = await API.getCampaign(id);
+      if (seq !== S.seq) return;
       S.campaign = migrate(r.data); S.campaignId = r.id; S.version = r.version; S.base = clone(S.campaign);
-      S.wiki = []; loadWiki();
-      S.dirty = false; S.conflict = false; S.showSecret = false; S.editSheet = false; S.sheetUid = null;
-      S.remoteBusy = false; S.remoteText = ''; S.mergeTries = 0;
+      S.wiki = []; const wiki = loadWiki();
       applyPeople(r);
       if (S.role === 'owner' && !sameId(S.campaign.ownerId, meId())) { S.campaign.ownerId = meId(); S.campaign.ownerName = S.user.username; markDirty(); }
       localStorage.setItem('sw_last_' + S.user.id, r.id);
@@ -1048,8 +1090,10 @@
       if (S.role === 'member' && !(S.campaign.players && S.campaign.players[String(meId())])) return startJoinChar();
       S.view = 'game'; render();
       connectLive();
-      if (isOwner() && !S.campaign.started && !S.campaign.messages.some(m => m.role === 'gm')) runScenarioStart();
-      else maybeAdvance();
+      if (isOwner() && !S.campaign.started && !S.campaign.messages.some(m => m.role === 'gm')) {
+        await wiki; // schon erschaffene Welt weiterverwenden, nicht neu erfinden
+        if (seq === S.seq) runScenarioStart();
+      } else { syncPasses(); maybeAdvance(); }
     } catch (e) {
       if (quiet) { localStorage.removeItem('sw_last_' + S.user.id); showHome(); }
       else { toast(errText(e), 'bad'); showHome(); }
@@ -1071,7 +1115,14 @@
     S.saveTimer = setTimeout(save, 1200);
   }
 
-  async function save(force) {
+  /** Speichern; läuft schon ein Speichervorgang, wird danach mit dem neuesten Stand gespeichert */
+  function save(force) {
+    if (S.savePromise) return S.dirty || force ? S.savePromise.then(() => save(force)) : S.savePromise;
+    S.savePromise = saveInner(force).finally(() => { S.savePromise = null; });
+    return S.savePromise;
+  }
+  async function saveInner(force) {
+    const seq = S.seq;
     if (!S.campaign || !S.campaignId || S.saving || (S.conflict && !force)) return;
     if (!S.dirty && !force) return;
     S.saving = true; renderSync();
@@ -1081,8 +1132,10 @@
     try {
       const snap = JSON.stringify(S.campaign);
       const r = await API.saveCampaign(S.campaignId, S.version, S.campaign, S.campaign.title, !!force);
+      if (seq !== S.seq) { S.saving = false; return; }
       S.version = r.version; S.saveError = false; S.conflict = false; S.base = JSON.parse(snap); S.mergeTries = 0;
     } catch (e) {
+      if (seq !== S.seq) { S.saving = false; return; }
       S.dirty = snapshotDirty || S.dirty;
       if (e.status === 409 && shared() && S.mergeTries < 6) {
         // Gemeinsame Kampagne: Stand der anderen holen und automatisch zusammenführen
@@ -1092,7 +1145,7 @@
       else { S.saveError = true; clearTimeout(S.saveTimer); S.saveTimer = setTimeout(save, 5000); }
     }
     S.saving = false; renderSync();
-    if (merged) { if (S.view === 'game') refreshGame(); return save(); }
+    if (merged) { if (S.view === 'game') refreshGame(); return saveInner(); }
     if (S.dirty && !S.conflict && !S.saveError) { clearTimeout(S.saveTimer); S.saveTimer = setTimeout(save, 400); }
     if (S.remotePending) remoteUpdate();
   }
@@ -1100,8 +1153,9 @@
 
   /** Neuesten Stand vom Server holen und mit eigenen, noch nicht gespeicherten Änderungen zusammenführen */
   async function pullRemote() {
+    const seq = S.seq;
     const r = await API.getCampaign(S.campaignId);
-    if (r.version <= S.version && !S.dirty) return false;
+    if (seq !== S.seq || r.version <= S.version && !S.dirty) return false;
     const theirs = migrate(r.data);
     const baseCopy = clone(theirs);
     S.campaign = S.dirty ? migrate(merge3(S.base || theirs, S.campaign, theirs)) : theirs;
@@ -1115,9 +1169,14 @@
     if (MP() !== !!$('[data-side=chat]') && !S.editSheet) return renderGame(); // Chat-Tab erscheint, sobald jemand beitritt
     const gt = $('.game-title'); if (gt && gt.textContent !== S.campaign.title) { gt.textContent = S.campaign.title; gt.title = S.campaign.title; }
     renderScene(); renderLog(); renderPending(); renderParty(); updateComposer();
+    softSide();
+  }
+  /** Seitenleiste im Hintergrund auffrischen – aber nicht, während dort jemand schreibt oder den Bogen bearbeitet */
+  function softSide() {
     const ae = document.activeElement;
-    const typing = S.sideTab === 'spells' && ae && ae.tagName === 'INPUT' && ae.closest('#side');
-    if (!S.editSheet && !typing) renderSide();
+    const typing = ae && ae.tagName === 'INPUT' && ae.closest('#side') && S.sideTab !== 'chat' && !['checkbox', 'range'].includes(ae.type) && (S.sideTab === 'spells' || ae.value);
+    const editing = S.sideTab === 'sheet' && (S.editSheet || S.invEdit);
+    if (!editing && !typing) renderSide();
   }
 
   // ---------------------------------------------------------------- Live-Verbindung (Mehrspieler)
@@ -1129,10 +1188,12 @@
     es.onopen = () => { remoteUpdate(); loadChat(); }; // Änderungen während des Verbindungsaufbaus nachholen
     es.addEventListener('update', e => { const d = JSON.parse(e.data || '{}'); if (d.version > S.version) remoteUpdate(); });
     es.addEventListener('presence', e => { S.online = (JSON.parse(e.data || '{}').online) || []; renderParty(); });
-    es.addEventListener('members', e => { applyPeople(JSON.parse(e.data || '{}')); renderParty(); if (MP() !== !!$('[data-side=chat]')) refreshGame(); });
+    es.addEventListener('members', e => { applyPeople(JSON.parse(e.data || '{}')); renderParty(); refreshGame(); maybeAdvance(); });
+    es.addEventListener('removed', () => { toast(t('mp.removed'), 'bad'); showHome(); });
     es.addEventListener('stream', e => {
       const d = JSON.parse(e.data || '{}');
       if (S.busy) return;
+      S.remoteAt = Date.now();
       S.remoteBusy = !d.done; S.remoteText = d.done ? '' : (d.text || '');
       if (d.done) S.quietUntil = Date.now() + 10000;
       const el = $('#remoteMsg');
@@ -1229,13 +1290,14 @@
     if (MP() && !S.busy && !S.advancing && S.view === 'game' && isOwner() && resolveVote(false)) { refreshGame(); await saveNow(); }
     if (!MP() || S.busy || S.advancing || S.view !== 'game' || !readyState()) return;
     S.advancing = true;
-    let locked = false;
+    let locked = false; const id = S.campaignId, seq = S.seq;
     try {
-      const l = await API.lock(S.campaignId);
+      const l = await API.lock(id, false, DEVICE);
       if (!l.ok) return;
       locked = true;
       await flushSave();
       await pullRemote();
+      if (seq !== S.seq) return;
       const kind = readyState();
       if (!kind) { refreshGame(); return; }
       const c = S.campaign;
@@ -1247,11 +1309,12 @@
       c.round = { actions: {} };
       refreshGame();
       await saveNow();
+      if (seq !== S.seq) return;
       await gmTurn();
       await flushSave();
     } catch (e) { console.warn('Runde', e); }
     finally {
-      if (locked) API.lock(S.campaignId, true).catch(() => {});
+      if (locked) API.lock(id, true, DEVICE).catch(() => {});
       S.advancing = false;
       if (S.remotePending) remoteUpdate();
     }
@@ -1307,7 +1370,7 @@
       <div class="row invite-row"><input id="invLink" readonly value="${esc(link())}"><button class="btn primary small" id="copyLink">${esc(t('mp.copy'))}</button></div>
       <p class="muted small">${esc(t('mp.inviteHint'))}</p>
       <h3>${esc(t('mp.members'))}</h3>
-      <ul class="members">${(S.members || []).map(u => `<li><span>${esc(u.username)}${esc(charName(u.id))}</span><button class="btn ghost small" data-kick="${u.id}">${esc(t('mp.kick'))}</button></li>`).join('') || `<li class="muted">${esc(t('mp.none'))}</li>`}</ul>
+      <ul class="members">${(S.members || []).map(u => `<li><span>${esc(u.username)}${esc(charName(u.id))}</span><button class="btn ghost small" data-kick="${u.id}">${esc(t('mp.kick'))}</button></li>`).concat(party().filter(isGone).map(x => `<li><span class="muted">${esc(x.user || '?')} – ${esc(x.ch.name || '')} (${esc(t('mp.gone'))})</span><button class="btn ghost small" data-kick="${x.uid}">${esc(t('mp.kick'))}</button></li>`)).join('') || `<li class="muted">${esc(t('mp.none'))}</li>`}</ul>
       <div class="row end wrap"><button class="btn ghost small" id="renewLink">${esc(t('mp.renew'))}</button><button class="btn ghost small" id="stopLink">${esc(t('mp.stop'))}</button></div>`);
     $('#copyLink', m).onclick = async () => {
       const inp = $('#invLink', m);
@@ -1317,14 +1380,14 @@
     $('#renewLink', m).onclick = async () => { try { S.invite = (await API.invite(S.campaignId, true)).token; $('#invLink', m).value = link(); toast(t('mp.renewed'), 'ok'); } catch (e) { toast(errText(e), 'bad'); } };
     $('#stopLink', m).onclick = async () => { try { await API.stopInvite(S.campaignId); S.invite = null; closeModal(); toast(t('mp.stopped'), 'ok'); } catch (e) { toast(errText(e), 'bad'); } };
     $$('[data-kick]', m).forEach(b => (b.onclick = async () => {
-      const id = +b.dataset.kick; const u = S.members.find(x => x.id === id);
-      if (!(await confirmBox(t('mp.kickQ', { n: u ? u.username : '' }), t('mp.kick'), true))) return;
+      const id = +b.dataset.kick; const u = S.members.find(x => x.id === id) || { username: ((S.campaign.players || {})[String(id)] || {}).name || '' };
+      if (!(await confirmBox(t('mp.kickQ', { n: u.username }), t('mp.kick'), true))) return;
       try {
         await API.kick(S.campaignId, id);
         S.members = S.members.filter(x => x.id !== id);
         if (S.campaign.players) delete S.campaign.players[String(id)];
         if (S.campaign.round && S.campaign.round.actions) delete S.campaign.round.actions[String(id)];
-        markDirty(); refreshGame();
+        markDirty(); refreshGame(); saveNow().then(maybeAdvance);
       } catch (e) { toast(errText(e), 'bad'); }
     }));
   }
@@ -1342,7 +1405,7 @@
       return `<span class="pm ${on ? 'on' : ''} ${done ? 'done' : ''} ${sameId(x.uid, meId()) ? 'me' : ''}" title="${esc(x.user)}${on ? '' : ' · offline'}${done ? ' · ' + esc(t('mp.acted')) : ''}"><i class="dot"></i>${avatar(x.ch, 'pm-ava')}<span class="pm-n">${esc(x.ch.name || x.user)}</span>${done ? '<b class="pm-ok">✓</b>' : ''}<small>${esc(hp)}</small></span>`;
     }).join('');
   }
-  async function flushSave() { clearTimeout(S.saveTimer); if (S.dirty) await save(); }
+  async function flushSave() { clearTimeout(S.saveTimer); if (S.dirty || S.savePromise) await save(); }
 
   function showConflict() {
     const m = modal(t('sync.conflictTitle'), `<p>${esc(t('sync.conflict'))}</p>
@@ -1359,6 +1422,7 @@
     else if (S.saving) { k = 'saving'; cls = 'busy'; }
     else if (S.dirty) { k = 'unsaved'; cls = 'busy'; }
     el.className = 'sync ' + cls; el.title = t('sync.' + k); el.innerHTML = `<span class="dot"></span><span class="lbl">${esc(t('sync.' + k))}</span>`;
+    el.onclick = S.conflict ? showConflict : null; el.style.cursor = S.conflict ? 'pointer' : '';
   }
 
   // Beim Zurückkehren auf den Tab prüfen, ob ein anderes Gerät weitergespielt hat
@@ -1368,7 +1432,9 @@
       const { campaigns } = await API.listCampaigns();
       const c = campaigns.find(x => x.id === S.campaignId);
       if (c && c.version > S.version && !S.dirty && !S.busy) {
+        const seq = S.seq;
         const r = await API.getCampaign(S.campaignId);
+        if (seq !== S.seq || S.dirty || S.busy) return;
         S.campaign = migrate(r.data); S.version = r.version; S.base = clone(S.campaign); applyPeople(r);
         if (shared()) refreshGame(); else { renderGame(); toast(t('sync.updated')); }
       }
@@ -1386,6 +1452,7 @@
     if (MP() && c.npcs.some(n => Keeper.isPcName(c, n.name))) { c.npcs = c.npcs.filter(n => !Keeper.isPcName(c, n.name)); S.dirty = true; }
     const tabLabel = k => t(k === 'file' && isF(c.system) ? 'tab.journal' : k === 'spells' ? spellTabKey(myChar()) : 'tab.' + k);
     const invBtn = isOwner() ? `<button class="icon-btn" id="inviteBtn" aria-label="${esc(t('mp.invite'))}" title="${esc(t('mp.invite'))}">${ICON_USERS}</button>` : '';
+    const oldIn = $('#input'); const draft = oldIn && oldIn.dataset.c === S.campaignId ? { v: oldIn.value, focus: document.activeElement === oldIn, a: oldIn.selectionStart, b: oldIn.selectionEnd } : null;
     app.innerHTML = `${topBar(`<span class="game-title" title="${esc(c.title)}">${esc(c.title)}</span><span id="sync" class="sync"></span>`, invBtn)}
     <main class="game sys-${c.system}" data-tab="${S.tab}">
       <section class="pane story-pane" id="storyPane" aria-label="${esc(t('tab.story'))}">
@@ -1428,7 +1495,8 @@
       renderSide(); if (S.tab === 'story') scrollLog();
     }));
     bindLogScroll(); smoothWheel($("#side"));
-    const inp = $('#input');
+    const inp = $('#input'); inp.dataset.c = S.campaignId;
+    if (draft && draft.v) { inp.value = draft.v; if (draft.focus) { inp.focus(); inp.setSelectionRange(draft.a, draft.b); } } // Angefangenes überlebt das Neuzeichnen
     inp.addEventListener('keydown', e => {
       if (e.key !== 'Enter' || e.isComposing) return;
       // Strg/Cmd + Enter: Zeilenumbruch (wie Umschalt + Enter)
@@ -1700,7 +1768,7 @@
     const members = party();
     const ids = Object.keys(r.votes).filter(u => members.some(m => String(m.uid) === u));
     if (!ids.length) return false;
-    const allIn = members.every(x => r.votes[String(x.uid)] !== undefined || r.actions[String(x.uid)]);
+    const allIn = members.every(x => isGone(x) || r.votes[String(x.uid)] !== undefined || r.actions[String(x.uid)]);
     if (!allIn && !force) return false;
     const counts = last.options.map((_, i) => ids.filter(u => r.votes[u] === i).length);
     const max = Math.max(...counts);
@@ -1877,8 +1945,15 @@
     $('#sendBtn').disabled = S.busy || ((S.remoteBusy || open) && !free);
     $('#input').disabled = S.busy;
     $('#stopBtn').hidden = !S.busy;
-    const last = c.messages[c.messages.length - 1];
-    $('#retryBtn').hidden = S.busy || !(last && last.role === 'error');
+    $('#retryBtn').hidden = S.busy || S.remoteBusy || S.advancing || !(lastIsError(c) || unanswered(c));
+  }
+
+  const lastIsError = c => (c.messages[c.messages.length - 1] || {}).role === 'error';
+  /** Einzelspiel: Handlung ohne Antwort (z. B. Seite während der Antwort geschlossen) → „Erneut versuchen“ anbieten */
+  function unanswered(c) {
+    if (MP() || c.pending.length) return false;
+    for (let i = c.messages.length - 1; i >= 0; i--) { const r = c.messages[i].role; if (r === 'player') return true; if (r !== 'engine' && r !== 'sys') return false; }
+    return false;
   }
 
   function pushMsg(role, text, extra) {
@@ -1887,24 +1962,30 @@
 
   // ---------------------------------------------------------------- Spielzüge
   async function runScenarioStart() {
-    const c = S.campaign;
+    const seq = S.seq;
+    S.campaign.messages = S.campaign.messages.filter(m => m.role !== 'error');
     // Erst erschafft die Welt-KI die Welt und das Wiki, dann eröffnet die Spielleitung
     const made = worldOn() && !(S.wiki || []).length ? await worldGenesis() : (S.wiki || []).length > 0;
-    if (made === null) return;
-    const messages = Keeper.buildMessages(c, { extra: made ? Keeper.openingTask(c) : Keeper.scenarioTask(c), window: 0, wiki: S.wiki });
-    const raw = await streamGM(messages, 'story');
-    if (raw === null) return;
-    const p = Keeper.parse(raw);
-    if (p.title && !made) c.title = p.title.slice(0, 120);
-    if (p.secret && !made) c.secret = p.secret;
-    if (p.plan) { c.plan = p.plan; keepEnding(c, p.plan); }
-    c.started = true;
-    if (p.narration && (wordingOn() || proofOn())) p.narration = await proofread(p.narration);
-    settleGm();
-    pushMsg('gm', p.narration || raw, { raw: p.narration + (p.commands.length ? '\n<engine>' + JSON.stringify(p.commands) + '</engine>' : ''), passFail: takePassFail() });
-    applyCommands(p.commands);
-    markDirty();
-    renderGame();
+    if (made === null || seq !== S.seq) return;
+    const messages = Keeper.buildMessages(S.campaign, { extra: made ? Keeper.openingTask(S.campaign) : Keeper.scenarioTask(S.campaign), window: 0, wiki: S.wiki });
+    await liveTurn(async () => {
+      const raw = await streamGM(messages, 'story');
+      if (raw === null) return;
+      const p = Keeper.parse(raw);
+      if (p.narration && (wordingOn() || proofOn())) p.narration = await proofread(p.narration);
+      if (seq !== S.seq) return;
+      const c = S.campaign; const text = p.narration || Keeper.visible(raw);
+      if (!text) { pushMsg('error', errText(new Error('empty_reply'))); markDirty(); renderLog(); updateComposer(); return; }
+      if (p.title && !made) c.title = p.title.slice(0, 120);
+      if (p.secret && !made) c.secret = p.secret;
+      if (p.plan) { c.plan = p.plan; keepEnding(c, p.plan); }
+      c.started = true;
+      settleGm();
+      pushMsg('gm', text, { raw: p.narration + (p.commands.length ? '\n<engine>' + JSON.stringify(p.commands) + '</engine>' : ''), passFail: takePassFail() });
+      applyCommands(p.commands);
+      markDirty();
+      renderGame();
+    });
   }
 
   async function sendPlayer() {
@@ -1947,8 +2028,13 @@
     c.wishes.push({ text: text.slice(0, 600), name: who, t: Date.now() });
     if (c.wishes.length > 12) c.wishes.splice(0, c.wishes.length - 12);
     markDirty(); renderLog();
+    await oocAsk(text, who);
+  }
+  async function oocAsk(text, who) {
+    const seq = S.seq;
     S.oocStream = true;
-    const raw = await streamGM(Keeper.buildMessages(c, { extra: Keeper.oocTask(c, text, who), wiki: S.wiki, noPlan: true }));
+    const raw = await streamGM(Keeper.buildMessages(S.campaign, { extra: Keeper.oocTask(S.campaign, text, who), wiki: S.wiki, noPlan: true }));
+    if (seq !== S.seq) return;
     S.oocStream = false;
     if (raw !== null) {
       const reply = Keeper.visible(raw).trim() || Keeper.stripThink(raw).replace(/<engine>[\s\S]*?(<\/engine>|$)/gi, '').trim();
@@ -1978,8 +2064,17 @@
     if (!MP() || isOwner()) { c.settings.proofread = passFlags().proof; c.settings.wording = passFlags().wording; }
     return c.settings.wording === undefined ? false : !!c.settings.proofread;
   }
+  /** Leitung: eigene Einstellung in die Kampagne übernehmen, damit sie auch gilt, wenn ein Mitspieler den Zug auslöst */
+  function syncPasses() {
+    const c = S.campaign; if (!c || !c.settings || !isOwner()) return;
+    const f = passFlags();
+    if (c.settings.wording === f.wording && c.settings.proofread === f.proof) return;
+    c.settings.wording = f.wording; c.settings.proofread = f.proof;
+    if (MP()) markDirty();
+  }
   /** Ein Nachbearbeitungs-Durchgang über die fertige Erzählung (Text bleibt sichtbar, Hinweis darunter) */
   async function textPass(text, kind, ctx) {
+    const seq = S.seq;
     S.busy = true; S.proofing = kind; S.streamText = S.holdText || text; S.holdText = ''; S.abort = new AbortController();
     renderLog(); updateComposer();
     try {
@@ -1989,21 +2084,27 @@
       const opts = { role: kind, stream: false, temperature: kind === 'proof' ? 0.1 : 0.5, max_tokens: Math.min(8000, Math.ceil(text.length * 0.8) + 1500), campaignId: S.campaignId, signal: S.abort.signal, meta };
       let out;
       try { out = await API.chat(task, opts); }
-      catch (e) { if (e.name === 'AbortError') throw e; out = await API.chat(task, opts); } // ein zweiter Versuch, bevor der Rohtext stehen bleibt
+      catch (e) { if (e.name === 'AbortError' || seq !== S.seq) throw e; out = await API.chat(task, opts); } // ein zweiter Versuch, bevor der Rohtext stehen bleibt
+      if (seq !== S.seq) return text;
       if (meta.finish === 'length') { passFail(kind, 'length'); return text; } // abgeschnitten: lieber das Original
       const res = Keeper.cleanProof(out, text, kind === 'proof' ? [] : ctx && ctx.repeats);
       if (res === text.trim() && String(out || '').trim() && String(out).trim() !== text.trim()) passFail(kind, 'rejected');
       return res;
-    } catch (e) { if (e.name !== 'AbortError') passFail(kind, errText(e)); return text; }
-    finally { S.busy = false; S.proofing = false; S.holdText = S.streamText; S.streamText = ''; S.abort = null; }
+    } catch (e) {
+      if (e.name === 'AbortError') S.passStopped = true;
+      else if (seq === S.seq) passFail(kind, errText(e));
+      return text;
+    } finally {
+      if (seq === S.seq) { S.busy = false; S.proofing = false; S.holdText = S.streamText; S.streamText = ''; S.abort = null; }
+    }
   }
   /** Fehlgeschlagene Überarbeitung merken: wird an der Antwort angezeigt, damit nicht still der Rohtext stehen bleibt */
   function passFail(kind, why) { (S.passFail = S.passFail || []).push({ kind, why: String(why).slice(0, 200) }); }
   function takePassFail() { const f = S.passFail && S.passFail.length ? S.passFail : undefined; S.passFail = []; return f; }
   async function proofread(text, ctx) {
-    S.passFail = [];
-    let out = text;
+    let out = text; const seq = S.seq; S.passStopped = false; S.passFail = [];
     if (wordingOn()) out = await textPass(out, 'wording', ctx || {});
+    if (seq !== S.seq || S.passStopped) return out; // „Stopp“ überspringt auch das Korrekturlesen
     if (proofOn()) { S.holdText = out; out = await textPass(out, 'proof'); }
     return out;
   }
@@ -2047,25 +2148,44 @@
   function settleGm() { S.holdText = ''; S.quietUntil = Date.now() + 1500; }
 
   async function gmTurn() {
-    const c = S.campaign;
-    const raw = await streamGM(Keeper.buildMessages(c, { wiki: S.wiki }));
-    if (raw === null) return;
-    const p = Keeper.parse(raw);
-    if (p.plan) { c.plan = p.plan; keepEnding(c, p.plan); }
-    let narration = p.narration || (p.commands.length ? '' : raw);
-    let meta = Keeper.stripThink(raw).replace(/<secret>[\s\S]*?<\/secret>/i, '').replace(/<plan>[\s\S]*?(<\/plan>|(?=<engine)|$)/i, '').trim();
-    if (narration) {
-      const fixed = await polishNarration(narration);
-      if (fixed !== narration) { meta = meta.includes(narration) ? meta.replace(narration, () => fixed) : fixed + (p.commands.length ? '\n<engine>' + JSON.stringify(p.commands) + '</engine>' : ''); narration = fixed; }
-    }
-    settleGm(); // schon live mitgelesen: nicht noch einmal einblenden
-    if (narration || p.commands.length) pushMsg('gm', narration, { raw: meta, passFail: takePassFail() });
-    applyCommands(p.commands);
-    markDirty();
-    renderLog(); renderScene(); renderPending(); renderSide(); updateComposer();
+    const seq = S.seq;
+    const done = await liveTurn(async () => {
+      const raw = await streamGM(Keeper.buildMessages(S.campaign, { wiki: S.wiki }));
+      if (raw === null) return false;
+      const p = Keeper.parse(raw);
+      let narration = p.narration || (p.commands.length ? '' : Keeper.visible(raw));
+      let meta = Keeper.stripThink(raw).replace(/<secret>[\s\S]*?<\/secret>/i, '').replace(/<plan>[\s\S]*?(<\/plan>|(?=<engine)|$)/i, '').trim();
+      if (narration) {
+        const fixed = await polishNarration(narration);
+        if (seq !== S.seq) return false;
+        if (fixed !== narration) { meta = meta.includes(narration) ? meta.replace(narration, () => fixed) : fixed + (p.commands.length ? '\n<engine>' + JSON.stringify(p.commands) + '</engine>' : ''); narration = fixed; }
+      }
+      const c = S.campaign; // kann inzwischen durch einen Abgleich mit Mitspielern ersetzt worden sein
+      if (p.plan) { c.plan = p.plan; keepEnding(c, p.plan); }
+      settleGm(); // schon live mitgelesen: nicht noch einmal einblenden
+      if (narration || p.commands.length) pushMsg('gm', narration, { raw: meta, passFail: takePassFail() });
+      else pushMsg('error', errText(new Error('empty_reply')));
+      applyCommands(p.commands);
+      markDirty();
+      renderLog(); renderScene(); renderPending(); softSide(); updateComposer();
+      return !!(narration || p.commands.length);
+    });
+    if (!done || seq !== S.seq) return;
     maybeChronicle();
     worldTick();
     if (S.settings.ui.autoRoll) autoResolve();
+  }
+  /** Rahmen um einen Spielleiter-Zug im Gruppenspiel: Die anderen sehen den Text, bis er fertig bearbeitet und
+   *  gespeichert ist (sonst tauchten während Formulierung/Korrektur kurz die alten Auswahlmöglichkeiten wieder auf). */
+  async function liveTurn(fn) {
+    if (!MP()) return fn();
+    const id = S.campaignId, seq = S.seq;
+    const beat = setInterval(() => { if (seq !== S.seq) return; liveSend(S.liveRaw || '', false); if (S.advancing) API.lock(id, false, DEVICE).catch(() => {}); }, 10000);
+    try {
+      const out = await fn();
+      if (seq === S.seq) await flushSave();
+      return out;
+    } finally { clearInterval(beat); if (seq === S.seq) liveSend('', true); }
   }
 
   // ---------------------------------------------------------------- Welt-KI („Weltenlenker“) und Wiki auf dem Server
@@ -2076,22 +2196,25 @@
       const r = await API.wiki(id);
       if (id !== S.campaignId) return;
       S.wiki = r.pages || [];
-      if (S.view === 'game' && $('.wiki') && !(document.activeElement && document.activeElement.id === 'wikiQ')) renderSide();
+      if (S.view === 'game' && $('.wiki')) softSide();
     } catch (e) { /* später erneut */ }
   }
   /** Welt und Abenteuer erschaffen. true = Wiki angelegt, false = Fallback (klassischer Start), null = abgebrochen */
   async function worldGenesis() {
     const c = S.campaign; const id = S.campaignId;
+    const seq = S.seq; const ac = S.abort = new AbortController();
     S.busy = true; S.busyNote = t('world.genesis'); renderLog(); updateComposer();
     try {
       let w = null;
       for (let i = 0; i < 2 && !w; i++) {
-        const out = await API.chat(Keeper.worldGenesisTask(c), { role: 'story', stream: false, temperature: 0.8, max_tokens: 6000, campaignId: id });
+        const out = await API.chat(Keeper.worldGenesisTask(c), { role: 'story', stream: false, temperature: 0.8, max_tokens: 6000, campaignId: id, signal: ac.signal });
         w = Keeper.parseWorld(out);
         if (w && w.pages.length < 3) w = null;
       }
-      if (!w || id !== S.campaignId) return false;
+      if (seq !== S.seq) return null;
+      if (!w) return false;
       await API.wikiSave(id, w.pages, [], true);
+      if (seq !== S.seq) return null;
       S.wiki = w.pages.map(p => Object.assign({ updatedAt: Date.now() }, p));
       if (w.title) c.title = w.title;
       if (w.secret) c.secret = w.secret;
@@ -2099,10 +2222,11 @@
       markDirty();
       return true;
     } catch (e) {
-      if (e && e.name === 'AbortError') return null;
+      if (seq !== S.seq) return null;
+      if (e && e.name === 'AbortError') { pushMsg('error', t('game.aborted')); return null; }
       return false; // Welt-KI nicht verfügbar: klassischer Start
     } finally {
-      S.busy = false; S.busyNote = '';
+      if (seq === S.seq) { S.busy = false; S.busyNote = ''; S.abort = null; renderLog(); updateComposer(); }
     }
   }
   /** Nach jedem Zug im Hintergrund: Wiki pflegen, Welt weiterlaufen lassen, Anweisungen für die Spielleitung */
@@ -2115,7 +2239,7 @@
       const pages = S.wiki || [];
       const out = await API.chat(Keeper.worldUpdateTask(c, pages, { bootstrap: !pages.length }), { role: 'story', stream: false, temperature: 0.5, max_tokens: 3500, campaignId: id });
       const w = Keeper.parseWorld(out);
-      if (!w || id !== S.campaignId || S.campaign !== c) return;
+      if (!w || id !== S.campaignId) return;
       // bestehende Seiten unter ihrem bisherigen Kennzeichen fortschreiben
       const known = new Map(pages.map(p => [p.slug, p]));
       const byTitle = new Map(pages.map(p => [String(p.title).toLowerCase(), p]));
@@ -2125,10 +2249,12 @@
         await API.wikiSave(id, w.pages, remove);
         await loadWiki();
       }
-      c.world = c.world || {};
-      c.world.turn = (c.world.turn || 0) + 1;
-      c.world.directives = w.directives;
-      c.world.events = (w.events || []).concat(c.world.events || []).slice(0, 12);
+      if (id !== S.campaignId) return;
+      const cur = S.campaign; // im Gruppenspiel kann der Stand inzwischen abgeglichen (ersetzt) worden sein
+      cur.world = cur.world || {};
+      cur.world.turn = (cur.world.turn || 0) + 1;
+      cur.world.directives = w.directives;
+      cur.world.events = (w.events || []).concat(cur.world.events || []).slice(0, 12);
       markDirty();
     } catch (e) { /* beim nächsten Zug erneut */ }
     finally { worldRunning = false; S.worldBusy = false; refreshWikiBadge(); }
@@ -2136,18 +2262,31 @@
   function refreshWikiBadge() { const b = $('#wikiBusy'); if (b) b.hidden = !S.worldBusy; }
 
   async function retryGM() {
-    const c = S.campaign;
-    const last = c.messages[c.messages.length - 1];
-    if (last && last.role === 'error') c.messages.pop();
-    renderLog();
-    if (!c.started) return runScenarioStart();
-    await gmTurn();
+    if (S.busy || S.advancing) return;
+    const id = S.campaignId; const group = MP();
+    if (group) {
+      // Nur einer darf den Zug wiederholen
+      S.advancing = true;
+      let ok = false; try { ok = (await API.lock(id, false, DEVICE)).ok; } catch (e) { toast(errText(e), 'bad'); }
+      if (!ok || id !== S.campaignId) { S.advancing = false; return; }
+    }
+    try {
+      const c = S.campaign;
+      const last = c.messages[c.messages.length - 1];
+      if (last && last.role === 'error') c.messages.pop();
+      renderLog();
+      const q = last && last.ooc && [...c.messages].reverse().find(m => m.role === 'ooc' && m.from === 'player');
+      if (q) await oocAsk(q.text, q.name || '');
+      else if (!c.started) await runScenarioStart();
+      else await gmTurn();
+    } finally { if (group) { API.lock(id, true, DEVICE).catch(() => {}); S.advancing = false; updateComposer(); if (S.remotePending) remoteUpdate(); } }
   }
 
   /** KI-Antwort streamen. Gibt Rohtext oder null (Fehler/Abbruch) zurück. */
   let liveT = 0, liveTimer = null;
   function liveSend(raw, done) {
-    if (!S.campaignId || !MP()) return;
+    if (!S.campaignId || !S.campaign || !MP()) return;
+    S.liveRaw = done ? '' : raw;
     const id = S.campaignId;
     const go = () => { liveT = Date.now(); liveTimer = null; API.live(id, done ? '' : Keeper.visible(raw), !!done).catch(() => {}); };
     clearTimeout(liveTimer);
@@ -2155,6 +2294,7 @@
   }
 
   async function streamGM(messages, role) {
+    const seq = S.seq; const ooc = S.oocStream;
     S.busy = true; S.streamText = ''; S.holdText = ''; S.abort = new AbortController(); S.remoteBusy = false;
     renderLog(); updateComposer();
     liveSend('', false);
@@ -2164,11 +2304,12 @@
       raw = await API.chat(messages, {
         signal: S.abort.signal, campaignId: S.campaignId, role: role || 'logic', presence_penalty: 0.4, frequency_penalty: 0.2,
         onDelta: full => {
+          if (seq !== S.seq) return;
           raw = full;
           liveSend(raw, false);
           if (frame) return;
           frame = requestAnimationFrame(() => {
-            frame = 0;
+            frame = 0; if (seq !== S.seq) return;
             S.streamText = Keeper.visible(raw);
             const el = $('#streamMsg');
             if (el && S.streamText) { el.innerHTML = md(S.streamText); fitSpacer($('#log')); scrollLog(true); }
@@ -2183,22 +2324,28 @@
           else el.innerHTML = `<p class="typing thinking"><span></span><span></span><span></span><em>${esc(txt)}</em></p>`;
         },
       });
-      if (!raw.trim()) throw new Error('empty_reply');
+      if (seq !== S.seq) return null;
+      if (!Keeper.stripThink(raw).trim()) throw new Error('empty_reply');
       if (!S.oocStream) S.holdText = Keeper.visible(raw); // bleibt stehen, bis die fertige Nachricht übernommen ist
       return raw;
     } catch (e) {
+      if (seq !== S.seq) return null; // Kampagne inzwischen verlassen
+      const extra = ooc ? { ooc: true } : undefined;
       if (e.name === 'AbortError') {
-        if (raw.trim()) return raw; // abgebrochen, aber Text vorhanden -> behalten
-        pushMsg('error', t('game.aborted'));
+        if (Keeper.visible(raw)) return raw; // abgebrochen, aber Text vorhanden -> behalten
+        pushMsg('error', t('game.aborted'), extra);
       } else {
-        pushMsg('error', errText(e));
+        pushMsg('error', errText(e), extra);
       }
+      markDirty(); // auch nach dem Neuladen und bei den Mitspielern sichtbar, mit „Erneut versuchen“
       return null;
     } finally {
       if (frame) cancelAnimationFrame(frame);
-      liveSend('', true);
-      S.busy = false; S.abort = null; S.streamText = '';
-      renderLog(); updateComposer();
+      if (seq === S.seq) {
+        if (ooc) liveSend('', true); // Spielzüge beendet liveTurn, wenn alles gespeichert ist
+        S.busy = false; S.abort = null; S.streamText = '';
+        renderLog(); updateComposer();
+      }
     }
   }
 
@@ -2877,7 +3024,8 @@
       doRoll(p.id);
     }
     const ids = S.campaign.pending.filter(x => x.state === 'rolled' && own(x)).map(x => x.id);
-    setTimeout(() => ids.forEach(id => { const p = findP(id); if (p && p.state === 'rolled') accept(id); }), S.settings.ui.dice3d !== false && window.Dice3D ? 2600 : 900);
+    const seq = S.seq;
+    setTimeout(() => ids.forEach(id => { if (seq !== S.seq) return; const p = findP(id); if (p && p.state === 'rolled') accept(id); }), S.settings.ui.dice3d !== false && window.Dice3D ? 2600 : 900);
   }
 
   function animateDie(id) {
@@ -3505,7 +3653,7 @@
   // ---------------------------------------------------------------- Chronik (Zusammenfassung alter Züge)
   let chronicleRunning = false;
   async function maybeChronicle() {
-    const c = S.campaign;
+    const c = S.campaign; const id = S.campaignId;
     const live = c.messages.filter(m => !m.summarized && ['player', 'gm', 'engine'].includes(m.role));
     if (live.length < 44 || chronicleRunning) return;
     chronicleRunning = true;
@@ -3515,10 +3663,11 @@
       const msgs = [{ role: 'system', content: 'You write concise, accurate chronicles of tabletop roleplaying sessions.' }, { role: 'user', content: Keeper.chronicleTask(c, transcript) }];
       const out = await API.chat(msgs, { role: 'story', stream: false, temperature: 0.3, max_tokens: 700, campaignId: S.campaignId });
       const txt = Keeper.stripThink(out).trim();
-      if (txt && S.campaign === c) {
-        c.chronicle = txt.slice(0, 4000);
+      if (txt && S.campaignId === id) {
+        const cur = S.campaign; // siehe worldTick
+        cur.chronicle = txt.slice(0, 4000);
         const ids = new Set(chunk.map(m => m.id));
-        c.messages.forEach(m => { if (ids.has(m.id)) m.summarized = true; });
+        cur.messages.forEach(m => { if (ids.has(m.id)) m.summarized = true; });
         markDirty();
       }
     } catch (e) { /* nächster Versuch beim nächsten Zug */ }
@@ -3668,10 +3817,11 @@
       const ui = { lang: $('#uiLang', m).value, narrLang: $('#narrLang', m).value, fontSize: +$('#fontSize', m).value, autoRoll: $('#autoRoll', m).checked, dice3d: $('#dice3d', m).checked, proofread: $('#proofread', m).checked, wording: $('#wording', m).checked };
       try {
         await API.saveSettings({ ui });
-        Object.assign(S.settings.ui, ui);
+        Object.assign(S.settings.ui, ui); syncPasses();
         if (S.campaign && S.campaign.settings.narrLang !== ui.narrLang && S.campaign.messages.length) {
           if (await confirmBox(t('set.narrChangeQ'), t('ok'))) { S.campaign.settings.narrLang = ui.narrLang; markDirty(); }
         }
+        if (S.view === 'new' && window._keepNew) window._keepNew();
         applyUi(); closeModal(); render(); if (S.view === 'home') showHome();
       } catch (err) { toast(errText(err), 'bad'); }
     };
@@ -3683,8 +3833,9 @@
     };
     $('#delForm', m).onsubmit = async e => {
       e.preventDefault();
+      const pw = $('#delPw', m).value; // die Rückfrage ersetzt dieses Fenster
       if (!(await confirmBox(t('set.deleteAccQ'), t('set.deleteAccGo'), true))) return;
-      try { await API.deleteAccount($('#delPw') ? $('#delPw').value : ''); location.reload(); } catch (err) { toast(errText(err), 'bad'); }
+      try { await API.deleteAccount(pw); location.reload(); } catch (err) { toast(errText(err), 'bad'); }
     };
   }
 
@@ -3750,6 +3901,8 @@
         try {
           await API.saveSettings({ server: { baseUrl: $('#sBase').value.trim(), apiKey: $('#sKey').value, model: $('#sModel').value.trim(), roles: rolesValue('s', box), reasoning: $('#sReasoning').value, maxTokens: +$('#sMaxTok').value || 0, shared: $('#sShared').checked } });
           const me = await API.me(); S.serverLlm = me.serverLlm;
+          // dieselben Felder im Reiter „KI“ nachziehen, sonst überschreibt dessen Speichern den neuen Wert
+          if ($('#srvReasoning')) { $('#srvReasoning').value = S.serverLlm.reasoning || ''; $('#srvMaxTok').value = S.serverLlm.maxTokens || 4000; }
           toast(t('saved')); renderAdmin();
         } catch (err) { toast(errText(err), 'bad'); }
       };

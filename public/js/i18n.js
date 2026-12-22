@@ -365,6 +365,17 @@
     'err.not_found': 'Not found.', 'err.too_many_campaigns': 'Too many campaigns.', 'err.csrf': 'Request rejected.',
   };
 
+  Object.assign(de, {
+    'mp.removed': 'Du gehörst nicht mehr zu dieser Gruppe.', 'mp.gone': 'nicht mehr dabei',
+    'err.invite_invalid': 'Dieser Einladungslink ist nicht mehr gültig.', 'err.party_full': 'Die Gruppe ist schon voll.', 'err.too_fast': 'Zu viele Nachrichten auf einmal. Warte kurz.', 'err.forbidden': 'Das darf nur die Leitung der Kampagne.',
+    'err.bad_data': 'Die Daten sind unvollständig.', 'err.bad_request': 'Ungültige Anfrage.', 'err.cannot_delete_self': 'Das eigene Konto lässt sich hier nicht löschen.', 'err.empty': 'Die Nachricht ist leer.',
+  });
+  Object.assign(en, {
+    'mp.removed': 'You are no longer part of this group.', 'mp.gone': 'no longer here',
+    'err.invite_invalid': 'This invite link is no longer valid.', 'err.party_full': 'The group is already full.', 'err.too_fast': 'Too many messages at once. Wait a moment.', 'err.forbidden': 'Only the campaign owner can do that.',
+    'err.bad_data': 'The data is incomplete.', 'err.bad_request': 'Invalid request.', 'err.cannot_delete_self': 'You cannot delete your own account here.', 'err.empty': 'The message is empty.',
+  });
+
   const dict = { de, en };
   function t(lang, key, vars) {
     let s = (dict[lang] && dict[lang][key]) || de[key] || key;
