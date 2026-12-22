@@ -119,6 +119,8 @@ http.createServer((req, res) => {
   req.on('end', async () => {
     const j = JSON.parse(b || '{}');
     if (process.env.MOCK_LOG) require('fs').appendFileSync(process.env.MOCK_LOG, (j.model || '-') + ' [' + (j.reasoning_effort || '') + '] :: ' + String((j.messages || [{}])[0].content || '').slice(0, 50).replace(/\n/g, ' ') + '\n');
+    // MOCK_WORDFAIL: die Lektorin (Formulierung) antwortet mit einem Serverfehler
+    if (process.env.MOCK_WORDFAIL && /Lektorin für deutschsprachige|editor for English tabletop/.test(String((j.messages || [{}])[0].content || ''))) { res.writeHead(500, { 'Content-Type': 'application/json' }); return res.end('{"error":{"message":"model overloaded"}}'); }
     let text = reply(j.messages || [{ content: '' }]);
     // MOCK_THINK=n: unterhalb von n max_tokens nur nachdenken und am Limit abbrechen (Reasoning-Modell mit zu knappem Budget)
     if (+process.env.MOCK_THINK && (j.max_tokens | 0) < +process.env.MOCK_THINK) {

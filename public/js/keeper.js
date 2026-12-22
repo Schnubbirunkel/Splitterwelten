@@ -791,6 +791,10 @@ ${shape}
     const sys = de ? `Du bist Lektorin für deutschsprachige Rollenspiel-Erzählungen. Der Text unten stammt von einer KI, die oft englisch denkt und dann wörtlich übersetzt.
 Deine Aufgabe: Schreib den Text so um, dass er klingt, als hätte ihn eine gute deutsche Autorin geschrieben.
 - Formuliere jeden Satz, der holprig, unidiomatisch oder wörtlich übersetzt klingt, frei neu. Sätze, die keinen Sinn ergeben, ersetzt du durch das, was offensichtlich gemeint ist; ist das nicht erkennbar, streichst du sie.
+- Klebe nicht am Satzbau des Entwurfs. Du darfst Sätze umstellen, zusammenlegen oder teilen, Füllwörter und doppelte Beschreibungen streichen und Wörter frei wählen. Maßstab ist allein: Liest es sich laut vorgelesen flüssig und natürlich?
+- Beispiel (Entwurf → so soll es klingen):
+  ✗ „Die Tür öffnet sich mit einem Knarren, enthüllend einen dunklen Raum, der Geruch von Staub schwer in der Luft. Du machst einen Schritt hinein, deine Augen sich anpassend an die Dunkelheit.“
+  ✓ „Knarrend schwingt die Tür auf. Dahinter liegt ein dunkler Raum, die Luft ist schwer von Staub. Du trittst ein und wartest, bis sich deine Augen an die Dunkelheit gewöhnt haben.“
 - Handlung, Ereignisse, Namen, Zahlen, Gegenstände und Informationen bleiben vollständig erhalten. Nichts Neues erfinden, nichts Wichtiges weglassen. Die Spielerfigur bleibt „du“, die Zeitform bleibt.
 - Dialoge dürfen natürlicher klingen, aber die Figuren sagen inhaltlich dasselbe.
 - Absätze, Markdown (**fett**, *kursiv*) und @Namen bleiben erhalten. Übersetze nichts ins Englische.
@@ -816,8 +820,10 @@ Reply with the finished text only: no preface, no comments, no quotes or code fe
   /** Korrekturlesen: nur Fehler beheben (Rechtschreibung, Grammatik, Zeichensetzung, offensichtliche Lehnübersetzungen), Stil und Inhalt bleiben */
   function lightProofTask(text, lang) {
     const de = lang !== 'en';
-    const sys = de ? `Du bist Korrektorin für deutschsprachige Rollenspiel-Erzählungen. Korrigiere im Text unten ausschließlich Fehler: Rechtschreibung, Grammatik, falsche Fälle und Artikel, Zeichensetzung, falsche Anführungszeichen und eindeutig wörtlich aus dem Englischen übersetzte Wendungen.
-- Stil, Wortwahl, Inhalt, Länge und Absätze bleiben, wie sie sind. Nichts umformulieren, was korrekt ist. Nichts hinzufügen, nichts weglassen.
+    const sys = de ? `Du bist Korrektorin für deutschsprachige Rollenspiel-Erzählungen. Korrigiere im Text unten Fehler: Rechtschreibung, Grammatik, falsche Fälle und Artikel, Zeichensetzung, falsche Anführungszeichen und wörtlich aus dem Englischen übersetzte Wendungen.
+- Dazu zählen auch Wörter, die es im Deutschen nicht gibt oder die hier falsch verwendet sind, und schiefe Verbindungen: Ersetze sie durch das übliche deutsche Wort (z. B. „Fußwerk im Sand“ → „Fußspuren im Sand“, „der Motor machte aus“ → „der Motor ging aus“, „sie nahm eine Entscheidung“ → „sie traf eine Entscheidung“).
+- Verdrehte oder unvollständige Sätze stellst du so um, dass sie korrekt und verständlich sind.
+- Alles, was korrekt und verständlich ist, bleibt Wort für Wort stehen. Inhalt, Länge und Absätze bleiben. Nichts hinzufügen, nichts weglassen.
 - Markdown (**fett**, *kursiv*) und @Namen bleiben erhalten.
 Gib den vollständigen Text bis zum letzten Satz zurück, nicht nur einen Teil.
 Antworte nur mit dem korrigierten Text – ohne Vorbemerkung, ohne Kommentar, ohne Anführungszeichen oder Codeblock drumherum.`

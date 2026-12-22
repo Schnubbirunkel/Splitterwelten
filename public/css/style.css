@@ -695,3 +695,5 @@ details.alloc.gen .gen-t select { padding: .15rem .3rem; }
 #storyPane > #options.held > .pend-hint { display: inline-flex; pointer-events: auto; }
 @media (max-width: 640px) { #storyPane > #options { left: 8px; right: 8px; max-height: 52vh; } }
 #storyPane > #pending { border: 0; background: none; box-shadow: none; outline: 0; }
+
+.msg.gm .pass-fail { margin: 8px 0 0; font-family: var(--ui); font-size: 12px; color: var(--ink3, var(--ink2)); opacity: .8; }
