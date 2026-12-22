@@ -376,6 +376,7 @@ route('GET', '/api/settings', {}, (req, res, body, user) => {
   const s = userSettings(user.id);
   const srv = serverLlm();
   const out = { llm: Object.assign({}, s.llm, { hasKey: !!s._keyEnc }), ui: s.ui };
+  if (s.llm.wordAlt) { const { keyEnc, ...wa } = s.llm.wordAlt; out.llm.wordAlt = Object.assign(wa, { hasKey: !!keyEnc }); }
   if (user.isAdmin) {
     const ss = serverSetting('llm') || {};
     out.server = { baseUrl: srv.baseUrl, model: srv.model, reasoning: srv.reasoning, maxTokens: srv.maxTokens, roles: cleanRoles((serverSetting('llm') || {}).roles), envRoles: cleanRoles({ logic: process.env.LLM_MODEL_LOGIC, story: process.env.LLM_MODEL_STORY, wording: process.env.LLM_MODEL_WORDING, proof: process.env.LLM_MODEL_PROOF }), hasKey: srv.hasKey, shared: srv.shared, extraHeaders: srv.extraHeaders, fromEnv: !ss.baseUrl && !!process.env.LLM_BASE_URL };
@@ -386,8 +387,33 @@ route('GET', '/api/settings', {}, (req, res, body, user) => {
   send(res, 200, out);
 });
 
+const ALT_REASONING = ['', 'none', 'minimal', 'low', 'medium', 'high'];
+function cleanWordAlt(inp, base) {
+  const o = Object.assign({ on: false, baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/', model: '', reasoning: 'low' }, base || {});
+  if (!inp || typeof inp !== 'object') return o;
+  if (inp.on !== undefined) o.on = !!inp.on;
+  if (typeof inp.baseUrl === 'string') o.baseUrl = inp.baseUrl.trim().slice(0, 300);
+  if (typeof inp.model === 'string') o.model = inp.model.trim().replace(/^models\//, '').slice(0, 200);
+  if (inp.reasoning !== undefined) o.reasoning = ALT_REASONING.includes(inp.reasoning) ? inp.reasoning : 'low';
+  if (typeof inp.apiKey === 'string' && inp.apiKey.trim()) o.keyEnc = D.encrypt(SECRET, inp.apiKey.trim());
+  if (inp.clearKey) delete o.keyEnc;
+  return o;
+}
+/** Eigene Formulierungs-KI: nur für eigene Einzelspiele (keine Gruppen – die laufen über die Server-KI) */
+function wordAltCfg(user, body) {
+  if (body.role !== 'wording') return null;
+  const a = (userSettings(user.id).llm || {}).wordAlt;
+  if (!a || !a.on || !a.baseUrl || !a.model || !a.keyEnc) return null;
+  if (body.campaignId) {
+    const id = String(body.campaignId);
+    if (campaignAccess(id, user) !== 'owner') return null;
+    if (db.prepare('SELECT 1 FROM campaign_members WHERE campaign_id = ?').get(id)) return null;
+  }
+  return { baseUrl: a.baseUrl, apiKey: D.decrypt(SECRET, a.keyEnc) || '', model: a.model, reasoning: a.reasoning, extraHeaders: {} };
+}
 function cleanLlm(inp, base) {
   const o = Object.assign({}, base);
+  if (inp.wordAlt !== undefined) o.wordAlt = cleanWordAlt(inp.wordAlt, base.wordAlt);
   if (inp.mode === 'own' || inp.mode === 'server') o.mode = inp.mode;
   if (typeof inp.baseUrl === 'string') o.baseUrl = inp.baseUrl.trim().slice(0, 300);
   if (typeof inp.model === 'string') o.model = inp.model.trim().slice(0, 200);
@@ -743,7 +769,14 @@ route('POST', '/api/admin/users/:id/password', { admin: true }, (req, res, body,
 
 // ----- KI-Proxy
 route('GET', '/api/llm/models', {}, async (req, res, body, user) => {
-  const cfg = effectiveLlm(user);
+  let cfg = effectiveLlm(user);
+  if (/[?&]alt=1/.test(req.url)) {
+    const a = (userSettings(user.id).llm || {}).wordAlt || {};
+    if (!a.baseUrl || !a.keyEnc) return fail(res, 400, 'no_llm');
+    cfg = { source: 'own', baseUrl: a.baseUrl, apiKey: D.decrypt(SECRET, a.keyEnc) || '', extraHeaders: {} };
+    const badAlt = await checkTarget(cfg.baseUrl, user, false);
+    if (badAlt) return fail(res, 400, badAlt);
+  }
   if (cfg.source === 'none' || !cfg.baseUrl) return fail(res, 400, 'no_llm');
   const bad = await checkTarget(cfg.baseUrl, user, cfg.trusted);
   if (bad) return fail(res, 400, bad);
@@ -752,7 +785,7 @@ route('GET', '/api/llm/models', {}, async (req, res, body, user) => {
     const txt = await r.text();
     if (!r.ok) return fail(res, 502, 'upstream', { status: r.status, detail: txt.slice(0, 500) });
     let j; try { j = JSON.parse(txt); } catch { return fail(res, 502, 'upstream_json'); }
-    const list = (j.data || j.models || []).map(m => (typeof m === 'string' ? m : m.id || m.name)).filter(Boolean).sort();
+    const list = (j.data || j.models || []).map(m => (typeof m === 'string' ? m : m.id || m.name)).filter(Boolean).map(x => String(x).replace(/^models\//, '')).sort();
     send(res, 200, { models: list });
   } catch (e) { fail(res, 502, 'upstream_unreachable', { detail: String(e.message || e) }); }
 });
@@ -791,8 +824,23 @@ route('POST', '/api/llm/chat', {}, async (req, res, body, user) => {
 
   const ctrl = new AbortController();
   res.on('close', () => { if (!res.writableFinished) ctrl.abort(); });
-  let upstream;
-  try {
+  let upstream; let usedModel = cfg.model; let fallback = '';
+  let alt = wordAltCfg(user, body);
+  if (alt && await checkTarget(alt.baseUrl, user, false)) { fallback = `${alt.model}: Adresse nicht erlaubt`; alt = null; }
+  if (alt) {
+    const p2 = Object.assign({}, payload, { model: alt.model });
+    delete p2.presence_penalty; delete p2.frequency_penalty; delete p2.reasoning_effort;
+    if (alt.reasoning) p2.reasoning_effort = alt.reasoning;
+    try {
+      const up = await fetch(llmUrl(alt.baseUrl, '/chat/completions'), { method: 'POST', headers: llmHeaders(alt), body: JSON.stringify(p2), signal: ctrl.signal });
+      if (up.ok) { upstream = up; usedModel = alt.model; }
+      else { const tx = await up.text().catch(() => ''); fallback = `${alt.model}: ${up.status === 429 ? 'Limit erreicht (429)' : 'HTTP ' + up.status}${up.status === 429 ? '' : ' ' + tx.slice(0, 120)}`; }
+    } catch (e) {
+      if (ctrl.signal.aborted) return;
+      fallback = `${alt.model}: ${String(e.message || e).slice(0, 120)}`;
+    }
+  }
+  if (!upstream) try {
     upstream = await fetch(llmUrl(cfg.baseUrl, '/chat/completions'), { method: 'POST', headers: llmHeaders(cfg), body: JSON.stringify(payload), signal: ctrl.signal });
     if ((upstream.status === 400 || upstream.status === 422) && ('presence_penalty' in payload || 'frequency_penalty' in payload)) {
       await upstream.text().catch(() => '');
@@ -810,7 +858,8 @@ route('POST', '/api/llm/chat', {}, async (req, res, body, user) => {
   const ct = upstream.headers.get('content-type') || '';
   res.writeHead(200, {
     'Content-Type': stream && ct.includes('event-stream') ? 'text/event-stream; charset=utf-8' : 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', 'X-LLM-Model': encodeURIComponent(cfg.model),
+    'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', 'X-LLM-Model': encodeURIComponent(usedModel),
+    ...(fallback ? { 'X-LLM-Fallback': encodeURIComponent(fallback) } : {}),
   });
   try {
     for await (const chunk of upstream.body) res.write(chunk);

@@ -2100,6 +2100,7 @@
       try { out = await API.chat(task, opts); }
       catch (e) { if (e.name === 'AbortError' || seq !== S.seq) throw e; out = await API.chat(task, opts); } // ein zweiter Versuch, bevor der Rohtext stehen bleibt
       if (seq !== S.seq) return text;
+      if (meta.fallback && !(S.passFail || []).some(f => f.kind === 'alt')) passFail('alt', meta.fallback);
       if (meta.finish === 'length') { passFail(kind, 'length'); return text; } // abgeschnitten: lieber das Original
       const res = Keeper.cleanProof(out, text, kind === 'proof' ? [] : ctx && ctx.repeats);
       if (res === text.trim() && String(out || '').trim() && String(out).trim() !== text.trim()) passFail(kind, 'rejected');
@@ -2143,6 +2144,7 @@
           });
         },
       });
+      if (meta.fallback && !(S.passFail || []).some(f => f.kind === 'alt')) passFail('alt', meta.fallback);
       return { text: Keeper.stripThink(String(out || '')).trim(), finish: meta.finish, model: meta.model };
     };
     try {
@@ -3833,6 +3835,15 @@
           </div>
           <label>${esc(t('set.model'))}<div class="row"><input id="model" value="${esc(L.model)}" list="modelList" placeholder="${esc(!own && S.serverLlm ? S.serverLlm.model || '' : 'gpt-4o, gemini-2.5-flash, …')}" autocapitalize="none" spellcheck="false"><button type="button" class="btn ghost small" id="loadModels">${esc(t('set.loadModels'))}</button></div><datalist id="modelList"></datalist></label>
           <p class="muted small" id="modelHint">${esc(!own ? t('set.modelServerHint') : '')}</p>
+          ${(() => { const wa = L.wordAlt || {}; return `<details class="roles-box alt-box" ${wa.on ? 'open' : ''}><summary>${esc(t('alt.head'))}</summary>
+            <p class="muted small">${esc(t('alt.lead'))}</p>
+            <label class="check"><input type="checkbox" id="altOn" ${wa.on ? 'checked' : ''}> ${esc(t('alt.on'))}</label>
+            <label>${esc(t('set.baseUrl'))}<input id="altBase" value="${esc(wa.baseUrl || 'https://generativelanguage.googleapis.com/v1beta/openai/')}" autocapitalize="none" spellcheck="false"></label>
+            <label>${esc(t('set.apiKey'))}<input id="altKey" type="password" autocomplete="off" placeholder="${esc(wa.hasKey ? t('set.keySaved') : t('set.keyNone'))}"></label>
+            <div class="row"><label style="flex:1">${esc(t('set.model'))}<input id="altModel" value="${esc(wa.model || '')}" list="altModelList" autocapitalize="none" spellcheck="false" placeholder="${esc(t('alt.modelPh'))}"></label><datalist id="altModelList"></datalist><button type="button" class="btn ghost small" id="altLoad" style="align-self:end">${esc(t('set.loadModels'))}</button></div>
+            <label>${esc(t('set.reasoning'))}<select id="altReason">${['low', 'minimal', 'none', 'medium', 'high', ''].map(v => `<option value="${v}" ${(wa.reasoning === undefined ? 'low' : wa.reasoning) === v ? 'selected' : ''}>${esc(t('alt.reason.' + (v || 'model')))}</option>`).join('')}</select></label>
+            <p class="muted small">${esc(t('alt.hint'))}</p>
+          </details>`; })()}
           <details class="roles-box" ${Object.keys(L.roles || {}).length ? 'open' : ''}><summary>${esc(t('roles.head'))}</summary>
             <p class="muted small">${esc(t('roles.lead'))}</p>
             ${rolesFields('r', L.roles || {}, role => (own ? L.model : ((S.serverLlm && S.serverLlm.roles || {})[role] || L.model || (S.serverLlm && S.serverLlm.model) || '')), 'modelList')}
@@ -3914,7 +3925,20 @@
         baseUrl: $('#baseUrl', m).value.trim(), apiKey: $('#apiKey', m).value, clearKey: $('#clearKey', m) ? $('#clearKey', m).checked : false,
         extraHeaders: headers, model: $('#model', m).value.trim(), roles: rolesValue('r', m),
         temperature: +$('#temp', m).value, maxTokens: +$('#maxTok', m).value || 0, stream: $('#stream', m).checked, reasoning: $('#reasoning', m).value,
+        wordAlt: { on: $('#altOn', m).checked, baseUrl: $('#altBase', m).value.trim(), apiKey: $('#altKey', m).value, model: $('#altModel', m).value.trim(), reasoning: $('#altReason', m).value },
       };
+    };
+    $('#altLoad', m).onclick = async () => {
+      const btn = $('#altLoad', m); btn.disabled = true;
+      try {
+        await API.saveSettings({ llm: collectAi() });
+        $('#altKey', m).value = '';
+        const { models } = await API.models(true);
+        $('#altModelList', m).innerHTML = models.map(x => `<option value="${esc(x)}">`).join('');
+        toast(t('set.modelsLoaded', { n: models.length }));
+        $('#altModel', m).focus();
+      } catch (e) { toast(errText(e), 'bad'); }
+      btn.disabled = false;
     };
     $('#loadModels', m).onclick = async () => {
       const btn = $('#loadModels', m); btn.disabled = true;
