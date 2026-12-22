@@ -706,6 +706,7 @@ ${transcript}
   // Typische Lehnübersetzungen aus dem Englischen, die Modelle ins Deutsche schleppen (falsch → besser)
   const DE_CALQUES = [
     ['Das macht Sinn.', 'Das ergibt Sinn. / Das leuchtet ein.'],
+    ['Über die Straße steht eine Frau.', 'Auf der anderen Straßenseite steht eine Frau.'],
     ['Er nimmt einen tiefen Atemzug.', 'Er atmet tief durch.'],
     ['Du findest dich in einem Raum wieder.', 'Du stehst in einem Raum.'],
     ['Ein Schauer läuft deinen Rücken hinunter.', 'Dir läuft ein Schauer über den Rücken.'],
@@ -782,6 +783,7 @@ ${shape}
 - No NPC knows or reveals the whole solution. A conversation yields at most one piece of the puzzle or a lead the players must follow up themselves – investigating and playing stays the players' job.
 - Important leads can be found in more than one way, so a failed roll never blocks the story.
 - Once an NPC has said what they are willing to say, show it (they run out of answers, turn back to their work, send the players away) and let the scene move on – no circling.
+- PERCEPTION: describe only what the player characters can perceive from where they are right now – a wall, a door or darkness hides what lies beyond, and people they cannot see cannot see them either. Present clues as observations with a visible reason the players can compare; let the players (or a roll) draw the conclusion.
 - Never go in circles. If a scene has gone on for three turns without real progress (new information, a changed situation, a decision with consequences), end it: reveal a clue, let the antagonist or the world act, or cut to the next scene. Do not stretch situations out.
 - Do not keep adding new NPCs to the same scene. Reuse the NPCs who are already there; introduce a new one only when the story truly needs a new function (at most one new named NPC per scene). Every NPC has a distinct role, voice and agenda, and no two NPCs give the same information or say the same thing. An NPC who has nothing new to say leaves or falls silent.
 - You are a fair but tough game master, not a yes-man. You decide what happens, like a real game master: the players' wishes or confident descriptions do not make an action succeed. Impossible or reckless actions fail or have a price; say no when something cannot work.
@@ -887,10 +889,11 @@ Reply with the finished text only: no preface, no comments, no quotes or code fe
   function beatsRules(lang) {
     return `NARRATION AS NOTES (very important – a separate writer turns your notes into the prose the players read; you do NOT write prose yourself):
 Write the narration part (everything outside <title>, <secret>, <plan> and <engine>) as a compact list of notes in English.
-FIRST line: "STATE: <place>; <time of day>; present: <who is here and where>; <key objects/vehicles and where they are>" – the state AFTER this reply. It must agree with the SCENE STATE you were given, changed only by what happens in this reply.
+FIRST line: "STATE: <place>; <exact position of the player characters (e.g. behind the house, in the back yard)>; <what they can see from there and what not (e.g. back yard and kitchen window visible; street not visible, the house is in between)>; <time of day>; present: <who is here and where>; <key objects/vehicles and where they are>" – the state AFTER this reply. It must agree with the SCENE STATE you were given, changed only by what happens in this reply.
 Then the notes, one per line, each starting with "- ". Each note is ONE simple fact. No note may contradict another note, the STATE line or anything established earlier (time of day, who is where, what is gone). In order of events, include:
 - every event and the outcome of every action, including how dice results play out and their consequences (wounds, damage, losses, gains);
-- what the characters perceive that matters – at most ONE concrete detail for atmosphere, nothing about what is absent or does not happen;
+- what the characters perceive that matters – at most ONE concrete detail for atmosphere, nothing about what is absent or does not happen. Before each note, check: can the player characters see or hear this from their exact position right now? Can that other person see them? If not, leave it out;
+- clues as plain observations with a visible reason the players can compare themselves (e.g. "grey mud on the boots – the soil in this yard is brown"), never as a conclusion ("mud not from this street"); the players or a roll draw the conclusion;
 - every NPC who speaks: who says what, in gist. If a line must be said in a particular way, write it in quotes in ${LANG_NAME[lang] || 'English'};
 - all names, numbers, places, items, clues and secrets revealed, exactly as they matter;
 - the closing situation: what is happening right now and what the players face or are asked.
@@ -913,6 +916,8 @@ So schreibst du:
 - Immer eindeutig, wer spricht, wer gemeint ist und wo etwas passiert. Sind mehrere Personen da, nenne den Namen statt „er“ oder „sie“.
 - Kurz: meist 80 bis 200 Wörter, höchstens vier kurze Absätze. Nur, was für diese Szene und die nächste Entscheidung zählt.
 - Unwichtige Notizen darfst du weglassen und die Reihenfolge ändern, wenn es sich so besser erzählt. Erhalten bleiben müssen: die Ergebnisse von Proben und ihre Folgen, neue Hinweise, wer beteiligt ist und die Lage am Ende, aus der die Spieler entscheiden. Erfinde nichts dazu.
+- Beschreib nur, was die Spielerfigur von ihrem genauen Standort aus sehen oder hören kann – prüfe jede Notiz gegen den Standort im Szenenstand. Notizen, die dem widersprechen (z. B. jemand auf der Straße schaut die Figur an, obwohl sie hinter dem Haus steht), lässt du weg. Steht etwas dazwischen (eine Hauswand, eine Tür, Dunkelheit), lässt du weg, was dahinter liegt – auch wenn es in den Notizen steht.
+- Hinweise beschreibst du als das, was man sieht, mit dem erkennbaren Unterschied („grauer Schlamm an den Stiefeln – die Erde im Hof ist braun“). Schlüsse wie „stammt nicht von hier“ zieht der Spieler, nicht der Text. Bezüge eindeutig: Jedes „daran“, „darin“, „er“ oder „sie“ muss sich klar auf das Richtige beziehen; im Zweifel nenn das Ding noch einmal.
 - Widerspricht eine Notiz einer anderen, dem Szenenstand oder der vorigen Antwort (z. B. ein Wagen ist weg und blitzt trotzdem auf, eine Figur liegt plötzlich, ohne gestürzt zu sein, falsche Tageszeit), lass den widersprüchlichen Teil weg. Unbekannte Gruppen oder Personen, die nie eingeführt wurden, erwähnst du nicht.
 - Beschreib, was da ist und was passiert – nicht, was fehlt oder nicht passiert.
 - Wörtliche Rede steht in „…“ und wird klar einer Figur zugeordnet. Mische bei derselben Figur nicht wörtliche und indirekte Rede. Rückblicke höchstens in einem Satz.

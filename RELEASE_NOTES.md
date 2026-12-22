@@ -1,4 +1,6 @@
-# 1.28.3
+# 1.28.4
 
-- Zugzähler: Ein zusammenhängendes Gespräch zählt als ein Zug. Weiter zählt es erst, wenn etwas passiert: eine Probe, ein Kampf, Schaden, ein Ortswechsel, ein neuer Hinweis oder Gegenstand. Das gilt auch rückwirkend für laufende Spiele und in der Gruppe. Anzeige und Tempo der Spielleitung nutzen denselben Zähler, Nachfragen kostet also nichts. Kein zusätzlicher KI-Aufruf.
-- Gespräche mit NSC: Sie beantworten die gestellte Frage klar in einer Antwort, aber nur diese und nur mit dem, was sie wissen können – keine Monologe mit der ganzen Vorgeschichte. Was sie verschweigen oder wo sie lügen, merkt man ihnen an; herausfinden muss man es durch Nachhaken, Proben, Vertrauen, Druck oder Beweise. Kein NSC verrät die ganze Lösung, wichtige Spuren sind auf mehr als einem Weg zu finden, und hat ein NSC alles gesagt, geht die Szene weiter.
+- Sichtlinien: Der Szenenstand hält jetzt fest, wo genau die Spielerfigur steht (z. B. hinter dem Haus) und was sie von dort sehen kann und was nicht. Spielleitung und Formulierung beschreiben nur, was von dort wahrnehmbar ist; Notizen, die dem widersprechen (etwa eine Frau auf der anderen Straßenseite, obwohl das Haus dazwischen steht), fallen weg.
+- Hinweise: Statt fertiger Schlüsse („Schlamm, der nicht von dieser Straße stammt“) beschreibt die Spielleitung, was man sieht, mit einem erkennbaren Unterschied („grauer Schlamm an den Stiefeln – die Erde im Hof ist braun“). Den Schluss zieht der Spieler oder eine Probe.
+- Bezüge sind eindeutig: Jedes „daran“, „darin“, „er“ oder „sie“ muss klar zuzuordnen sein.
+- Ohne zusätzlichen KI-Aufruf.

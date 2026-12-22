@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "Conversations now count as one turn; the counter only moves on with rolls, fights, scene changes, clues or items (also retroactively for running games). NPCs answer the question asked clearly but never give away the whole solution."
-    de_DE: "Gespräche zählen jetzt als ein Zug; der Zähler geht erst bei Proben, Kämpfen, Ortswechseln, Hinweisen oder Gegenständen weiter (auch rückwirkend für laufende Spiele). NSC beantworten die gestellte Frage klar, verraten aber nie die ganze Lösung."
+    en_US: "Scenes make more sense: the scene state records exactly where the character stands and what is visible from there. What cannot be seen is left out. Clues are described as observations with a visible difference; you draw the conclusion."
+    de_DE: "Szenen ergeben mehr Sinn: Der Szenenstand hält fest, wo genau die Figur steht und was sie von dort sehen kann. Was nicht zu sehen ist, fällt weg. Hinweise werden als Beobachtung mit erkennbarem Unterschied beschrieben, den Schluss ziehst du selbst."
