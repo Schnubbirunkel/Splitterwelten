@@ -69,7 +69,7 @@ Regen trommelt auf das Schindeldach der Taverne „Zum Krummen Kessel“. Am Kam
       return `Der Wirt flüstert mit einem Fremden über „den Turm“. Plötzlich springt der Fremde auf und zieht ein Messer.
 <engine>[{"cmd":"clue","text":"Im Grauwald steht ein alter Wachturm."},{"cmd":"encounter","monsters":[{"name":"Bandit","count":2}]},{"cmd":"attack","npc":"Fremder",${dsa ? '"at":12,"damage":"1d6+1"' : '"bonus":4,"damage":"1d4+2"'},"reason":"Der Fremde sticht zu."},${dsa ? '{"cmd":"ap","amount":3,"source":"Hinterhalt erkannt"},' : ''}{"cmd":"note","text":"-"}]</engine>`;
     }
-    return `Merle senkt die Stimme. „Man sagt, im Turm brennt nachts Licht.“
+    return (/NARRATION AS NOTES/.test(sys) ? 'STATE: Taverne Zum Krummen Kessel; Abend; present: Merle am Tresen\n' : '') + `Merle senkt die Stimme. „Man sagt, im Turm brennt nachts Licht.“
 <engine>[{"cmd":"options","choices":[{"text":"Ich breche sofort zum Turm auf."},{"text":"Ich bitte Merle, mich zu begleiten.","skill":"${dsa ? 'Überreden' : 'Überzeugen'}"},{"text":"Ich schlage nach dem zweiten Banditen.","skill":"${dsa ? 'Nahkampf' : 'Nahkampfangriff'}","target":"Bandit 2"}]}]</engine>`;
   }
   if (/<chronicle>|CHRONIK-AUFGABE|CHRONICLE TASK/.test(last)) return 'Die Ermittlerin kam in Kingsport an und befragte den Wirt der „Grauen Möwe“. Sie fand Hinweise auf den verschwundenen Fischer.';

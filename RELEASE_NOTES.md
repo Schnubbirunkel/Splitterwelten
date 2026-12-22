@@ -1,7 +1,6 @@
-# 1.28.0
+# 1.28.1
 
-- Verständlichkeit geht jetzt vor Stil. Die Formulierungs-KI schreibt kürzer und schlicht (meist 80–180 Wörter), in vollständigen Sätzen, und es ist immer klar, wer spricht. Zwei kurze Beispielabsätze zeigen ihr den gewünschten Ton.
-- Feste Regeln für Zeit, Sicht und Anrede: immer Gegenwart, immer aus Sicht der Spielerfigur, im Einzelspiel durchgehend „Sie“ (Cthulhu, Delta Green) bzw. „du“. Die Spielerfigur sagt und tut nur, was der Spieler geschrieben hat. Die Formulierung bekommt dafür die Spielerfiguren, die bekannten Figuren, die letzte Aktion des Spielers und die beiden vorigen Antworten mit.
-- Die Notizen der Spielleitung sind knapper (meist 4–8 Punkte, nur was für die Szene zählt).
-- Sätze wie „Kein Kies, der hochspritzt.“ oder Vergleiche mit „als wäre …“ werden ohne KI erkannt und gezielt einmal neu geschrieben. Das Korrekturlesen gleicht außerdem springende Zeitformen und Anreden an.
-- Neu: Oben rechts an jeder Antwort der Spielleitung öffnet „⋯“ eine Übersicht, was jeder Schritt geliefert hat (Notizen, Text der Formulierung, ggf. Nachbesserung, Korrekturlesen), jeweils mit Modellname, und „Alles kopieren“. Gilt für neue Antworten; aufgehoben werden die letzten zehn.
+- Szenenstand: Im Modus „Neu schreiben“ hält die Spielleitung bei jedem Zug in einer Zeile fest, wo die Szene spielt, welche Tageszeit ist, wer anwesend ist und wo wichtige Dinge sind. Beim nächsten Zug bekommt sie diesen Stand zurück und darf nur ändern, was die Geschichte wirklich ändert. Die Formulierung bekommt ihn ebenfalls.
+- Weniger, einfachere Notizen (meist 3–6, jede nur eine Tatsache), die sich nicht widersprechen dürfen.
+- Widerspricht eine Notiz trotzdem einer anderen oder dem Szenenstand (z. B. ein Wagen ist weg und blitzt trotzdem auf), lässt die Formulierung den Widerspruch weg. Nie eingeführte Gruppen oder Personen erwähnt sie nicht. Das kostet keinen zusätzlichen KI-Aufruf.
+- Das Korrekturlesen ändert nie den Sinn: Begriffe, die es nicht sicher versteht (wie „am Band“ für das Absperrband), lässt es stehen.

@@ -2256,6 +2256,9 @@
       let meta = Keeper.stripThink(raw).replace(/<secret>[\s\S]*?<\/secret>/i, '').replace(/<plan>[\s\S]*?(<\/plan>|(?=<engine)|$)/i, '').trim();
       S.trace = []; if (narration) traceStep(write ? 'notes' : 'draft', (S.gmMeta || {}).model, narration);
       if (narration && write) {
+        // Szenenstand aus der ersten Notizzeile übernehmen (wird beim nächsten Zug wieder mitgegeben)
+        const st = /^\s*(?:[-*]\s*)?STATE\s*:\s*(.+)$/im.exec(narration);
+        if (st) { S.campaign.sceneState = st[1].trim().slice(0, 500); narration = narration.replace(st[0], '').trim(); }
         // Die Notizen bleiben im Verlauf für die Spielleitung (raw), die Spieler lesen den geschriebenen Text
         S.passFail = []; S.passStopped = false;
         const msgs = S.campaign.messages;
@@ -2264,7 +2267,7 @@
         const acts = msgs.slice(lastGm + 1).filter(m => m.role === 'player' || m.role === 'engine').map(m => (m.role === 'engine' ? '[' : '') + (m.name ? m.name + ': ' : '') + m.text + (m.role === 'engine' ? ']' : '')).join('\n');
         const cast = Keeper.pcNames(S.campaign).concat((S.campaign.npcs || []).map(n => n.name + (n.note ? ' (' + String(n.note).slice(0, 60) + ')' : ''))).slice(0, 30);
         const pcs = Keeper.pcNames(S.campaign);
-        const prose = await writeNarration(narration, { prev, acts, cast, pcs, group: pcs.length > 1, formal: ['coc', 'dg'].includes(S.campaign.system) });
+        const prose = await writeNarration(narration, { state: S.campaign.sceneState || '', prev, acts, cast, pcs, group: pcs.length > 1, formal: ['coc', 'dg'].includes(S.campaign.system) });
         if (seq !== S.seq) return false;
         if (prose) {
           narration = prose;

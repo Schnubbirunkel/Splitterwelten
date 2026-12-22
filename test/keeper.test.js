@@ -148,3 +148,9 @@ test('Unverständliche Muster werden ohne KI erkannt', () => {
   assert.equal(flags.length, 2);
   assert.deepEqual(K.styleFlags('Der Wirt stellt dir einen Krug hin. Draußen hält ein Wagen.', 'de'), []);
 });
+
+test('Szenenstand geht an die Spielleitung zurück', () => {
+  const c = { system: 'coc', settings: { narrLang: 'de' }, character: R.createCharacter('coc', { name: 'Ada' }), scene: {}, clues: [], npcs: [], notes: [], secret: 's', chronicle: '', messages: [{ role: 'gm', text: 'a' }, { role: 'player', text: 'p' }], sceneState: 'Aussichtspunkt; Morgendämmerung; present: Nita' };
+  assert.ok(K.buildMessages(c, { beats: true }).map(x => x.content).join('\n').includes('SCENE STATE after your last reply'));
+  assert.ok(K.writeTask('- x', 'de', { state: 'Aussichtspunkt; Morgen' })[1].content.includes('Szenenstand'));
+});

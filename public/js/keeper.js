@@ -329,6 +329,7 @@ Skills: ${skillNames(sys, lang)}.`;
     if (pasts.length) parts.push('CHARACTER HISTORY (stories these characters already lived through – they remember all of it, may meet people from it again and feel its consequences; weave it in where it fits, but this is a NEW story):\n' +
       pasts.map(ch => pastOf(ch).slice(-4).map(h => `- ${ch.name}, "${h.title}": ${h.summary}`).join('\n')).join('\n'));
     if (c.scene && (c.scene.title || c.scene.time)) parts.push(`Scene: ${c.scene.title || ''}${c.scene.time ? ' – ' + c.scene.time : ''}`);
+    if (c.sceneState) parts.push(`SCENE STATE after your last reply (stay consistent with it – change only what the story actually changes): ${c.sceneState}`);
     if (c.system === 'dnd' && c.encounter && Array.isArray(c.encounter.foes)) parts.push(`CURRENT ENCOUNTER (${c.encounter.difficulty}, ${c.encounter.xp} XP): ` + c.encounter.foes.map(f => `${f.name} ${f.hp}/${f.max} HP, AC ${f.ac}, +${f.atk} to hit, ${f.dmg}${f.multi > 1 ? ' ×' + f.multi + ' attacks' : ''}${f.hp === 0 ? ' (down)' : ''}`).join(' | '));
     if (c.clues.length) parts.push('Clues found: ' + c.clues.map(x => x.text).join(' | '));
     const npcs = others.length ? c.npcs.filter(n => !isPcName(c, n.name)) : c.npcs;
@@ -860,14 +861,16 @@ Reply with the finished text only: no preface, no comments, no quotes or code fe
   /** Erzählweise „Neu schreiben“: Die Spielleitung liefert nur Notizen, die Formulierungs-KI schreibt daraus den Text */
   function beatsRules(lang) {
     return `NARRATION AS NOTES (very important – a separate writer turns your notes into the prose the players read; you do NOT write prose yourself):
-Write the narration part (everything outside <title>, <secret>, <plan> and <engine>) as a compact list of notes in English, one per line, each starting with "- ". In order of events, include:
+Write the narration part (everything outside <title>, <secret>, <plan> and <engine>) as a compact list of notes in English.
+FIRST line: "STATE: <place>; <time of day>; present: <who is here and where>; <key objects/vehicles and where they are>" – the state AFTER this reply. It must agree with the SCENE STATE you were given, changed only by what happens in this reply.
+Then the notes, one per line, each starting with "- ". Each note is ONE simple fact. No note may contradict another note, the STATE line or anything established earlier (time of day, who is where, what is gone). In order of events, include:
 - every event and the outcome of every action, including how dice results play out and their consequences (wounds, damage, losses, gains);
 - what the characters perceive that matters – at most ONE concrete detail for atmosphere, nothing about what is absent or does not happen;
 - every NPC who speaks: who says what, in gist. If a line must be said in a particular way, write it in quotes in ${LANG_NAME[lang] || 'English'};
 - all names, numbers, places, items, clues and secrets revealed, exactly as they matter;
 - the closing situation: what is happening right now and what the players face or are asked.
 Never have a player character say, do, think or feel anything their player did not write; attribute every action and line to the right character by name.
-Keep it short: usually 4–8 notes. Only what matters for this scene and the players' next decision; leave out side facts and flashbacks. Use every name exactly as already established in the story (never invent a new name for a known character).
+Keep it short: usually 3–6 notes. Only what matters for this scene and the players' next decision; leave out side facts and flashbacks. Use every name exactly as already established in the story (never invent a new name for a known character).
 No prose sentences, no adjectives for their own sake, no headings. Commands, options, plan and secret exactly as usual.`;
   }
   /** Schreibauftrag für die Formulierungs-KI: aus den Notizen der Spielleitung den Erzähltext schreiben */
@@ -884,6 +887,7 @@ So schreibst du:
 - Immer eindeutig, wer spricht, wer gemeint ist und wo etwas passiert. Sind mehrere Personen da, nenne den Namen statt „er“ oder „sie“.
 - Kurz: meist 80 bis 180 Wörter, höchstens drei Absätze. Nur, was für diese Szene und die nächste Entscheidung zählt.
 - Alle Ereignisse, Ergebnisse von Proben, Namen und Hinweise aus den Notizen kommen vor. Stimmungsdetails darfst du weglassen, wenn der Text sonst zu voll wird. Erfinde nichts dazu.
+- Widerspricht eine Notiz einer anderen, dem Szenenstand oder der vorigen Antwort (z. B. ein Wagen ist weg und blitzt trotzdem auf, eine Figur liegt plötzlich, ohne gestürzt zu sein, falsche Tageszeit), lass den widersprüchlichen Teil weg. Unbekannte Gruppen oder Personen, die nie eingeführt wurden, erwähnst du nicht.
 - Beschreib, was da ist und was passiert – nicht, was fehlt oder nicht passiert.
 - Wörtliche Rede steht in „…“ und wird klar einer Figur zugeordnet. Mische bei derselben Figur nicht wörtliche und indirekte Rede. Rückblicke höchstens in einem Satz.
 - Die Notizen liefern den Inhalt, nicht den Wortlaut. Übersetze nicht Wort für Wort; nimm die Wörter, die man im Deutschen wirklich sagt. Kennst du ein Wort nicht sicher, beschreib schlicht, was gemeint ist.
@@ -920,6 +924,7 @@ ${repetitionRules()}
 Reply with the finished narration only: no preface, no comments.`;
     let user = '';
     if (ctx.prev) user += (de ? 'Zum Zusammenhang – die vorige Antwort, wie die Spieler sie gelesen haben (nicht wiederholen):\n' : 'For context – the previous reply as the players read it (do not repeat it):\n') + String(ctx.prev).slice(-2500) + '\n\n';
+    if (ctx.state) user += (de ? 'Szenenstand (Ort, Tageszeit, wer und was wo ist – daran hältst du dich):\n' : 'Scene state (place, time of day, who and what is where – stick to it):\n') + ctx.state + '\n\n';
     if (ctx.cast && ctx.cast.length) user += (de ? 'Bekannte Figuren (Namen genau so schreiben, nie vertauschen): ' : 'Known characters (spell names exactly like this, never swap them): ') + ctx.cast.join('; ') + '\n\n';
     if (ctx.acts) user += (de ? 'Was die Spieler seitdem getan oder gesagt haben (darauf antwortet die Szene):\n' : 'What the players did or said since then (the scene answers this):\n') + String(ctx.acts).slice(-1500) + '\n\n';
     if (ctx.fix && ctx.fix.length && ctx.draft) user += (de ? 'Dein letzter Entwurf:\n' : 'Your last draft:\n') + String(ctx.draft) + '\n\n' + (de ? 'Schreib ihn noch einmal und ersetze dabei diese Sätze durch schlichte, klare Aussagen über das, was wirklich passiert (keine Vergleiche, nichts über das, was nicht passiert):\n' : 'Write it again and replace these sentences with plain statements of what actually happens:\n') + ctx.fix.map(x => '- ' + x).join('\n') + '\n\n';
@@ -949,6 +954,7 @@ Reply with the finished narration only: no preface, no comments.`;
 - Verdrehte oder unvollständige Sätze stellst du so um, dass sie korrekt und verständlich sind.
 - Springt der Text zwischen Zeitformen (Gegenwart/Vergangenheit) oder zwischen „du“ und „Sie“, gleiche ihn an die überwiegende Form an. Wörtliche Rede bleibt, wie sie ist.
 - Schiefe oder unverständliche Vergleiche („wie …“, „als ob …“, „als wäre …“), die kein klares Bild ergeben, streichst du oder ersetzt sie durch eine schlichte Aussage.
+- Ändere nie den Sinn. Orte, Gegenstände und Begriffe, die du nicht sicher verstehst (z. B. „am Band“ für ein Absperrband), lässt du stehen, statt zu raten.
 - Alles, was korrekt und verständlich ist, bleibt Wort für Wort stehen. Inhalt, Länge und Absätze bleiben. Nichts hinzufügen, nichts weglassen.
 - Markdown (**fett**, *kursiv*) und @Namen bleiben erhalten.
 Gib den vollständigen Text bis zum letzten Satz zurück, nicht nur einen Teil.
