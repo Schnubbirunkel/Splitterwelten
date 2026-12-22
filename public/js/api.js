@@ -25,7 +25,16 @@
    */
   async function chat(messages, opts) {
     opts = opts || {};
+    try { return await chatOnce(messages, opts, false); }
+    catch (e) {
+      // Reasoning-Modell hat das ganze Tokenbudget zum Nachdenken verbraucht → einmal mit deutlich mehr Platz nachfassen
+      if (e.message !== 'thinking_limit') throw e;
+      return chatOnce(messages, opts, true);
+    }
+  }
+  async function chatOnce(messages, opts, thinkRetry) {
     const body = { messages };
+    if (thinkRetry) body.think_retry = true;
     if (opts.stream !== undefined) body.stream = opts.stream;
     if (opts.temperature !== undefined) body.temperature = opts.temperature;
     if (opts.max_tokens !== undefined) body.max_tokens = opts.max_tokens;
@@ -90,7 +99,12 @@
     }
     // Nur nachgedacht und dann am Tokenlimit abgebrochen → verständliche Fehlermeldung statt leerer Antwort
     if (opts.meta) opts.meta.finish = finish;
-    if (!full.trim() && thinking && finish === 'length') { const err = new Error('thinking_limit'); throw err; }
+    if (!full.trim() && thinking && finish === 'length') {
+      const err = new Error('thinking_limit');
+      let model = ''; try { model = decodeURIComponent(r.headers.get('X-LLM-Model') || ''); } catch (e) { /* egal */ }
+      if (model) err.data = { detail: model };
+      throw err;
+    }
     return full;
   }
 

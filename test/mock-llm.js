@@ -120,6 +120,16 @@ http.createServer((req, res) => {
     const j = JSON.parse(b || '{}');
     if (process.env.MOCK_LOG) require('fs').appendFileSync(process.env.MOCK_LOG, (j.model || '-') + ' [' + (j.reasoning_effort || '') + '] :: ' + String((j.messages || [{}])[0].content || '').slice(0, 50).replace(/\n/g, ' ') + '\n');
     let text = reply(j.messages || [{ content: '' }]);
+    // MOCK_THINK=n: unterhalb von n max_tokens nur nachdenken und am Limit abbrechen (Reasoning-Modell mit zu knappem Budget)
+    if (+process.env.MOCK_THINK && (j.max_tokens | 0) < +process.env.MOCK_THINK) {
+      if (process.env.MOCK_LOG) require('fs').appendFileSync(process.env.MOCK_LOG, 'think-limit max_tokens=' + j.max_tokens + '\n');
+      if (!j.stream) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: '', reasoning_content: 'hmm '.repeat(50) }, finish_reason: 'length' }] })); }
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      res.write('data: ' + JSON.stringify({ choices: [{ delta: { reasoning_content: 'hmm '.repeat(50) } }] }) + '\n\n');
+      res.write('data: ' + JSON.stringify({ choices: [{ delta: {}, finish_reason: 'length' }] }) + '\n\n');
+      res.write('data: [DONE]\n\n'); return res.end();
+    }
+    if (process.env.MOCK_LOG && +process.env.MOCK_THINK) require('fs').appendFileSync(process.env.MOCK_LOG, 'ok max_tokens=' + j.max_tokens + '\n');
     // MOCK_LONG: lange Antworten (länger als ein Handybildschirm) für Scrolltests
     if (process.env.MOCK_LONG && j.stream) text = text.replace(/^([^<\n][^\n]{40,})$/m, m => Array.from({ length: 6 }, (_, i) => m + ' (' + (i + 1) + ')').join('\n\n'));
     if (!j.stream) {

@@ -735,6 +735,8 @@ route('POST', '/api/llm/chat', {}, async (req, res, body, user) => {
     max_tokens: Math.max(50, Math.min(16000, (body.max_tokens | 0) || cfg.settings.maxTokens)),
     stream,
   };
+  // Zweiter Versuch, nachdem ein Reasoning-Modell das ganze Budget zum Nachdenken verbraucht hat: viel mehr Platz geben
+  if (body.think_retry) payload.max_tokens = Math.min(16000, Math.max(payload.max_tokens * 4, 8000));
   // Nachdenken bei Reasoning-Modellen (Ollama, DeepSeek, Qwen …): nur senden, wenn eingestellt – manche Anbieter lehnen das Feld ab
   if (cfg.settings.reasoning) payload.reasoning_effort = cfg.settings.reasoning;
   // Strafen gegen Wiederholungen (Spielleitung); lehnt der Anbieter sie ab, wird ohne sie erneut gefragt

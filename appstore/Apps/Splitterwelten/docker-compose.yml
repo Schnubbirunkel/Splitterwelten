@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "Character sheet: the edit button is now a small pencil in the top right corner and no longer covers the name. Long names wrap cleanly in every rule system."
-    de_DE: "Charakterbogen: Der Bearbeiten-Knopf ist jetzt ein kleiner Stift oben rechts und verdeckt den Namen nicht mehr. Lange Namen brechen sauber um, in allen Regelwerken."
+    en_US: "Thinking models (e.g. DeepSeek high): if the reply length runs out while thinking, Splitterwelten automatically asks again with much more room instead of stopping with an error."
+    de_DE: "Denkende Modelle (z. B. DeepSeek high): Reicht die Antwortlänge nicht, fragt Splitterwelten automatisch noch einmal mit viel mehr Platz nach, statt mit einer Fehlermeldung abzubrechen."
