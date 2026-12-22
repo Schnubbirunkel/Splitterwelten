@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "More fluent German: rewording may restructure sentences more freely, proofreading also replaces invented or misused words. A failed pass is retried once and otherwise noted below the reply.",
+  "release_note": "Bug-fix release after a full check-up: a malformed address could crash the server, clues and options from the AI could get lost, leaving mid-reply is safe, groups no longer wait for players who left, and deleting your account works again.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.26.6",
+  "version": "1.26.7",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62807133,
-    "arm64": 62452370
+    "amd64": 62812561,
+    "arm64": 62457797
   }
 }
