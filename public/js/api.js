@@ -98,7 +98,7 @@
       if (opts.onDelta) opts.onDelta(full);
     }
     // Nur nachgedacht und dann am Tokenlimit abgebrochen → verständliche Fehlermeldung statt leerer Antwort
-    if (opts.meta) opts.meta.finish = finish;
+    if (opts.meta) { opts.meta.finish = finish; try { opts.meta.model = decodeURIComponent(r.headers.get('X-LLM-Model') || ''); } catch (e) { /* egal */ } }
     // (auch, wenn das Nachdenken als <think> im Text steckt oder der Anbieter es gar nicht mitschickt)
     if (finish === 'length' && !full.replace(/<think(ing)?>[\s\S]*?(<\/think(ing)?>|$)/gi, '').trim()) {
       const err = new Error('thinking_limit');

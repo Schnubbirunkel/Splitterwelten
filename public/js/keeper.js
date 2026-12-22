@@ -862,10 +862,12 @@ Reply with the finished text only: no preface, no comments, no quotes or code fe
     return `NARRATION AS NOTES (very important – a separate writer turns your notes into the prose the players read; you do NOT write prose yourself):
 Write the narration part (everything outside <title>, <secret>, <plan> and <engine>) as a compact list of notes in English, one per line, each starting with "- ". In order of events, include:
 - every event and the outcome of every action, including how dice results play out and their consequences (wounds, damage, losses, gains);
-- what the characters perceive that matters, plus at most one or two concrete, vivid details per scene (a sound, a smell, an object) – no padding;
+- what the characters perceive that matters – at most ONE concrete detail for atmosphere, nothing about what is absent or does not happen;
 - every NPC who speaks: who says what, in gist. If a line must be said in a particular way, write it in quotes in ${LANG_NAME[lang] || 'English'};
 - all names, numbers, places, items, clues and secrets revealed, exactly as they matter;
 - the closing situation: what is happening right now and what the players face or are asked.
+Never have a player character say, do, think or feel anything their player did not write; attribute every action and line to the right character by name.
+Keep it short: usually 4–8 notes. Only what matters for this scene and the players' next decision; leave out side facts and flashbacks. Use every name exactly as already established in the story (never invent a new name for a known character).
 No prose sentences, no adjectives for their own sake, no headings. Commands, options, plan and secret exactly as usual.`;
   }
   /** Schreibauftrag für die Formulierungs-KI: aus den Notizen der Spielleitung den Erzähltext schreiben */
@@ -873,13 +875,35 @@ No prose sentences, no adjectives for their own sake, no headings. Commands, opt
     ctx = ctx || {};
     const de = lang !== 'en';
     const addr = ctx.formal ? (de ? '„Sie“' : 'formal') : (de ? '„du“' : 'informal');
-    const sys = de ? `Du bist die Erzählstimme eines Pen-&-Paper-Rollenspiels und schreibst für deutsche Muttersprachler. Du bekommst die Notizen der Spielleitung (Stichpunkte, oft auf Englisch) und schreibst daraus den Text, den die Spieler lesen – direkt auf Deutsch, so wie eine gute deutsche Autorin es schreiben würde.
-- Alles aus den Notizen muss im Text vorkommen: jedes Ereignis, jedes Ergebnis einer Probe und seine Folgen, alle Namen, Zahlen, Orte, Gegenstände, Hinweise, Verletzungen und am Ende die aktuelle Lage bzw. die Frage an die Spieler. Erfinde nichts, was Handlung oder Fakten ändert. Atmosphäre darfst du mit wenigen konkreten Details ergänzen.
-- Die Notizen liefern den Inhalt, nicht den Wortlaut. Übersetze nicht Wort für Wort. Nimm die Wörter, die ein deutscher Muttersprachler hier benutzen würde. Ist ein Begriff unklar oder gibt es ihn im Deutschen nicht, beschreib einfach, was gemeint ist.
-- Wörtliche Rede aus den Notizen gibst du sinngemäß und natürlich klingend wieder, in deutschen Anführungszeichen „…“.
-- Sprich die Spielerfigur in der zweiten Person an, genauso wie in der vorigen Antwort (du oder Sie). Gibt es keine vorige Antwort, nimm ${addr}. Erzähle im Präsens, wenn die vorige Antwort nichts anderes vorgibt.
-- Länge: so lang wie nötig, meist ein bis vier Absätze. Keine Überschriften, keine Listen, keine Auswahlmöglichkeiten, keine Befehle oder Zahlenblöcke. Markdown (*kursiv*, **fett**) sparsam; @Namen bleiben.
-- Wiederhole nichts, was in der vorigen Antwort schon gesagt wurde.
+    const sys = de ? `Du bist die Erzählstimme eines Pen-&-Paper-Rollenspiels. Du bekommst die Notizen der Spielleitung (Stichpunkte, oft auf Englisch) und schreibst daraus den Text, den die Spieler lesen – auf Deutsch.
+
+OBERSTE REGEL: Verständlichkeit geht vor Stil. Die Spieler müssen den Text einmal lesen und sofort wissen, was passiert, wer spricht und was sie jetzt tun können.
+
+So schreibst du:
+- Schlicht und klar, wie ein guter Krimi für Jugendliche: vollständige Sätze mit Verb, normale Satzstellung, ein Gedanke pro Satz.
+- Immer eindeutig, wer spricht, wer gemeint ist und wo etwas passiert. Sind mehrere Personen da, nenne den Namen statt „er“ oder „sie“.
+- Kurz: meist 80 bis 180 Wörter, höchstens drei Absätze. Nur, was für diese Szene und die nächste Entscheidung zählt.
+- Alle Ereignisse, Ergebnisse von Proben, Namen und Hinweise aus den Notizen kommen vor. Stimmungsdetails darfst du weglassen, wenn der Text sonst zu voll wird. Erfinde nichts dazu.
+- Beschreib, was da ist und was passiert – nicht, was fehlt oder nicht passiert.
+- Wörtliche Rede steht in „…“ und wird klar einer Figur zugeordnet. Mische bei derselben Figur nicht wörtliche und indirekte Rede. Rückblicke höchstens in einem Satz.
+- Die Notizen liefern den Inhalt, nicht den Wortlaut. Übersetze nicht Wort für Wort; nimm die Wörter, die man im Deutschen wirklich sagt. Kennst du ein Wort nicht sicher, beschreib schlicht, was gemeint ist.
+- Keine Überschriften, keine Listen, keine Auswahlmöglichkeiten, keine Befehle. @Namen bleiben.
+
+Zeit, Sicht und Ansprache (feste Regeln, nie wechseln):
+- Immer Gegenwart (Präsens). Was früher passiert ist, erzählt eine Figur kurz in wörtlicher Rede – nicht der Erzähler in Vergangenheit oder indirekter Rede.
+- Immer aus der Sicht der Spielerfigur: nur, was sie sieht, hört und erlebt. Keine Gedanken anderer Figuren, keine Szenen, bei denen sie nicht dabei ist.
+- ${ctx.group ? 'Gruppenspiel: Die Spielerfiguren sind ' + (ctx.pcs || []).join(', ') + '. Sprich die Gruppe mit ' + (ctx.formal ? '„Sie“' : '„ihr“') + ' an und nenne einzelne Spielerfiguren beim Namen, wenn nur eine gemeint ist.' : 'Die Spielerfigur ist ' + ((ctx.pcs || [])[0] || 'die Figur des Spielers') + '. Sprich sie durchgehend mit ' + addr + ' an – nie mit ihrem Namen in der dritten Person, nie abwechselnd.'}
+- Die Spielerfiguren sagen und tun nur, was die Spieler geschrieben haben. Erfinde für sie keine Worte, Taten oder Gefühle. Was eine andere Figur sagt oder tut, ordnest du immer dieser Figur zu.
+
+Das vermeidest du immer:
+- Sätze über Dinge, die nicht da sind oder nicht passieren („Kein Dank, kein Kommentar.“, „Kein Licht im Inneren.“).
+- Satzfetzen ohne Verb („Der Generator, der den ganzen Tag lief.“).
+- Vergleiche mit „als wäre“, „als würde“, „als ob“ oder „wie jemand, der …“.
+- Ungewöhnliche Wörter oder Bilder, über die man stolpert.
+
+So soll es klingen (Beispiele für Ton und Klarheit, nicht für den Inhalt):
+„Der Wirt stellt dir einen Krug auf den Tresen und beugt sich vor. ‚Den Mann mit der Narbe suchst du? Der war gestern hier‘, sagt er leise. ‚Er hat nach dem Weg zur alten Mühle gefragt.‘ Hinter dir wird es still. Zwei Männer am Ecktisch haben zugehört. Einer steht auf und geht zur Tür.“
+„Sie öffnen die Schublade. Darin liegen ein Schlüsselbund und ein Notizbuch. Auf der ersten Seite steht eine Adresse in Boston, darunter ein Datum: der 14. März. Das ist morgen. Draußen hält ein Wagen vor dem Haus.“
 
 ${germanStyleRules(true)}
 
@@ -895,10 +919,27 @@ ${repetitionRules()}
 
 Reply with the finished narration only: no preface, no comments.`;
     let user = '';
-    if (ctx.prev) user += (de ? 'Zum Zusammenhang – die vorige Antwort, wie die Spieler sie gelesen haben (nicht wiederholen):\n' : 'For context – the previous reply as the players read it (do not repeat it):\n') + String(ctx.prev).slice(-1500) + '\n\n';
+    if (ctx.prev) user += (de ? 'Zum Zusammenhang – die vorige Antwort, wie die Spieler sie gelesen haben (nicht wiederholen):\n' : 'For context – the previous reply as the players read it (do not repeat it):\n') + String(ctx.prev).slice(-2500) + '\n\n';
+    if (ctx.cast && ctx.cast.length) user += (de ? 'Bekannte Figuren (Namen genau so schreiben, nie vertauschen): ' : 'Known characters (spell names exactly like this, never swap them): ') + ctx.cast.join('; ') + '\n\n';
+    if (ctx.acts) user += (de ? 'Was die Spieler seitdem getan oder gesagt haben (darauf antwortet die Szene):\n' : 'What the players did or said since then (the scene answers this):\n') + String(ctx.acts).slice(-1500) + '\n\n';
+    if (ctx.fix && ctx.fix.length && ctx.draft) user += (de ? 'Dein letzter Entwurf:\n' : 'Your last draft:\n') + String(ctx.draft) + '\n\n' + (de ? 'Schreib ihn noch einmal und ersetze dabei diese Sätze durch schlichte, klare Aussagen über das, was wirklich passiert (keine Vergleiche, nichts über das, was nicht passiert):\n' : 'Write it again and replace these sentences with plain statements of what actually happens:\n') + ctx.fix.map(x => '- ' + x).join('\n') + '\n\n';
     if (ctx.missing && ctx.missing.length) user += (de ? 'Im letzten Versuch fehlten diese Namen – sie müssen vorkommen: ' : 'Your last attempt left out these names – they must appear: ') + ctx.missing.join(', ') + '\n\n';
     user += (de ? 'NOTIZEN DER SPIELLEITUNG:\n' : 'GAME MASTER NOTES:\n') + String(notes);
     return [{ role: 'system', content: sys }, { role: 'user', content: user }];
+  }
+  /** Typische unverständliche Muster im deutschen Erzähltext (ohne KI erkennbar) – werden gezielt neu geschrieben */
+  function styleFlags(text, lang) {
+    if (lang === 'en') return [];
+    const out = [];
+    const sents = String(text || '').replace(/\n+/g, ' ').split(/(?<=[.!?…][“"»]?)\s+(?=[„"A-ZÄÖÜ])/);
+    for (const raw of sents) {
+      const s = raw.trim(); if (!s) continue;
+      const plain = s.replace(/^[„"»]/, '');
+      if (/\b(als wäre|als wären|als würde|als würden|als hätte|als hätten|als wollte|als wollten|als ob|wie jemand, der|wie bei jemandem, der|wie einer, der|wie eine, die)\b/i.test(s)) out.push(s);
+      else if (/^(Kein|Keine|Keinen|Nicht ein|Ohne)\b/.test(plain) && !/[„"]/.test(s)) out.push(s);
+      else if (/^Nicht\b[^.!?]*,\s*nicht\b/.test(plain)) out.push(s);
+    }
+    return [...new Set(out)].slice(0, 6);
   }
   /** Korrekturlesen: nur Fehler beheben (Rechtschreibung, Grammatik, Zeichensetzung, offensichtliche Lehnübersetzungen), Stil und Inhalt bleiben */
   function lightProofTask(text, lang) {
@@ -906,6 +947,7 @@ Reply with the finished narration only: no preface, no comments.`;
     const sys = de ? `Du bist Korrektorin für deutschsprachige Rollenspiel-Erzählungen. Korrigiere im Text unten Fehler: Rechtschreibung, Grammatik, falsche Fälle und Artikel, Zeichensetzung, falsche Anführungszeichen und wörtlich aus dem Englischen übersetzte Wendungen.
 - Dazu zählen auch Wörter, die es im Deutschen nicht gibt oder die hier falsch verwendet sind, und schiefe Verbindungen: Ersetze sie durch das übliche deutsche Wort (z. B. „Fußwerk im Sand“ → „Fußspuren im Sand“, „der Motor machte aus“ → „der Motor ging aus“, „sie nahm eine Entscheidung“ → „sie traf eine Entscheidung“).
 - Verdrehte oder unvollständige Sätze stellst du so um, dass sie korrekt und verständlich sind.
+- Springt der Text zwischen Zeitformen (Gegenwart/Vergangenheit) oder zwischen „du“ und „Sie“, gleiche ihn an die überwiegende Form an. Wörtliche Rede bleibt, wie sie ist.
 - Schiefe oder unverständliche Vergleiche („wie …“, „als ob …“, „als wäre …“), die kein klares Bild ergeben, streichst du oder ersetzt sie durch eine schlichte Aussage.
 - Alles, was korrekt und verständlich ist, bleibt Wort für Wort stehen. Inhalt, Länge und Absätze bleiben. Nichts hinzufügen, nichts weglassen.
 - Markdown (**fett**, *kursiv*) und @Namen bleiben erhalten.
@@ -936,7 +978,7 @@ Reply with the corrected text only: no preface, no comments, no quotes or code f
     return t;
   }
 
-  const api = { writeTask, beatsRules, lightProofTask, storyRules, progressState, modeOf, proofTask, cleanProof, repeatedSentences, dropRepeats, recentLines, germanStyleRules, pcNames, isPcName, systemPrompt, stateMessage, groupRules, oocTask, classTask, scenarioTask, openingTask, chronicleTask, parse, tryJson, visible, buildMessages, stripThink, worldGenesisTask, worldUpdateTask, parseWorld, wikiContext, wikiSlug, WIKI_KINDS };
+  const api = { styleFlags, writeTask, beatsRules, lightProofTask, storyRules, progressState, modeOf, proofTask, cleanProof, repeatedSentences, dropRepeats, recentLines, germanStyleRules, pcNames, isPcName, systemPrompt, stateMessage, groupRules, oocTask, classTask, scenarioTask, openingTask, chronicleTask, parse, tryJson, visible, buildMessages, stripThink, worldGenesisTask, worldUpdateTask, parseWorld, wikiContext, wikiSlug, WIKI_KINDS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Keeper = api;
 })(typeof window !== 'undefined' ? window : globalThis);

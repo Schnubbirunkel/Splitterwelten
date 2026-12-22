@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "Only one hint appears above the input: when a roll or a choice is waiting, its hint replaces the “New message” button."
-    de_DE: "Über dem Eingabefeld erscheint nur noch ein Hinweis: Wartet eine Würfelprobe oder Auswahl, ersetzt deren Hinweis den Knopf „Neue Nachricht“."
+    en_US: "Clarity over style: shorter, clear narration, always present tense and from the player character's view, fixed form of address. Typical patterns are detected and rewritten. New: the “⋯” button on each reply shows and copies what the game master, wording and proofreading produced."
+    de_DE: "Verständlichkeit vor Stil: kürzere, klare Erzähltexte, immer Gegenwart und aus Sicht der Spielerfigur, feste Anrede. Typische Muster („Kein …“, „als wäre …“) werden erkannt und neu geschrieben. Neu: Zu jeder Antwort lässt sich mit „⋯“ ansehen und kopieren, was Spielleitung, Formulierung und Korrekturlesen geliefert haben."

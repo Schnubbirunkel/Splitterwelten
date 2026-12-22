@@ -142,3 +142,9 @@ test('Erzählweise „Neu schreiben“: Notizen-Regel und Schreibauftrag', () =>
   assert.ok(w[0].content.includes('„Sie“'));
   assert.ok(w[1].content.includes('Ada Brandt') && w[1].content.includes('NOTIZEN DER SPIELLEITUNG'));
 });
+
+test('Unverständliche Muster werden ohne KI erkannt', () => {
+  const flags = K.styleFlags('Sie gibt dir das Buch. Kein Dank, kein Kommentar. Er geht, als hätte ihn jemand gerufen. „Keine Sorge“, sagt sie. Keiner antwortet.', 'de');
+  assert.equal(flags.length, 2);
+  assert.deepEqual(K.styleFlags('Der Wirt stellt dir einen Krug hin. Draußen hält ein Wagen.', 'de'), []);
+});

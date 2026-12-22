@@ -205,6 +205,10 @@
   }
   function closeModal() { $$('.modal-wrap').forEach(m => { m.remove(); if (m._onClose) m._onClose(); }); }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-trace]'); if (!b || !S.campaign) return;
+    const m = S.campaign.messages.find(x => x.id === b.dataset.trace); if (m) openTrace(m);
+  });
 
   function confirmBox(text, okLabel, danger) {
     return new Promise(res => {
@@ -1528,7 +1532,7 @@
   }
 
   function msgHtml(m) {
-    if (m.role === 'gm') return `<div class="msg gm">${md(m.text)}${m.passFail ? `<p class="pass-fail">${m.passFail.map(f => esc(t('pass.fail.' + f.kind, { why: f.why === 'length' ? t('pass.why.length') : f.why === 'rejected' ? t('pass.why.rejected') : f.why }))).join('<br>')}</p>` : ''}</div>`;
+    if (m.role === 'gm') return `<div class="msg gm"${m.trace ? ` data-mid="${esc(m.id)}"` : ''}>${m.trace ? `<button type="button" class="trace-btn" data-trace="${esc(m.id)}" title="${esc(t('trace.title'))}" aria-label="${esc(t('trace.title'))}">⋯</button>` : ''}${md(m.text)}${m.passFail ? `<p class="pass-fail">${m.passFail.map(f => esc(t('pass.fail.' + f.kind, { why: f.why === 'length' ? t('pass.why.length') : f.why === 'rejected' ? t('pass.why.rejected') : f.why }))).join('<br>')}</p>` : ''}</div>`;
     if (m.role === 'player') {
       const other = m.by !== undefined && !sameId(m.by, meId());
       const dlg = Array.isArray(m.dialog) && m.dialog.length;
@@ -2099,6 +2103,7 @@
       if (meta.finish === 'length') { passFail(kind, 'length'); return text; } // abgeschnitten: lieber das Original
       const res = Keeper.cleanProof(out, text, kind === 'proof' ? [] : ctx && ctx.repeats);
       if (res === text.trim() && String(out || '').trim() && String(out).trim() !== text.trim()) passFail(kind, 'rejected');
+      traceStep(kind, meta.model, res === text.trim() && String(out || '').trim() !== text.trim() ? String(out || '') + '\n\n[' + t('trace.discarded') + ']' : res);
       return res;
     } catch (e) {
       if (e.name === 'AbortError') S.passStopped = true;
@@ -2137,7 +2142,7 @@
           });
         },
       });
-      return { text: Keeper.stripThink(String(out || '')).trim(), finish: meta.finish };
+      return { text: Keeper.stripThink(String(out || '')).trim(), finish: meta.finish, model: meta.model };
     };
     try {
       let r;
@@ -2149,6 +2154,14 @@
       const miss = r.text ? missingNames(notes, r.text) : [];
       if (miss.length) { const r2 = await run({ missing: miss }); if (seq !== S.seq) return null; if (r2.text && r2.finish !== 'length' && missingNames(notes, r2.text).length < miss.length) r = r2; }
       if (!r.text) { passFail('write', 'rejected'); return null; }
+      // typische unverständliche Muster gezielt neu schreiben lassen
+      const flags = Keeper.styleFlags(r.text, narrLang());
+      if (flags.length) {
+        traceStep('write', r.model, r.text);
+        const r3 = await run({ fix: flags, draft: r.text }); if (seq !== S.seq) return null;
+        if (r3.text && r3.finish !== 'length' && Keeper.styleFlags(r3.text, narrLang()).length < flags.length && missingNames(notes, r3.text).length <= missingNames(notes, r.text).length) { r = r3; r.step = 'fix'; }
+      }
+      traceStep(r.step || 'write', r.model, r.text);
       return r.text;
     } catch (e) {
       if (e.name === 'AbortError') { S.passStopped = true; return S.streamText || null; }
@@ -2158,6 +2171,29 @@
       if (frame) cancelAnimationFrame(frame);
       if (seq === S.seq) { S.busy = false; S.busyNote = ''; S.holdText = S.streamText; S.streamText = ''; S.abort = null; renderLog(); updateComposer(); }
     }
+  }
+  /** Was jeder Schritt einer Antwort geliefert hat (Notizen/Entwurf, Formulierung, Korrektur) – zum Nachsehen und Kopieren */
+  function traceStep(step, model, text) { (S.trace = S.trace || []).push({ step, model: String(model || ''), text: String(text || '').slice(0, 12000) }); }
+  function takeTrace() {
+    const tr = S.trace && S.trace.length ? S.trace : undefined; S.trace = [];
+    // nur bei den letzten Antworten aufheben, damit die Kampagne nicht unnötig wächst
+    const gms = S.campaign.messages.filter(m => m.role === 'gm' && m.trace);
+    gms.slice(0, Math.max(0, gms.length - 11)).forEach(m => { delete m.trace; });
+    return tr;
+  }
+  function traceText(m) {
+    return (m.trace || []).map(s => `### ${t('trace.' + s.step)}${s.model ? ' · ' + s.model : ''}\n${s.text}`).join('\n\n');
+  }
+  function openTrace(m) {
+    const body = (m.trace || []).map(s => `<section class="trace-step"><h4>${esc(t('trace.' + s.step))}${s.model ? ` <code>${esc(s.model)}</code>` : ''}</h4><pre>${esc(s.text)}</pre></section>`).join('');
+    const box = modal(t('trace.title'), `<p class="muted small">${esc(t('trace.lead'))}</p>${body}<textarea class="trace-copy" readonly hidden>${esc(traceText(m))}</textarea><div class="row end"><button type="button" class="btn primary" id="traceCopy">${esc(t('trace.copy'))}</button></div>`, { wide: true });
+    const btn = box && $('#traceCopy', box); if (!btn) return;
+    btn.onclick = async () => {
+      const txt = traceText(m);
+      try { await navigator.clipboard.writeText(txt); }
+      catch (e) { const ta = $('.trace-copy', box); ta.hidden = false; ta.select(); try { document.execCommand('copy'); } catch (e2) { /* markiert zum Kopieren */ } }
+      toast(t('trace.copied'));
+    };
   }
   /** Fehlgeschlagene Überarbeitung merken: wird an der Antwort angezeigt, damit nicht still der Rohtext stehen bleibt */
   function passFail(kind, why) { (S.passFail = S.passFail || []).push({ kind, why: String(why).slice(0, 200) }); }
@@ -2218,11 +2254,17 @@
       const p = Keeper.parse(raw);
       let narration = p.narration || (p.commands.length ? '' : Keeper.visible(raw));
       let meta = Keeper.stripThink(raw).replace(/<secret>[\s\S]*?<\/secret>/i, '').replace(/<plan>[\s\S]*?(<\/plan>|(?=<engine)|$)/i, '').trim();
+      S.trace = []; if (narration) traceStep(write ? 'notes' : 'draft', (S.gmMeta || {}).model, narration);
       if (narration && write) {
         // Die Notizen bleiben im Verlauf für die Spielleitung (raw), die Spieler lesen den geschriebenen Text
         S.passFail = []; S.passStopped = false;
-        const prev = S.campaign.messages.filter(m => m.role === 'gm' && m.text).slice(-1).map(m => m.text)[0] || '';
-        const prose = await writeNarration(narration, { prev, formal: ['coc', 'dg'].includes(S.campaign.system) });
+        const msgs = S.campaign.messages;
+        let lastGm = -1; for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].role === 'gm' && msgs[i].text) { lastGm = i; break; }
+        const prev = msgs.filter(m => m.role === 'gm' && m.text).slice(-2).map(m => m.text).join('\n\n');
+        const acts = msgs.slice(lastGm + 1).filter(m => m.role === 'player' || m.role === 'engine').map(m => (m.role === 'engine' ? '[' : '') + (m.name ? m.name + ': ' : '') + m.text + (m.role === 'engine' ? ']' : '')).join('\n');
+        const cast = Keeper.pcNames(S.campaign).concat((S.campaign.npcs || []).map(n => n.name + (n.note ? ' (' + String(n.note).slice(0, 60) + ')' : ''))).slice(0, 30);
+        const pcs = Keeper.pcNames(S.campaign);
+        const prose = await writeNarration(narration, { prev, acts, cast, pcs, group: pcs.length > 1, formal: ['coc', 'dg'].includes(S.campaign.system) });
         if (seq !== S.seq) return false;
         if (prose) {
           narration = prose;
@@ -2236,7 +2278,7 @@
       const c = S.campaign; // kann inzwischen durch einen Abgleich mit Mitspielern ersetzt worden sein
       if (p.plan) { c.plan = p.plan; keepEnding(c, p.plan); }
       settleGm(); // schon live mitgelesen: nicht noch einmal einblenden
-      if (narration || p.commands.length) pushMsg('gm', narration, { raw: meta, passFail: takePassFail() });
+      if (narration || p.commands.length) pushMsg('gm', narration, { raw: meta, passFail: takePassFail(), trace: takeTrace() });
       else pushMsg('error', errText(new Error('empty_reply')));
       applyCommands(p.commands);
       markDirty();
@@ -2376,7 +2418,7 @@
     let frame = 0;
     try {
       raw = await API.chat(messages, {
-        signal: S.abort.signal, campaignId: S.campaignId, role: role || 'logic', presence_penalty: 0.4, frequency_penalty: 0.2,
+        signal: S.abort.signal, campaignId: S.campaignId, role: role || 'logic', presence_penalty: 0.4, frequency_penalty: 0.2, meta: (S.gmMeta = {}),
         onDelta: full => {
           if (seq !== S.seq) return;
           raw = full;
