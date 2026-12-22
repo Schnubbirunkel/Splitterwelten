@@ -1528,7 +1528,7 @@
   }
 
   function msgHtml(m) {
-    if (m.role === 'gm') return `<div class="msg gm">${md(m.text)}</div>`;
+    if (m.role === 'gm') return `<div class="msg gm">${md(m.text)}${m.passFail ? `<p class="pass-fail">${m.passFail.map(f => esc(t('pass.fail.' + f.kind, { why: f.why === 'length' ? t('pass.why.length') : f.why === 'rejected' ? t('pass.why.rejected') : f.why }))).join('<br>')}</p>` : ''}</div>`;
     if (m.role === 'player') {
       const other = m.by !== undefined && !sameId(m.by, meId());
       const dlg = Array.isArray(m.dialog) && m.dialog.length;
@@ -1986,6 +1986,21 @@
       markDirty();
       renderGame();
     });
+    if (made === null) return;
+    const messages = Keeper.buildMessages(c, { extra: made ? Keeper.openingTask(c) : Keeper.scenarioTask(c), window: 0, wiki: S.wiki });
+    const raw = await streamGM(messages, 'story');
+    if (raw === null) return;
+    const p = Keeper.parse(raw);
+    if (p.title && !made) c.title = p.title.slice(0, 120);
+    if (p.secret && !made) c.secret = p.secret;
+    if (p.plan) { c.plan = p.plan; keepEnding(c, p.plan); }
+    c.started = true;
+    if (p.narration && (wordingOn() || proofOn())) p.narration = await proofread(p.narration);
+    settleGm();
+    pushMsg('gm', p.narration || raw, { raw: p.narration + (p.commands.length ? '\n<engine>' + JSON.stringify(p.commands) + '</engine>' : ''), passFail: takePassFail() });
+    applyCommands(p.commands);
+    markDirty();
+    renderGame();
   }
 
   async function sendPlayer() {
@@ -2088,9 +2103,24 @@
     finally {
       if (seq === S.seq) { S.busy = false; S.proofing = false; S.holdText = S.streamText; S.streamText = ''; S.abort = null; }
     }
+      const opts = { role: kind, stream: false, temperature: kind === 'proof' ? 0.1 : 0.5, max_tokens: Math.min(8000, Math.ceil(text.length * 0.8) + 1500), campaignId: S.campaignId, signal: S.abort.signal, meta };
+      let out;
+      try { out = await API.chat(task, opts); }
+      catch (e) { if (e.name === 'AbortError') throw e; out = await API.chat(task, opts); } // ein zweiter Versuch, bevor der Rohtext stehen bleibt
+      if (meta.finish === 'length') { passFail(kind, 'length'); return text; } // abgeschnitten: lieber das Original
+      const res = Keeper.cleanProof(out, text, kind === 'proof' ? [] : ctx && ctx.repeats);
+      if (res === text.trim() && String(out || '').trim() && String(out).trim() !== text.trim()) passFail(kind, 'rejected');
+      return res;
+    } catch (e) { if (e.name !== 'AbortError') passFail(kind, errText(e)); return text; }
+    finally { S.busy = false; S.proofing = false; S.holdText = S.streamText; S.streamText = ''; S.abort = null; }
   }
+  /** Fehlgeschlagene Überarbeitung merken: wird an der Antwort angezeigt, damit nicht still der Rohtext stehen bleibt */
+  function passFail(kind, why) { (S.passFail = S.passFail || []).push({ kind, why: String(why).slice(0, 200) }); }
+  function takePassFail() { const f = S.passFail && S.passFail.length ? S.passFail : undefined; S.passFail = []; return f; }
   async function proofread(text, ctx) {
     let out = text; const seq = S.seq; S.passStopped = false;
+    S.passFail = [];
+    let out = text;
     if (wordingOn()) out = await textPass(out, 'wording', ctx || {});
     if (seq !== S.seq || S.passStopped) return out; // „Stopp“ überspringt auch das Korrekturlesen
     if (proofOn()) { S.holdText = out; out = await textPass(out, 'proof'); }
@@ -2159,6 +2189,22 @@
       return !!(narration || p.commands.length);
     });
     if (!done || seq !== S.seq) return;
+    const c = S.campaign;
+    const raw = await streamGM(Keeper.buildMessages(c, { wiki: S.wiki }));
+    if (raw === null) return;
+    const p = Keeper.parse(raw);
+    if (p.plan) { c.plan = p.plan; keepEnding(c, p.plan); }
+    let narration = p.narration || (p.commands.length ? '' : raw);
+    let meta = Keeper.stripThink(raw).replace(/<secret>[\s\S]*?<\/secret>/i, '').replace(/<plan>[\s\S]*?(<\/plan>|(?=<engine)|$)/i, '').trim();
+    if (narration) {
+      const fixed = await polishNarration(narration);
+      if (fixed !== narration) { meta = meta.includes(narration) ? meta.replace(narration, () => fixed) : fixed + (p.commands.length ? '\n<engine>' + JSON.stringify(p.commands) + '</engine>' : ''); narration = fixed; }
+    }
+    settleGm(); // schon live mitgelesen: nicht noch einmal einblenden
+    if (narration || p.commands.length) pushMsg('gm', narration, { raw: meta, passFail: takePassFail() });
+    applyCommands(p.commands);
+    markDirty();
+    renderLog(); renderScene(); renderPending(); renderSide(); updateComposer();
     maybeChronicle();
     worldTick();
     if (S.settings.ui.autoRoll) autoResolve();

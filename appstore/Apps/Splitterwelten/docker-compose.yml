@@ -94,3 +94,5 @@ x-casaos:
   release_notes:
     en_US: "Bug-fix release after a full check-up: a malformed address could crash the server, clues and options from the AI could get lost, leaving mid-reply is safe, groups no longer wait for players who left, and deleting your account works again."
     de_DE: "Fehlerkorrekturen nach einem großen Check-up: Eine kaputte Adresse konnte den Server abstürzen lassen, Hinweise und Auswahlmöglichkeiten der KI gingen teils verloren, Verlassen während einer Antwort ist sicher, Gruppen warten nicht mehr auf Ausgestiegene, und Konto löschen funktioniert wieder."
+    en_US: "More fluent German: rewording may restructure sentences more freely, proofreading also replaces invented or misused words. A failed pass is retried once and otherwise noted below the reply."
+    de_DE: "Flüssigeres Deutsch: Die Formulierung darf Sätze freier umbauen, das Korrekturlesen ersetzt auch erfundene oder falsch verwendete Wörter. Scheitert ein Durchgang, wird er einmal wiederholt und sonst unter der Antwort vermerkt."

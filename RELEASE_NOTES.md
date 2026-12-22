@@ -10,3 +10,6 @@ Großer Check-up der ganzen App, nur Fehlerkorrekturen:
 - **Konto löschen** funktioniert wieder.
 - **Admin:** Die Vorgaben für Nachdenken und Antwortlänge werden nicht mehr vom KI-Reiter mit alten Werten überschrieben.
 - **Veteranen** starten geheilt und ohne alte Zustände. Tote Figuren werden nicht mehr als Veteranen angeboten.
+- Formulierung: Die Lektorin darf Sätze jetzt freier umstellen, zusammenlegen oder teilen, statt am Satzbau des Entwurfs zu kleben. Ein Beispiel zeigt ihr, wie übersetzt klingendes Deutsch flüssig wird.
+- Korrekturlesen: Ersetzt jetzt auch Wörter, die es im Deutschen nicht gibt oder die falsch verwendet sind, und stellt verdrehte Sätze richtig.
+- Scheitert Formulierung oder Korrekturlesen (Fehler der KI, Antwort abgeschnitten oder unbrauchbar), wird es einmal wiederholt. Klappt es dann nicht, steht unter der Antwort ein kleiner Hinweis, statt dass still der Rohtext stehen bleibt.
