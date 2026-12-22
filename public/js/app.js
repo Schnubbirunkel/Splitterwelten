@@ -335,7 +335,7 @@
   }
   /** Alles zurücksetzen, was zu einer einzelnen Kampagne gehört */
   function resetGameState() {
-    S.seq++;
+    S.seq++; cancelMic();
     if (S.abort) S.abort.abort();
     clearTimeout(S.saveTimer);
     Object.assign(S, { busy: false, abort: null, busyNote: '', oocStream: false, proofing: false, passFail: [], passStopped: false, streamText: '', holdText: '', dirty: false, conflict: false, saveError: false, mergeTries: 0, remotePending: false, remoteBusy: false, remoteText: '', editSheet: false, showSecret: false, sheetUid: null, chat: [], chatFor: null, chatUnread: 0, spacerH: 0, pendShown: false });
@@ -1471,6 +1471,7 @@
         <form id="composer" class="composer">
           <textarea id="input" rows="2" maxlength="4000" placeholder="${esc(t(isF(c.system) ? 'game.inputPhDu' : 'game.inputPh', { gm }))}" aria-label="${esc(t('game.input'))}"></textarea>
           <div class="composer-actions">
+            <button type="button" class="icon-btn mic-btn" id="micBtn">${ICON_MIC}</button>
             <button type="button" class="btn ghost small" id="stopBtn" hidden>${esc(t('game.stop'))}</button>
             <button type="button" class="btn ghost small" id="retryBtn" hidden>${esc(t('game.retry'))}</button>
             <button type="submit" class="btn primary" id="sendBtn">${esc(t('game.send'))}</button>
@@ -1517,7 +1518,50 @@
     $('#composer').onsubmit = e => { e.preventDefault(); sendPlayer(); };
     $('#stopBtn').onclick = () => { if (S.abort) S.abort.abort(); };
     $('#retryBtn').onclick = retryGM;
+    $('#micBtn').onclick = toggleMic; renderMic();
     updateComposer();
+  }
+
+  // ---------------------------------------------------------------- Spracheingabe
+  // Der gesprochene Text landet zum Prüfen im Eingabefeld und wird nie von selbst abgeschickt.
+  let mic = null; // { state: 'start' | 'rec' | 'text', rec, off }
+  function renderMic() {
+    const b = $('#micBtn'), inp = $('#input'); if (!b) return;
+    const st = mic ? mic.state : '';
+    const label = t(st === 'rec' ? 'mic.stop' : st === 'text' ? 'mic.working' : 'mic.start');
+    b.classList.toggle('rec', st === 'rec'); b.classList.toggle('wait', st === 'start' || st === 'text');
+    b.title = label; b.setAttribute('aria-label', label); b.setAttribute('aria-pressed', String(st === 'rec'));
+    if (!inp.dataset.ph) inp.dataset.ph = inp.placeholder;
+    inp.placeholder = st === 'rec' ? t('mic.listening') : st === 'text' ? t('mic.working') : inp.dataset.ph;
+  }
+  function cancelMic() { if (!mic) return; mic.off = true; if (mic.rec) mic.rec.cancel(); mic = null; renderMic(); }
+  async function toggleMic() {
+    if (mic) { if (mic.state === 'rec') mic.rec.stop(); return; }
+    const my = mic = { state: 'start', rec: null, off: false };
+    renderMic();
+    try {
+      my.rec = await Voice.record(v => { const b = $('#micBtn'); if (b) b.style.setProperty('--lvl', v.toFixed(2)); });
+      if (my.off) return my.rec.cancel(); // Kampagne inzwischen verlassen
+      my.state = 'rec'; renderMic();
+      const blob = await my.rec.done;
+      if (my.off || !blob) return;
+      my.state = 'text'; renderMic();
+      const c = S.campaign;
+      const names = [...new Set(party().map(x => x.ch && x.ch.name).concat(c.npcs.map(n => n.name)).filter(Boolean))].slice(0, 25).join(', ');
+      const text = await Voice.transcribe(blob, { lang: lang(), names, campaignId: S.campaignId });
+      if (my.off) return;
+      if (!text) throw new Error('mic_silent');
+      insertSpoken(text);
+    } catch (e) { if (!my.off) toast(errText(e), 'bad'); }
+    finally { if (mic === my) { mic = null; renderMic(); } }
+  }
+  function insertSpoken(text) {
+    const inp = $('#input'); if (!inp) return;
+    const a = inp.selectionStart, b = inp.selectionEnd, v = inp.value;
+    const ins = (a && !/\s$/.test(v.slice(0, a)) ? ' ' : '') + text + (v.slice(b) && !/^\s/.test(v.slice(b)) ? ' ' : '');
+    inp.setRangeText(ins, a, b, 'end');
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    if (!coarse()) inp.focus(); // am Handy nicht die Tastatur aufklappen
   }
 
   function renderScene() {
@@ -1995,6 +2039,8 @@
   }
 
   async function sendPlayer() {
+    // Senden während der Aufnahme beendet nur die Aufnahme: erst prüfen, dann abschicken
+    if (mic) { if (mic.state === 'rec') mic.rec.stop(); return; }
     const inp = $('#input');
     const text = inp.value.trim();
     if (!text || S.busy) return;
@@ -3835,7 +3881,7 @@
           <p class="muted small" id="modelHint">${esc(!own ? t('set.modelServerHint') : '')}</p>
           <details class="roles-box" ${Object.keys(L.roles || {}).length ? 'open' : ''}><summary>${esc(t('roles.head'))}</summary>
             <p class="muted small">${esc(t('roles.lead'))}</p>
-            ${rolesFields('r', L.roles || {}, role => (own ? L.model : ((S.serverLlm && S.serverLlm.roles || {})[role] || L.model || (S.serverLlm && S.serverLlm.model) || '')), 'modelList')}
+            ${rolesFields('r', L.roles || {}, role => (role === 'speech' ? (!own && (S.serverLlm && S.serverLlm.roles || {}).speech) || t('roles.auto') : own ? L.model : ((S.serverLlm && S.serverLlm.roles || {})[role] || L.model || (S.serverLlm && S.serverLlm.model) || '')), 'modelList')}
           </details>
           <div class="grid3">
             <label>${esc(t('set.temp'))}<input id="temp" type="number" min="0" max="2" step="0.05" value="${L.temperature}"></label>
@@ -3964,8 +4010,8 @@
     };
   }
 
-  /** Eingabefelder für die Modelle der vier KI-Rollen (leer = Hauptmodell) */
-  const ROLE_IDS = ['logic', 'story', 'wording', 'proof'];
+  /** Eingabefelder für die Modelle der KI-Rollen (leer = Hauptmodell, bei der Spracheingabe automatisch) */
+  const ROLE_IDS = ['logic', 'story', 'wording', 'proof', 'speech'];
   function rolesFields(prefix, vals, ph, list) {
     return '<div class="roles-grid">' + ROLE_IDS.map(r => `<label><span class="role-name">${esc(t('roles.' + r))}</span><small class="muted">${esc(t('roles.' + r + 'Desc'))}</small>
       <input id="${prefix}Role-${r}" value="${esc(vals[r] || '')}" list="${list}" placeholder="${esc(ph(r) || t('roles.main'))}" autocapitalize="none" spellcheck="false"></label>`).join('') + '</div>';
@@ -3992,7 +4038,7 @@
           <p class="muted small">${esc(t('admin.maxTokensHint'))}</p>
           <details class="roles-box" ${Object.keys(srv.roles || {}).length ? 'open' : ''}><summary>${esc(t('roles.head'))}</summary>
             <p class="muted small">${esc(t('roles.leadServer'))}</p>
-            ${rolesFields('s', srv.roles || {}, role => (srv.envRoles || {})[role] || srv.model || '', 'sModelList')}
+            ${rolesFields('s', srv.roles || {}, role => (srv.envRoles || {})[role] || (role === 'speech' ? t('roles.auto') : srv.model || ''), 'sModelList')}
           </details>
           <label class="check"><input type="checkbox" id="sShared" ${srv.shared ? 'checked' : ''}> ${esc(t('admin.shared'))}</label>
           ${srv.fromEnv ? `<p class="muted small">${esc(t('admin.fromEnv'))}</p>` : ''}
@@ -4055,6 +4101,7 @@
   const ICON_USERS = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" class="ic"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.6c2.6.1 4.4 1.8 5 4.9"/></svg>';
   const ICON_SPARK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="M19 3v4M17 5h4"/></svg>';
   const ICON_CHAT = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>';
+  const ICON_MIC = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>';
   const ICON_NOTE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
   const ICON_TRASH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
   const ICON_DOWN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>';

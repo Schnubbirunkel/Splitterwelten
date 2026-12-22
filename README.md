@@ -24,6 +24,7 @@
 - **Eigene Klassen (DSA, D&D):** Klasse oder Profession frei beschreiben, die KI erstellt daraus Werte, Fertigkeiten und Ausrüstung innerhalb der Regeln.
 - **Themes:** Jedes Regelwerk hat ein eigenes Aussehen mit eigenen Schriften, bis in Menüs und Dialoge: Cthulhu mit Nebel und Tentakel, Delta Green als Ermittlungsakte mit Schreibmaschinenschrift, Neo-Noir mit Regen und Neon, DSA mit Pergament und Landkarte, D&D mit Buchseite, Eisen und Leder.
 - **Drei Handlungsoptionen pro Zug** oder eigener Text. Optionen, die eine Probe brauchen, sind farbig markiert und zeigen den Wert, auf den gewürfelt wird.
+- **Spracheingabe:** Mikrofon neben dem Eingabefeld antippen, sprechen, nochmal antippen. Der Text erscheint zum Prüfen im Feld. Umgewandelt wird er vom Sprachmodell derselben KI-Verbindung (`/audio/transcriptions`, z. B. `whisper-1`, automatisch gefunden). Der Browser gibt das Mikrofon nur über https oder localhost frei.
 - **Musik & Geräusche:** Player mit Suche nach Genre und Ambience im Internet Archive (frei, ohne Schlüssel) und YouTube (Link einfügen oder mit API-Schlüssel direkt suchen). Die Musik passt sich auf Wunsch der Stimmung der Szene an.
 - **Die KI würfelt nie selbst.** Sie verlangt Proben, Stabilitätswürfe, Schaden, Hinweise oder Gegenstände über einen `<engine>`-Block. Die Engine würfelt und meldet das Ergebnis zurück, erst dann erzählt die KI weiter.
 - **Konten & Geräte-Sync:** Kampagnen liegen auf dem Server. Bei gleichzeitigem Spiel auf zwei Geräten erkennt die App Konflikte und fragt nach. Nach dem Zurückwechseln lädt sie den neuen Stand automatisch.
@@ -82,6 +83,7 @@ Im Container erreichst du den Host über `http://host.docker.internal:11434/v1`.
 | `REGISTRATION` | `invite` wenn `INVITE_CODE` gesetzt, sonst `open` | `open`, `invite` oder `closed` |
 | `INVITE_CODE` | – | Code für die Registrierung |
 | `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | – | Standard-KI (alternativ in der Oberfläche) |
+| `LLM_MODEL_SPEECH` | automatisch | Modell für die Spracheingabe, z. B. `whisper-1` |
 | `LLM_SHARED` | `true` | Server-KI für alle Nutzer freigeben |
 | `SECRET_KEY` | zufällig, in `DATA_DIR/secret.key` | Schlüssel für die Verschlüsselung der API-Keys |
 | `SESSION_DAYS` | `60` | Gültigkeit einer Anmeldung |

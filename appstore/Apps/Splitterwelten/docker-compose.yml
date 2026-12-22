@@ -92,5 +92,5 @@ x-casaos:
       de_DE: |
         Ändere vor der Installation INVITE_CODE. Das erste Konto, das sich registriert, wird Admin. Die KI trägst du unter Einstellungen → Server ein.
   release_notes:
-    en_US: "Scenes make more sense: the scene state records exactly where the character stands and what is visible from there. What cannot be seen is left out. Clues are described as observations with a visible difference; you draw the conclusion."
-    de_DE: "Szenen ergeben mehr Sinn: Der Szenenstand hält fest, wo genau die Figur steht und was sie von dort sehen kann. Was nicht zu sehen ist, fällt weg. Hinweise werden als Beobachtung mit erkennbarem Unterschied beschrieben, den Schluss ziehst du selbst."
+    en_US: "Voice input: tap the microphone next to the input field, speak, tap again. The text appears in the field for you to check before sending. It is transcribed by the speech model of your existing AI connection (e.g. whisper-1). Needs https."
+    de_DE: "Spracheingabe: Mikrofon neben dem Eingabefeld antippen, sprechen, nochmal antippen. Der Text steht dann zum Prüfen im Feld. Umgewandelt wird er vom Sprachmodell deiner vorhandenen KI-Verbindung (z. B. whisper-1). Braucht https."

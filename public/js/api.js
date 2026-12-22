@@ -109,6 +109,19 @@
     return full;
   }
 
+  /** Sprachaufnahme (Blob) in Text umwandeln. opts: { lang, names, campaignId } */
+  async function transcribe(blob, opts) {
+    const q = new URLSearchParams();
+    for (const k of ['lang', 'names', 'campaignId']) if (opts && opts[k]) q.set(k, opts[k]);
+    let r;
+    try {
+      r = await fetch('/api/llm/transcribe?' + q, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': blob.type, 'X-Splitterwelten': '1' }, body: blob });
+    } catch (e) { const err = new Error('offline'); err.status = 0; throw err; }
+    let j = null; try { j = await r.json(); } catch (e) { /* leer */ }
+    if (!r.ok) { const err = new Error((j && j.error) || 'http_' + r.status); err.status = r.status; err.data = j; throw err; }
+    return (j && j.text) || '';
+  }
+
   root.API = {
     config: () => req('GET', '/api/config'),
     version: () => req('GET', '/api/version'),
@@ -142,6 +155,6 @@
     adminUsers: () => req('GET', '/api/admin/users'),
     adminDeleteUser: id => req('DELETE', '/api/admin/users/' + id, {}),
     adminResetPassword: (id, password) => req('POST', '/api/admin/users/' + id + '/password', { password }),
-    chat,
+    chat, transcribe,
   };
 })(window);

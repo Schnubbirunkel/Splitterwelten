@@ -113,7 +113,19 @@ ENDING: Finale im Leuchtturm gegen den Kultführer; das Relikt zerstören oder d
 http.createServer((req, res) => {
   if (req.url.endsWith('/models')) {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({ data: [{ id: 'mock-keeper' }, { id: 'mock-small' }] }));
+    return res.end(JSON.stringify({ data: [{ id: 'mock-keeper' }, { id: 'mock-small' }, { id: 'whisper-1' }] }));
+  }
+  // Spracheingabe; MOCK_WAVONLY: nur WAV annehmen
+  if (req.url.endsWith('/audio/transcriptions')) {
+    const parts = []; req.on('data', c => parts.push(c));
+    return req.on('end', async () => {
+      const f = await new Response(Buffer.concat(parts), { headers: { 'content-type': req.headers['content-type'] } }).formData();
+      const file = f.get('file');
+      if (process.env.MOCK_LOG) require('fs').appendFileSync(process.env.MOCK_LOG, `stt ${f.get('model')} ${file.name} ${file.size} ${f.get('language')} ${f.get('prompt')}\n`);
+      const bad = process.env.MOCK_WAVONLY && !file.name.endsWith('.wav');
+      res.writeHead(bad ? 400 : 200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(bad ? { error: { message: 'unsupported format' } } : { text: ' Ich sehe mich vorsichtig in der Gaststube um.' }));
+    });
   }
   let b = '';
   req.on('data', c => (b += c));
