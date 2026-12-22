@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "New narration style “write fresh” (default): the game master only plans events and facts, the wording AI writes the text from them. The old way (polish the draft) can still be chosen in the settings. Plus rules against forced similes.",
+  "release_note": "Only one hint appears above the input: when a roll or a choice is waiting, its hint replaces the “New message” button.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.27.0",
+  "version": "1.27.1",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62816229,
-    "arm64": 62461465
+    "amd64": 62816351,
+    "arm64": 62461589
   }
 }
