@@ -62,3 +62,36 @@ test('Gruppe: Sperre je Gerät, Rauswurf trennt die Verbindung, Chat bleibt je K
   assert.equal(await lock(a, { device: 'eins' }), true); // Sperre des Entfernten ist frei
   assert.equal((await b.call('GET', `/api/campaigns/${id}`)).status, 404);
 });
+
+test('Spracheingabe: Sprachmodell wird gefunden, Aufnahme kommt an, Fehler sind verständlich', async () => {
+  const http = require('node:http');
+  let models = ['Qwen4', 'whisper-1'], seen = null;
+  const ai = http.createServer((req, res) => {
+    if (req.url === '/v1/models') return res.end(JSON.stringify({ data: models.map(id => ({ id })) }));
+    const parts = []; req.on('data', c => parts.push(c));
+    req.on('end', async () => {
+      const f = await new Response(Buffer.concat(parts), { headers: { 'content-type': req.headers['content-type'] } }).formData();
+      seen = { url: req.url, auth: req.headers.authorization, model: f.get('model'), lang: f.get('language'), prompt: f.get('prompt'), name: f.get('file').name, bytes: Buffer.from(await f.get('file').arrayBuffer()).toString() };
+      res.end(JSON.stringify({ text: ' Ich öffne die Tür. ' }));
+    });
+  });
+  await new Promise(r => ai.listen(0, '127.0.0.1', r));
+  const u = await user('sprecher');
+  const setup = llm => u.call('PUT', '/api/settings', { llm: Object.assign({ mode: 'own', baseUrl: `http://127.0.0.1:${ai.address().port}/v1`, model: 'Qwen4' }, llm) });
+  const say = async (type, body, q) => { const r = await fetch(base + '/api/llm/transcribe?' + (q || ''), { method: 'POST', headers: { cookie: u.cookie, 'X-Splitterwelten': '1', 'Content-Type': type }, body }); return { status: r.status, body: await r.json() }; };
+  // interne Adressen sind normalen Nutzern verboten, auch für Ton
+  await setup({ apiKey: 'k1' });
+  assert.equal((await say('audio/webm', 'ton')).body.error, 'private_host');
+  const DB = new (require('node:sqlite').DatabaseSync)(path.join(dir, 'splitterwelten.db'));
+  DB.prepare('UPDATE users SET is_admin = 1 WHERE id = ?').run(u.id); DB.close();
+
+  assert.deepEqual((await say('audio/webm;codecs=opus', 'ton', 'lang=de&names=Hammerklau')).body, { text: 'Ich öffne die Tür.' });
+  assert.deepEqual(seen, { url: '/v1/audio/transcriptions', auth: 'Bearer k1', model: 'whisper-1', lang: 'de', prompt: 'Hammerklau', name: 'aufnahme.webm', bytes: 'ton' });
+  await setup({ roles: { speech: 'eigenes-stt' } });
+  await say('audio/wav', 'ton'); assert.equal(seen.model, 'eigenes-stt');
+  assert.equal((await say('text/html', 'x')).body.error, 'bad_audio');
+  assert.equal((await say('audio/wav', '')).body.error, 'bad_audio');
+  models = ['Qwen4']; await setup({ apiKey: 'k2', roles: {} });
+  assert.equal((await say('audio/wav', 'ton')).body.error, 'no_speech_model');
+  ai.closeAllConnections(); ai.close();
+});

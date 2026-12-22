@@ -40,11 +40,12 @@ function send(res, status, obj, headers) {
 }
 const fail = (res, status, code, extra) => send(res, status, Object.assign({ error: code }, extra || {}));
 
-function readBody(req) {
+function readBody(req, raw) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
     req.on('data', c => { size += c.length; if (size > MAX_BODY) { reject(Object.assign(new Error('too_large'), { status: 413 })); req.destroy(); } else chunks.push(c); });
     req.on('end', () => {
+      if (raw) return resolve(Buffer.concat(chunks));
       if (!chunks.length) return resolve({});
       try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
       catch { reject(Object.assign(new Error('bad_json'), { status: 400 })); }
@@ -157,9 +158,11 @@ const MAXTOK_DEFAULT = 4000;
 const clampTok = v => Math.max(100, Math.min(16000, v | 0));
 /** KI-Rollen: Logik (Spielleitung, Regeln), Geschichte (Welt, Handlung, Chronik), Formulierung (Text neu schreiben), Korrekturlesen */
 const LLM_ROLES = ['logic', 'story', 'wording', 'proof'];
+/** Wählbare Modelle: dazu die Spracheingabe (kein Chat-Modell, leer = automatisch gesucht) */
+const MODEL_KEYS = LLM_ROLES.concat('speech');
 function cleanRoles(r) {
   const o = {};
-  if (r && typeof r === 'object') for (const k of LLM_ROLES) if (typeof r[k] === 'string' && r[k].trim()) o[k] = r[k].trim().slice(0, 200);
+  if (r && typeof r === 'object') for (const k of MODEL_KEYS) if (typeof r[k] === 'string' && r[k].trim()) o[k] = r[k].trim().slice(0, 200);
   return o;
 }
 /** Serverweite Standard-KI: in der Oberfläche gesetzt (Admin) oder über Umgebungsvariablen */
@@ -174,7 +177,7 @@ function serverLlm() {
     model: s.model || process.env.LLM_MODEL || '',
     reasoning: ['', 'none', 'low', 'medium', 'high'].includes(s.reasoning) ? s.reasoning : (['none', 'low', 'medium', 'high'].includes(process.env.LLM_REASONING) ? process.env.LLM_REASONING : ''),
     maxTokens: s.maxTokens ? clampTok(s.maxTokens) : (+process.env.LLM_MAX_TOKENS ? clampTok(+process.env.LLM_MAX_TOKENS) : MAXTOK_DEFAULT),
-    roles: Object.assign(cleanRoles({ logic: process.env.LLM_MODEL_LOGIC, story: process.env.LLM_MODEL_STORY, wording: process.env.LLM_MODEL_WORDING, proof: process.env.LLM_MODEL_PROOF }), cleanRoles(s.roles)),
+    roles: Object.assign(cleanRoles({ logic: process.env.LLM_MODEL_LOGIC, story: process.env.LLM_MODEL_STORY, wording: process.env.LLM_MODEL_WORDING, proof: process.env.LLM_MODEL_PROOF, speech: process.env.LLM_MODEL_SPEECH }), cleanRoles(s.roles)),
     extraHeaders: s.extraHeaders || {},
     shared: s.shared !== undefined ? !!s.shared : process.env.LLM_SHARED !== 'false',
     hasKey: !!apiKey,
@@ -253,7 +256,7 @@ const routes = [];
 function route(method, pattern, opts, handler) {
   const keys = [];
   const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$');
-  routes.push({ method, re, keys, auth: opts.auth !== false, admin: !!opts.admin, handler });
+  routes.push({ method, re, keys, auth: opts.auth !== false, admin: !!opts.admin, raw: !!opts.raw, handler });
 }
 
 const USERNAME_RE = /^[A-Za-z0-9_.-]{3,32}$/;
@@ -378,7 +381,7 @@ route('GET', '/api/settings', {}, (req, res, body, user) => {
   const out = { llm: Object.assign({}, s.llm, { hasKey: !!s._keyEnc }), ui: s.ui };
   if (user.isAdmin) {
     const ss = serverSetting('llm') || {};
-    out.server = { baseUrl: srv.baseUrl, model: srv.model, reasoning: srv.reasoning, maxTokens: srv.maxTokens, roles: cleanRoles((serverSetting('llm') || {}).roles), envRoles: cleanRoles({ logic: process.env.LLM_MODEL_LOGIC, story: process.env.LLM_MODEL_STORY, wording: process.env.LLM_MODEL_WORDING, proof: process.env.LLM_MODEL_PROOF }), hasKey: srv.hasKey, shared: srv.shared, extraHeaders: srv.extraHeaders, fromEnv: !ss.baseUrl && !!process.env.LLM_BASE_URL };
+    out.server = { baseUrl: srv.baseUrl, model: srv.model, reasoning: srv.reasoning, maxTokens: srv.maxTokens, roles: cleanRoles((serverSetting('llm') || {}).roles), envRoles: cleanRoles({ logic: process.env.LLM_MODEL_LOGIC, story: process.env.LLM_MODEL_STORY, wording: process.env.LLM_MODEL_WORDING, proof: process.env.LLM_MODEL_PROOF, speech: process.env.LLM_MODEL_SPEECH }), hasKey: srv.hasKey, shared: srv.shared, extraHeaders: srv.extraHeaders, fromEnv: !ss.baseUrl && !!process.env.LLM_BASE_URL };
   }
   const snd = serverSetting('sound') || {};
   out.sound = { youtube: !!(snd.youtubeKeyEnc || process.env.YOUTUBE_API_KEY) };
@@ -757,12 +760,64 @@ route('GET', '/api/llm/models', {}, async (req, res, body, user) => {
   } catch (e) { fail(res, 502, 'upstream_unreachable', { detail: String(e.message || e) }); }
 });
 
-route('POST', '/api/llm/chat', {}, async (req, res, body, user) => {
-  let llmUser = user;
-  if (body.campaignId && campaignAccess(String(body.campaignId), user) === 'member') {
-    const o = db.prepare('SELECT u.id, u.username, u.is_admin FROM campaigns c JOIN users u ON u.id = c.user_id WHERE c.id = ?').get(String(body.campaignId));
-    if (o) llmUser = { id: o.id, username: o.username, isAdmin: !!o.is_admin };
+/** Mitspieler nutzen die KI der Kampagnenleitung */
+function llmUserFor(user, campaignId) {
+  if (campaignId && campaignAccess(String(campaignId), user) === 'member') {
+    const o = db.prepare('SELECT u.id, u.username, u.is_admin FROM campaigns c JOIN users u ON u.id = c.user_id WHERE c.id = ?').get(String(campaignId));
+    if (o) return { id: o.id, username: o.username, isAdmin: !!o.is_admin };
   }
+  return user;
+}
+
+// Spracheingabe: Aufnahme an das Sprachmodell derselben KI-Verbindung (OpenAI-kompatibel: /audio/transcriptions)
+const AUDIO_EXT = { 'audio/webm': 'webm', 'audio/mp4': 'mp4', 'audio/ogg': 'ogg', 'audio/wav': 'wav' };
+const SPEECH_RE = /whisper|transcri|voxtral|parakeet|canary|speech-to-text|(^|[^a-z])(stt|asr)([^a-z]|$)/i;
+const speechModels = new Map(); // Verbindung -> { t, model }
+async function findSpeechModel(cfg) {
+  const key = sha256(cfg.baseUrl + '\n' + cfg.apiKey);
+  const hit = speechModels.get(key);
+  if (hit && now() - hit.t < 600e3) return hit.model;
+  const r = await fetch(llmUrl(cfg.baseUrl, '/models'), { headers: llmHeaders(cfg), signal: AbortSignal.timeout(15000) });
+  if (!r.ok) return '';
+  const j = await r.json().catch(() => ({}));
+  const model = (j.data || j.models || []).map(m => String(typeof m === 'string' ? m : m.id || m.name || '')).filter(x => SPEECH_RE.test(x)).sort()[0] || '';
+  if (model) speechModels.set(key, { t: now(), model });
+  return model;
+}
+route('POST', '/api/llm/transcribe', { raw: true }, async (req, res, audio, user) => {
+  const q = new URL(req.url, 'http://x').searchParams;
+  const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+  if (!AUDIO_EXT[type] || !audio.length) return fail(res, 400, 'bad_audio');
+  const llmUser = llmUserFor(user, q.get('campaignId'));
+  const cfg = effectiveLlm(llmUser);
+  if (cfg.source === 'none' || !cfg.baseUrl) return fail(res, 400, 'no_llm');
+  const bad = await checkTarget(cfg.baseUrl, llmUser, cfg.trusted);
+  if (bad) return fail(res, 400, bad);
+  if (limited('stt:' + user.id, 20, 60e3)) return fail(res, 429, 'rate_limited');
+  noteAttempt('stt:' + user.id);
+  try {
+    const chosen = (cfg.settings.roles || {}).speech || (cfg.source === 'server' ? serverLlm().roles.speech : '');
+    const model = chosen || await findSpeechModel(cfg);
+    if (!model) return fail(res, 400, 'no_speech_model');
+    const form = new FormData();
+    form.append('file', new Blob([audio], { type }), 'aufnahme.' + AUDIO_EXT[type]);
+    form.append('model', model);
+    form.append('response_format', 'json');
+    if (['de', 'en'].includes(q.get('lang'))) form.append('language', q.get('lang'));
+    // Eigennamen als Schreibhilfe
+    const names = String(q.get('names') || '').replace(/\s+/g, ' ').trim().slice(0, 400);
+    if (names) form.append('prompt', names);
+    const headers = llmHeaders(cfg); delete headers['Content-Type']; // setzt fetch samt Trennzeichen selbst
+    const r = await fetch(llmUrl(cfg.baseUrl, '/audio/transcriptions'), { method: 'POST', headers, body: form, signal: AbortSignal.timeout(90000) });
+    const txt = await r.text();
+    if (!r.ok) return fail(res, 502, 'upstream', { status: r.status, detail: txt.slice(0, 500) });
+    let text = txt; try { const j = JSON.parse(txt); if (j && typeof j.text === 'string') text = j.text; else return fail(res, 502, 'upstream_json'); } catch (e) { /* manche Server antworten mit reinem Text */ }
+    send(res, 200, { text: text.trim().slice(0, 4000) });
+  } catch (e) { fail(res, 502, 'upstream_unreachable', { detail: String(e.message || e) }); }
+});
+
+route('POST', '/api/llm/chat', {}, async (req, res, body, user) => {
+  const llmUser = llmUserFor(user, body.campaignId);
   const cfg = effectiveLlm(llmUser, LLM_ROLES.includes(body.role) ? body.role : '');
   if (cfg.source === 'none' || !cfg.baseUrl) return fail(res, 400, 'no_llm');
   if (!cfg.model) return fail(res, 400, 'no_model');
@@ -950,7 +1005,7 @@ async function handle(req, res) {
     if (r.admin && !user.isAdmin) return fail(res, 403, 'forbidden');
   }
   try {
-    const body = (req.method === 'GET' || req.method === 'HEAD') ? {} : await readBody(req);
+    const body = (req.method === 'GET' || req.method === 'HEAD') ? {} : await readBody(req, r.raw);
     await r.handler(req, res, body, user, params);
   } catch (e) {
     if (!res.headersSent) fail(res, e.status || 500, e.status ? e.message : 'server_error');

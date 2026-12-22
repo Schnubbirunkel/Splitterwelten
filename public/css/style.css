@@ -203,7 +203,12 @@ body[data-view=game] { overflow: hidden; }
 
 .composer { display: flex; gap: 8px; align-items: flex-end; max-width: 760px; width: 100%; margin: 0 auto; padding: 10px 16px calc(12px + var(--safe-b)); }
 .composer textarea { flex: 1; min-height: 48px; max-height: 200px; border-radius: 12px; background: var(--bg2); font-family: var(--serif); font-size: 17px; }
-.composer-actions { display: flex; gap: 6px; }
+.composer-actions { display: flex; gap: 6px; align-items: center; }
+.mic-btn { flex: none; border-radius: 50%; }
+.mic-btn.rec { background: #c62f2f; color: #fff; box-shadow: 0 0 0 calc(2px + var(--lvl, 0) * 9px) rgba(198, 47, 47, .35); transition: box-shadow .08s linear; }
+.mic-btn.rec:hover { background: #a92525; color: #fff; }
+.mic-btn.wait { opacity: .55; animation: mic-wait 1s ease-in-out infinite alternate; }
+@keyframes mic-wait { to { opacity: .2; } }
 
 .side-pane { display: flex; flex-direction: column; background: var(--bg2); }
 .side-tabs { display: flex; border-bottom: 1px solid var(--line); }
