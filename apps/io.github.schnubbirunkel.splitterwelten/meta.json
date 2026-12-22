@@ -21,16 +21,16 @@
     "before_install": "Change INVITE_CODE before installing. The first account that registers becomes admin; set up the AI under Settings → Server.\n"
   },
   "title": "Splitterwelten",
-  "release_note": "Conversations now count as one turn; the counter only moves on with rolls, fights, scene changes, clues or items (also retroactively for running games). NPCs answer the question asked clearly but never give away the whole solution.",
+  "release_note": "Scenes make more sense: the scene state records exactly where the character stands and what is visible from there. What cannot be seen is left out. Clues are described as observations with a visible difference; you draw the conclusion.",
   "base_url": "https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages",
   "id": "io.github.schnubbirunkel.splitterwelten",
-  "version": "1.28.3",
+  "version": "1.28.4",
   "categories": [
     "games"
   ],
   "min_memory": 0,
   "min_image_size": {
-    "amd64": 62821982,
-    "arm64": 62467222
+    "amd64": 62822664,
+    "arm64": 62467907
   }
 }
