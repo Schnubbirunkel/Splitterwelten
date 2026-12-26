@@ -266,6 +266,8 @@
   }
 
   // ---------------------------------------------------------------- Anmeldung
+  /** Seite über http geöffnet: Hinweis mit Link zur selben Adresse über https (für das Mikrofon) */
+  const httpsHint = () => (window.isSecureContext || !S.config.https ? '' : `<p class="hint https-hint"><a href="${esc(`https://${location.host}/${location.hash}`)}">${esc(t('https.switch'))}</a> ${esc(t('https.why'))}</p>`);
   function renderAuth(mode) {
     mode = mode || (S.config.firstUser ? 'register' : 'login');
     const reg = mode === 'register';
@@ -293,6 +295,7 @@
           <button class="btn primary block" type="submit">${esc(reg ? t('auth.create') : t('auth.enter'))}</button>
           ${reg ? `<p class="hint">${esc(t('auth.pwhint'))}</p>` : ''}
         </form>`}
+        ${httpsHint()}
         <div class="lang-switch">${['de', 'en'].map(l => `<button data-lang="${l}" class="${lang() === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div>
       </div>
     </div>`;
@@ -375,6 +378,7 @@
           <p>${esc(t('home.lead'))}</p>
           <button class="btn primary big" id="newBtn">${esc(t('home.new'))}</button>
           ${!llmOk ? `<p class="warn">${esc(t('home.nollm'))} <button class="link" id="goSet">${esc(t('home.setup'))}</button></p>` : ''}
+          ${httpsHint()}
         </div>
         <div class="hero-art" aria-hidden="true">${Art.homeArt()}</div>
       </section>

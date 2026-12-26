@@ -7,6 +7,7 @@
 
     'auth.tagline': 'Solo-Rollenspiel mit KI-Spielleitung und echter Regel-Engine.',
     'auth.first': 'Noch kein Konto auf diesem Server. Das erste Konto wird Administrator.',
+    'https.switch': 'Zu https wechseln', 'https.why': 'Das Mikrofon geht nur über https. Der Browser warnt dort vor dem Zertifikat, das ist im Heimnetz in Ordnung: „Erweitert“ und dann „Weiter“ wählen.',
     'auth.login': 'Anmelden', 'auth.register': 'Registrieren', 'auth.username': 'Benutzername', 'auth.password': 'Passwort',
     'auth.invite': 'Einladungscode', 'auth.create': 'Konto erstellen', 'auth.enter': 'Anmelden',
     'auth.pwhint': 'Mindestens 8 Zeichen. Erlaubte Namen: Buchstaben, Ziffern, Punkt, Unter- und Bindestrich.',
@@ -104,7 +105,7 @@
     'set.proofread': 'Korrekturlesen lassen', 'set.proofreadHint': 'Zum Schluss prüft die Korrektur-KI nur noch auf Fehler (Rechtschreibung, Grammatik, Zeichensetzung) und lässt den Stil in Ruhe. Noch eine Anfrage pro Zug; lohnt sich vor allem zusammen mit einem kleinen Formulierungsmodell.',
     'mic.start': 'Einsprechen', 'mic.stop': 'Aufnahme beenden', 'mic.listening': 'Ich höre zu … Mikrofon antippen, wenn du fertig bist', 'mic.working': 'Wird in Text umgewandelt …',
     'roles.speech': 'Spracheingabe', 'roles.speechDesc': 'Wandelt Gesprochenes in Text um (z. B. whisper-1). Leer = automatisch suchen.', 'roles.auto': 'automatisch',
-    'err.mic_insecure': 'Das Mikrofon geht nur über eine https-Adresse.', 'err.mic_unsupported': 'Dieser Browser kann keinen Ton aufnehmen.', 'err.mic_denied': 'Der Browser hat das Mikrofon blockiert. Erlaube es in den Seiteneinstellungen neben der Adresse.', 'err.mic_missing': 'Kein Mikrofon gefunden.', 'err.mic_busy': 'Das Mikrofon lässt sich nicht starten. Vielleicht benutzt es gerade eine andere App.', 'err.mic_silent': 'Ich habe nichts gehört. Ist das richtige Mikrofon an?',
+    'err.mic_insecure': 'Das Mikrofon geht nur über https. Ruf dieselbe Adresse mit https:// statt http:// auf.', 'err.mic_unsupported': 'Dieser Browser kann keinen Ton aufnehmen.', 'err.mic_denied': 'Der Browser hat das Mikrofon blockiert. Erlaube es in den Seiteneinstellungen neben der Adresse.', 'err.mic_missing': 'Kein Mikrofon gefunden.', 'err.mic_busy': 'Das Mikrofon lässt sich nicht starten. Vielleicht benutzt es gerade eine andere App.', 'err.mic_silent': 'Ich habe nichts gehört. Ist das richtige Mikrofon an?',
     'err.no_speech_model': 'Die KI-Verbindung bietet kein Sprachmodell (z. B. whisper-1) an.', 'err.bad_audio': 'Die Aufnahme ließ sich nicht lesen.', 'err.too_large': 'Die Aufnahme ist zu lang.',
     'roles.head': 'Modelle für die einzelnen Aufgaben', 'roles.lead': 'Leer lassen = Hauptmodell. So kann z. B. ein Modell die Regeln führen und ein anderes die Texte schreiben. Alle nutzen dieselbe Verbindung.', 'roles.leadServer': 'Vorgaben für alle, die die Server-KI nutzen. Jeder kann sie in den eigenen Einstellungen überschreiben. Leer = Hauptmodell.', 'roles.main': 'Hauptmodell',
     'roles.logic': 'Logik / Spielleitung', 'roles.logicDesc': 'Führt das Spiel: Regeln, Proben, Kämpfe, Konsequenzen, Optionen.',
@@ -193,6 +194,7 @@
 
     'auth.tagline': 'Solo roleplaying with an AI game master and a real rules engine.',
     'auth.first': 'No accounts on this server yet. The first account becomes administrator.',
+    'https.switch': 'Switch to https', 'https.why': 'The microphone only works over https. The browser will warn about the certificate, which is fine in your home network: choose “Advanced”, then “Proceed”.',
     'auth.login': 'Sign in', 'auth.register': 'Register', 'auth.username': 'Username', 'auth.password': 'Password',
     'auth.invite': 'Invite code', 'auth.create': 'Create account', 'auth.enter': 'Sign in',
     'auth.pwhint': 'At least 8 characters. Usernames: letters, digits, dot, underscore, hyphen.',
@@ -290,7 +292,7 @@
     'set.proofread': 'Proofread', 'set.proofreadHint': 'At the end the proofreading AI only checks for errors (spelling, grammar, punctuation) and leaves the style alone. One more request per turn; most useful together with a small wording model.',
     'mic.start': 'Speak', 'mic.stop': 'Stop recording', 'mic.listening': 'Listening … tap the microphone when you are done', 'mic.working': 'Turning speech into text …',
     'roles.speech': 'Voice input', 'roles.speechDesc': 'Turns speech into text (e.g. whisper-1). Empty = find automatically.', 'roles.auto': 'automatic',
-    'err.mic_insecure': 'The microphone only works on an https address.', 'err.mic_unsupported': 'This browser cannot record audio.', 'err.mic_denied': 'The browser blocked the microphone. Allow it in the site settings next to the address.', 'err.mic_missing': 'No microphone found.', 'err.mic_busy': 'The microphone could not be started. Another app may be using it.', 'err.mic_silent': 'I did not hear anything. Is the right microphone on?',
+    'err.mic_insecure': 'The microphone only works over https. Open the same address with https:// instead of http://.', 'err.mic_unsupported': 'This browser cannot record audio.', 'err.mic_denied': 'The browser blocked the microphone. Allow it in the site settings next to the address.', 'err.mic_missing': 'No microphone found.', 'err.mic_busy': 'The microphone could not be started. Another app may be using it.', 'err.mic_silent': 'I did not hear anything. Is the right microphone on?',
     'err.no_speech_model': 'The AI connection offers no speech model (e.g. whisper-1).', 'err.bad_audio': 'The recording could not be read.', 'err.too_large': 'The recording is too long.',
     'roles.head': 'Models for each task', 'roles.lead': 'Leave empty = main model. For example, one model can run the rules and another write the texts. All use the same connection.', 'roles.leadServer': 'Defaults for everyone using the server AI. Everyone can override them in their own settings. Empty = main model.', 'roles.main': 'main model',
     'roles.logic': 'Logic / game master', 'roles.logicDesc': 'Runs the game: rules, checks, fights, consequences, options.',

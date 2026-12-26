@@ -1,6 +1,6 @@
-# 1.29.0
+# 1.30.0
 
-- Spracheingabe: Mikrofon neben dem Eingabefeld antippen, sprechen, nochmal antippen. Der Text erscheint im Feld, du prüfst ihn und schickst ihn selbst ab. Eine Aufnahme kann bis zu zwei Minuten lang sein.
-- Umgewandelt wird vom Sprachmodell der vorhandenen KI-Verbindung (z. B. whisper-1). Es wird automatisch gefunden und lässt sich unter Einstellungen → KI → „Modelle für die einzelnen Aufgaben“ festlegen. Mitspieler nutzen die Verbindung der Kampagnenleitung.
-- Gesprochen wird in der Sprache der Oberfläche (Deutsch oder Englisch). Die Namen der Figuren gehen als Schreibhilfe mit.
-- Das Mikrofon funktioniert nur über https. Geht etwas nicht, sagt die App, woran es liegt.
+- **HTTPS im Heimnetz ohne Einrichtung:** `https://<server-ip>:8090` funktioniert jetzt direkt. Derselbe Port nimmt HTTP und HTTPS an, der bisherige Weg über einen Proxy läuft unverändert weiter. In ZimaOS kannst du in den App-Einstellungen `https` statt `http` wählen.
+- Damit geht die Spracheingabe auch über die lokale Adresse.
+- Das Zertifikat ist selbst ausgestellt, deshalb warnt der Browser. „Erweitert“ und „Weiter“ wählen; Chrome und Brave merken sich das etwa eine Woche.
+- Wer die App über HTTP öffnet, kommt mit „Zu https wechseln“ direkt auf die sichere Adresse.

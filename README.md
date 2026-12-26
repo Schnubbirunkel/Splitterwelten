@@ -24,7 +24,7 @@
 - **Eigene Klassen (DSA, D&D):** Klasse oder Profession frei beschreiben, die KI erstellt daraus Werte, Fertigkeiten und Ausrüstung innerhalb der Regeln.
 - **Themes:** Jedes Regelwerk hat ein eigenes Aussehen mit eigenen Schriften, bis in Menüs und Dialoge: Cthulhu mit Nebel und Tentakel, Delta Green als Ermittlungsakte mit Schreibmaschinenschrift, Neo-Noir mit Regen und Neon, DSA mit Pergament und Landkarte, D&D mit Buchseite, Eisen und Leder.
 - **Drei Handlungsoptionen pro Zug** oder eigener Text. Optionen, die eine Probe brauchen, sind farbig markiert und zeigen den Wert, auf den gewürfelt wird.
-- **Spracheingabe:** Mikrofon neben dem Eingabefeld antippen, sprechen, nochmal antippen. Der Text erscheint zum Prüfen im Feld. Umgewandelt wird er vom Sprachmodell derselben KI-Verbindung (`/audio/transcriptions`, z. B. `whisper-1`, automatisch gefunden). Der Browser gibt das Mikrofon nur über https oder localhost frei.
+- **Spracheingabe:** Mikrofon neben dem Eingabefeld antippen, sprechen, nochmal antippen. Der Text erscheint zum Prüfen im Feld. Umgewandelt wird er vom Sprachmodell derselben KI-Verbindung (`/audio/transcriptions`, z. B. `whisper-1`, automatisch gefunden). Der Browser gibt das Mikrofon nur über https oder localhost frei (siehe [HTTPS im Heimnetz](#https-im-heimnetz)).
 - **Musik & Geräusche:** Player mit Suche nach Genre und Ambience im Internet Archive (frei, ohne Schlüssel) und YouTube (Link einfügen oder mit API-Schlüssel direkt suchen). Die Musik passt sich auf Wunsch der Stimmung der Szene an.
 - **Die KI würfelt nie selbst.** Sie verlangt Proben, Stabilitätswürfe, Schaden, Hinweise oder Gegenstände über einen `<engine>`-Block. Die Engine würfelt und meldet das Ergebnis zurück, erst dann erzählt die KI weiter.
 - **Konten & Geräte-Sync:** Kampagnen liegen auf dem Server. Bei gleichzeitigem Spiel auf zwei Geräten erkennt die App Konflikte und fragt nach. Nach dem Zurückwechseln lädt sie den neuen Stand automatisch.
@@ -65,6 +65,10 @@ Ohne Docker: Node ≥ 22.13, keine Abhängigkeiten.
 ```bash
 npm start            # Port 8080, Daten in ./data
 ```
+
+### HTTPS im Heimnetz
+
+Geht ohne Einrichtung: `https://<zima-ip>:8090` öffnen, derselbe Port nimmt HTTP und HTTPS an. In ZimaOS lässt sich dafür in den App-Einstellungen `https` statt `http` wählen. Das Zertifikat ist selbst ausgestellt (liegt in `DATA_DIR/tls`), deshalb warnt der Browser. „Erweitert“ und „Weiter“ wählen; Chrome und Brave merken sich das etwa eine Woche. Ohne Docker muss dafür `openssl` installiert sein, sonst läuft nur HTTP.
 
 ### Hinter Cloudflare / Reverse Proxy
 
@@ -134,6 +138,8 @@ Splitterwelten ist ein Fanprojekt und steht in keiner Verbindung zu Chaosium Inc
 - German and English UI and narration, mobile-friendly, installable, self-hosted fonts.
 
 **ZimaOS/CasaOS app store:** add the source `https://cdn.jsdelivr.net/gh/Schnubbirunkel/Splitterwelten@gh-pages/store.json` and install Splitterwelten; updates arrive through the store.
+
+**HTTPS in your home network** works without any setup: open `https://<server-ip>:8090`, the same port accepts HTTP and HTTPS. The certificate is self-signed, so choose “Advanced” and “Proceed” when the browser warns. The microphone needs this.
 
 **Quick start:** `docker compose up -d`, open port 8080, register. The first account becomes administrator. Configure an AI under *Settings → Server* or *Settings → AI*. Without Docker: Node ≥ 22.13, `npm start`. See the configuration table above.
 

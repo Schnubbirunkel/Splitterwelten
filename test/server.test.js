@@ -95,3 +95,31 @@ test('Spracheingabe: Sprachmodell wird gefunden, Aufnahme kommt an, Fehler sind 
   assert.equal((await say('audio/wav', 'ton')).body.error, 'no_speech_model');
   ai.closeAllConnections(); ai.close();
 });
+
+test('HTTP und HTTPS auf demselben Port: Anmeldung, große Daten und Live-Verbindung', async () => {
+  const https = require('node:https');
+  const ca = fs.readFileSync(path.join(dir, 'tls', 'cert.pem')), port = server.address().port;
+  const tls = (method, url, headers, body, live) => new Promise((ok, bad) => {
+    const r = https.request({ host: '127.0.0.1', port, ca, method, path: url, headers: Object.assign({ 'X-Splitterwelten': '1' }, headers) }, res => {
+      if (live) return res.once('data', d => { ok({ status: res.statusCode, text: String(d) }); r.destroy(); });
+      let text = ''; res.setEncoding('utf8'); res.on('data', d => (text += d)); res.on('end', () => ok({ status: res.statusCode, headers: res.headers, text }));
+    });
+    r.on('error', bad); r.end(body);
+  });
+  assert.equal((await (await fetch(base + '/api/config')).json()).https, true);
+  const u = await user('sicher');
+  const login = await tls('POST', '/api/auth/login', { 'Content-Type': 'application/json' }, JSON.stringify({ username: 'sicher', password: 'geheim123' }));
+  assert.equal(login.status, 200);
+  // http:// und https:// teilen sich das Cookie, hinter einem HTTPS-Proxy bleibt es Secure
+  assert.doesNotMatch(login.headers['set-cookie'][0], /Secure/);
+  const proxied = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'X-Splitterwelten': '1', 'Content-Type': 'application/json', 'X-Forwarded-Proto': 'https' }, body: JSON.stringify({ username: 'sicher', password: 'geheim123' }) });
+  assert.match(proxied.headers.get('set-cookie'), /Secure/);
+
+  const cookie = login.headers['set-cookie'][0].split(';')[0], big = 'ä'.repeat(1500000);
+  const made = await tls('POST', '/api/campaigns', { cookie, 'Content-Type': 'application/json' }, JSON.stringify({ title: 'T', system: 'coc', data: { character: { name: 'X' }, big } }));
+  const id = JSON.parse(made.text).id;
+  assert.ok((await tls('GET', '/api/campaigns/' + id, { cookie })).text.includes(big));
+  const viaHttp = await u.call('POST', '/api/campaigns', { title: 'H', system: 'coc', data: { character: { name: 'Y' }, big } });
+  assert.equal(viaHttp.status, made.status);
+  assert.equal((await tls('GET', `/api/campaigns/${id}/events`, { cookie }, undefined, true)).status, 200);
+});
