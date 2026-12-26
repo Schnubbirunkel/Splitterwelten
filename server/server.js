@@ -10,6 +10,7 @@ const crypto = require('node:crypto');
 const dns = require('node:dns').promises;
 const net = require('node:net');
 const D = require('./db.js');
+const Https = require('./https.js');
 const APP_VERSION = require('../package.json').version;
 
 const PORT = +(process.env.PORT || 8080);
@@ -77,7 +78,9 @@ function clientIp(req) {
 function isHttps(req) {
   if (COOKIE_SECURE === 'true') return true;
   if (COOKIE_SECURE === 'false') return false;
-  return req.socket.encrypted || (TRUST_PROXY && String(req.headers['x-forwarded-proto'] || '').includes('https'));
+  // Nur hinter einem HTTPS-Proxy: Beim eingebauten HTTPS teilen sich http:// und https:// dieselbe Adresse,
+  // ein Secure-Cookie würde dort die Anmeldung über http:// blockieren.
+  return TRUST_PROXY && String(req.headers['x-forwarded-proto'] || '').includes('https');
 }
 
 function sessionCookie(req, token, maxAge) {
@@ -287,7 +290,7 @@ route('GET', '/api/version', {}, async (req, res) => {
 
 route('GET', '/api/config', { auth: false }, (req, res) => {
   const userCount = db.prepare('SELECT COUNT(*) n FROM users').get().n;
-  send(res, 200, { registration: userCount === 0 ? 'open' : REGISTRATION, firstUser: userCount === 0, version: APP_VERSION });
+  send(res, 200, { registration: userCount === 0 ? 'open' : REGISTRATION, firstUser: userCount === 0, version: APP_VERSION, https: httpsOn });
 });
 
 route('POST', '/api/auth/register', { auth: false }, async (req, res, body) => {
@@ -976,6 +979,7 @@ function serveStatic(req, res, pathname) {
 }
 
 // ---------------------------------------------------------------- Server
+let httpsOn = false; // eingebautes HTTPS auf demselben Port aktiv
 const server = http.createServer((req, res) => {
   // Fehlerhafte Anfragen (kaputte Adressen, z. B. von Bots) dürfen nie den ganzen Server beenden
   handle(req, res).catch(e => {
@@ -1013,9 +1017,8 @@ async function handle(req, res) {
   }
 }
 
-server.listen(PORT, HOST, () => {
+module.exports = Https.listen(server, PORT, HOST, path.join(DATA_DIR, 'tls'), tlsOn => {
+  httpsOn = tlsOn;
   const srv = serverLlm();
-  console.log(`Splitterwelten ${APP_VERSION} läuft auf http://${HOST}:${PORT}  (Daten: ${DATA_DIR}, Registrierung: ${REGISTRATION}, Server-KI: ${srv.baseUrl || 'keine'})`);
+  console.log(`Splitterwelten ${APP_VERSION} läuft auf ${tlsOn ? 'http:// und https://' : 'http://'}${HOST}:${PORT}  (Daten: ${DATA_DIR}, Registrierung: ${REGISTRATION}, Server-KI: ${srv.baseUrl || 'keine'})`);
 });
-
-module.exports = server;

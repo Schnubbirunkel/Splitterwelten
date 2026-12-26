@@ -6,7 +6,7 @@ LABEL org.opencontainers.image.title="Splitterwelten" \
       org.opencontainers.image.source="https://github.com/Schnubbirunkel/Splitterwelten" \
       org.opencontainers.image.licenses="MIT"
 
-RUN apk add --no-cache tzdata
+RUN apk add --no-cache openssl tzdata
 WORKDIR /app
 ENV NODE_ENV=production PORT=8080 DATA_DIR=/data
 COPY package.json ./
